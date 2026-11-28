@@ -180,12 +180,42 @@ var MATL = { SHEET_TOP: 'Sheet Top', CB_TOP_R: 'Chip Board Top Ranurado', CB_TOP
 function lineaMat(nombre, pn, disp, req){ return nombre + (pn ? ' · ' + pn : '') + (disp != null && req != null ? ': ' + num(disp) + ' / ' + num(req) : ''); }
 function conDetalle(base, lineas){ return lineas.length ? base + '\n' + lineas.join('\n') : base; }
 function brEst(s){ return esc(s).replace(/\n/g, '<br>'); }
+// ===== [2026-11-28] Estado del componente que falta (Top/Bot/Bundle) en Medio Proceso / Bundle — mismo criterio que la pantalla de Assy =====
+// Rojo/amarillo/verde de la pantalla aquí va como texto: Sin orden · Por correr en S2 · Esperando material · S3 · Listo para Assy.
+// Se liga por número de parte exacto del BOM; sale en pantalla, impresión, imagen de WhatsApp y Excel (todos usan el mismo texto de Estado).
+T.cpSin = 'Sin orden · No order · 오더 없음';
+T.cpPor = 'Por correr en {m} · Next on {m} · {m} 생산 예정';
+T.cpEsp = 'Esperando material · {m} · Waiting for material · {m} · 자재 대기 · {m}';
+T.cpListo = 'Listo para Assy · Ready for Assy · 조립 준비 완료';
+function _cpUp(x){ return String(x || '').trim().toUpperCase(); }
+function estadoCompTxt(sm, k, pn){
+  if (k !== 'Top' && k !== 'Bot' && k !== 'Bundle') return '';
+  var esB = k === 'Bundle', p = DATOS && (esB ? DATOS.bundle : DATOS.medio);
+  if (!p || !p.colas) return '';
+  pn = _cpUp(pn); var its = [];
+  Object.keys(p.colas).forEach(function(maq){
+    if (/^VC/i.test(maq)) return;
+    (p.colas[maq] || []).forEach(function(it){
+      var mods = it.modelos || [it.sm];
+      if (pn ? _cpUp(it.pn) === pn : (mods.indexOf(sm) >= 0 && (esB || tipoMedio(it) === k))) its.push({ m: maq, it: it });
+    });
+  });
+  var lista = function(a){ var o = []; a.forEach(function(x){ var q = x.m === 'PRE' ? 'Pre kit' : x.m; if (o.indexOf(q) < 0) o.push(q); }); return o.join(' / '); };
+  if (!its.length) return T.cpSin;
+  var pend = its.filter(function(x){ return (x.it.pendiente || 0) > 0; });
+  if (!pend.length) return T.cpListo;
+  var lis = pend.filter(function(x){ return x.it.listo; });
+  return lis.length ? T.cpPor.replace(/\{m\}/g, lista(lis)) : T.cpEsp.replace(/\{m\}/g, lista(pend));
+}
+function sufComp(sm, k, pn){ var x = estadoCompTxt(sm, k, pn); return x ? ' → ' + x : ''; }
+// Alto de renglón en Excel: cuenta también los renglones que se doblan por largos (columna Estado ~55 letras)
+function lineasEst(txt){ return String(txt || '').split('\n').reduce(function(s, l){ return s + Math.max(1, Math.ceil(l.length / 55)); }, 0); }
 function detalleMatAssy(m){
   var out = [];
   ['Strip', 'Top', 'Bot', 'Bundle'].forEach(function(k){
     var mat = m.materiales ? m.materiales[k] : null;
     if (mat === null || mat === undefined || mat === true) return;
-    out.push(lineaMat(k, m.pn && m.pn[k], m.disp && m.disp[k] != null ? m.disp[k] : null, m.req && m.req[k] != null ? m.req[k] : null));
+    out.push(lineaMat(k, m.pn && m.pn[k], m.disp && m.disp[k] != null ? m.disp[k] : null, m.req && m.req[k] != null ? m.req[k] : null) + sufComp(m.sm, k, m.pn && m.pn[k]));
   });
   return out;
 }
@@ -382,7 +412,7 @@ function estadoFaltaAssy(r, arr){
     if (m[k] == null || r.disp[k] == null) return;
     var s0 = Number(r.disp[k]) || 0, en = 0;
     if (k !== 'Strip') { var o = ((arr[r.et] || {})[k]) || {}; Object.keys(o).forEach(function(f){ en += o[f]; }); }
-    if (s0 + en < r.pend) lin.push(lineaMat(k, r.pn && r.pn[k], s0, r.req && r.req[k] != null ? r.req[k] : r.pend) + (en > 0 ? ' (+' + num(en) + ' ' + T.enProd + ')' : ''));
+    if (s0 + en < r.pend) lin.push(lineaMat(k, r.pn && r.pn[k], s0, r.req && r.req[k] != null ? r.req[k] : r.pend) + (en > 0 ? ' (+' + num(en) + ' ' + T.enProd + ')' : '') + sufComp(r.et, k, r.pn && r.pn[k]));
   });
   return conDetalle(T.falta, lin);
 }
@@ -685,7 +715,7 @@ function exportarExcel(){
         hdr(hr, cTot, h3(T.total)); hdr(hr, cEst, h3(T.estado), true);
         var tot = X.cols.map(function(){ return 0; }), totD = 0, totT = 0;
         rows.forEach(function(x){
-          var row = fila(), mods = modelosDe(x); row.height = Math.max(22, 17 * mods.length + 5, x.alerta != null ? 34 : 0, 15 * String(x.est).split('\n').length + 6);
+          var row = fila(), mods = modelosDe(x); row.height = Math.max(22, 17 * mods.length + 5, x.alerta != null ? 34 : 0, 15 * lineasEst(x.est) + 6);
           function base(c, v, o){ var cell = row.getCell(c); cell.value = v; cell.border = BORDE; cell.alignment = { vertical: 'middle', horizontal: o.h || 'right', wrapText: true }; cell.font = { name: 'Calibri', size: 11, bold: !!o.b, italic: !!o.i, color: { argb: o.col || 'FF111111' } }; if (o.fill) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; if (o.fmt) cell.numFmt = o.fmt; return cell; }
           base(1, lineaDe(x), { h: 'center', b: true });
           base(2, mods.join('\n'), { h: 'left', b: true });
@@ -729,7 +759,7 @@ function exportarExcel(){
         nomat.forEach(function(x){
           var row = fila();
           function b2(c, v, o){ var cell = row.getCell(c); cell.value = v; cell.border = BORDE; cell.alignment = { vertical: 'middle', horizontal: o.h || 'left', wrapText: true }; cell.font = { name: 'Calibri', size: 11, bold: !!o.b, color: { argb: o.col || 'FF111111' } }; if (o.fmt) cell.numFmt = o.fmt; }
-          var ms = modelosDe(x); row.height = Math.max(22, 17 * ms.length + 5, 15 * String(x.est).split('\n').length + 6);
+          var ms = modelosDe(x); row.height = Math.max(22, 17 * ms.length + 5, 15 * lineasEst(x.est) + 6);
           b2(1, lineaDe(x), { h: 'center', b: true }); b2(2, ms.join('\n'), { b: true }); b2(3, x.pieza || '', {}); b2(4, fechaEnvio(x.fecha), { h: 'center' }); b2(5, x.total, { h: 'right', fmt: '#,##0' });
           unirDesde(6); b2(6, x.est, { b: true, col: 'FFB3261E' });
         });

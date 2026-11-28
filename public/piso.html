@@ -4,39 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orden de producción · Piso P4</title>
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
-<script src="uso-lecturas.js" data-app="Piso ASSY"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;padding:16px}
 .wrap{max-width:1400px;margin:0 auto}
-/* Modo pantalla (TV/monitor): todo se escala para caber completo, sin scroll */
-body.fit{overflow:hidden;padding:0;height:100vh}
-body.fit .wrap{width:1400px;max-width:none;margin:0;position:absolute;top:0;left:0;transform-origin:0 0;padding:16px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
 h1{font-size:26px;margin:0}
-.langs{display:flex;gap:4px;align-items:center}
-.langs button{background:#0d1220;border:1px solid var(--border);border-radius:6px;padding:4px 7px;cursor:pointer;transition:all .2s;opacity:.5}
-.langs button:hover{opacity:.85;transform:scale(1.1)}
-.langs button.on{opacity:1;border-color:var(--accent);background:var(--card);box-shadow:0 0 8px rgba(79,142,247,.3)}
-.langs img{width:28px;height:20px;border-radius:3px;display:block}
+.langs button{background:transparent;border:1px solid var(--border);color:var(--text2);padding:6px 12px;border-radius:8px;font-weight:700;cursor:pointer;margin-left:4px}
+.langs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sub{color:var(--text2);font-size:15px;margin-bottom:14px}
 .sub .old{color:var(--yellow);font-weight:700}
-.corte{display:inline-block;padding:2px 10px;border-radius:8px}
-.corte.ambar{background:rgba(241,196,15,.18);color:var(--yellow);font-weight:800;font-size:20px;animation:corteBlink 1.2s ease-in-out infinite}
-.corte.rojo{background:rgba(255,77,77,.22);color:var(--red);font-weight:900;font-size:24px;animation:corteBlink .6s ease-in-out infinite}
-@keyframes corteBlink{0%,100%{opacity:1}50%{opacity:.25}}
-/* Modelo que está corriendo en ASSY1 (último pallet de ShipQR) */
-.tbl tr.run-now td{animation:runBlink 1.2s ease-in-out infinite}
-.tbl tr.run-now td:first-child{box-shadow:inset 6px 0 0 var(--accent)}
-.runtag{display:inline-block;margin-top:4px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--accent);color:#04203f;letter-spacing:.5px}
-.enlinea{color:var(--accent);font-weight:800}
-@keyframes runBlink{0%,100%{background:rgba(77,166,255,.30)}50%{background:rgba(77,166,255,.04)}}
-@media print{.tbl tr.run-now td{animation:none!important}.runtag{border:1.5px solid #000;padding:0 4px}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
 .kpi .l{font-size:14px;color:var(--text2)}
@@ -50,177 +31,29 @@ h1{font-size:26px;margin:0}
 .num.wait{background:#1f2a3d;color:var(--text2);font-size:18px}
 .mdl{font-weight:800;color:var(--accent)}
 .code{font-size:12px;color:var(--text3)}
-.mdl + .code{font-size:15px;font-weight:700;color:#fcd34d;letter-spacing:.3px}
 .chip{display:inline-block;font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;margin:2px}
 .ok{background:rgba(0,230,118,.15);color:var(--green)}
 .no{background:rgba(255,77,77,.18);color:var(--red)}
 .na{background:#1f2a3d;color:var(--text3)}
-.chip[data-tip]{cursor:help}
-#chipTip{position:fixed;z-index:9999;display:none;pointer-events:none;background:#0b1220;color:#fff;border:1px solid #3a4a66;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.5);max-width:360px}
-#chipTip b{color:#4da6ff}#chipTip .f{color:#ff4d4d;font-weight:800}#chipTip .ok{color:#00e676;font-weight:800;background:none}
 .bar{background:#1f2a3d;height:12px;border-radius:6px;min-width:90px}
 .bar div{height:12px;border-radius:6px}
 .est{font-weight:800;font-size:18px}
-.done td{background:rgba(0,230,118,.07)}
-.sep.sepdone td{background:rgba(0,230,118,.14);color:var(--green)}
-.num.ok{background:rgba(0,230,118,.2);color:var(--green);border:2px solid var(--green)}
-.prodok{color:var(--green);font-weight:900;font-size:22px}
-.extra{display:block;font-size:13px;color:var(--green);font-weight:700}
-.chain{display:flex;flex-direction:column;gap:10px;background:#0c1a2b;border:1px solid #1f5f7e;border-radius:14px;padding:12px;margin-bottom:14px}
-.chain .crow{display:flex;align-items:stretch;gap:10px}
-.chain .c{flex:1 1 0;background:var(--card);border:1px solid #2b6f8f;border-radius:10px;padding:10px 14px}
-.chain .c .l{font-size:13px;font-weight:700;color:#7dd3fc}
-.chain .c .v{font-size:30px;font-weight:800}
-.chain .c .h{font-size:12px;color:var(--text2)}
-.chain .c.f{border-color:#6b4e12}.chain .c.f .l,.chain .c.f .v{color:var(--yellow)}
-.chain .c.z{background:#0f2a22;border-color:#1f7a5a}.chain .c.z .l,.chain .c.z .v{color:var(--green)}
-.chain .op{display:flex;align-items:center;font-size:28px;color:var(--text2)}
-.ships{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.ships .s{flex:1 1 200px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 12px}
-.ships .s.nx{border-color:#2b6f8f;background:#0c1a2b}
-.ships .s .d{display:flex;justify-content:space-between;font-weight:800;font-size:16px}
-.ships .s .d span:last-child{font-size:12px;color:#7dd3fc}
-.ships .s .q{display:flex;justify-content:space-between;font-size:14px;color:var(--text2)}
-.ships .s .q b{color:var(--text)}.ships .s .q b.z{color:var(--green)}.ships .s .q b.f{color:var(--yellow)}
-.ovtag{display:inline-block;margin-top:3px;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:800;background:rgba(231,76,60,.18);border:1px solid var(--red);color:var(--red);white-space:nowrap}.ovtag.cub{background:rgba(241,196,15,.15);border-color:var(--yellow);color:var(--yellow)}
-.ovbanner{background:rgba(231,76,60,.15);border:2px solid var(--red);color:var(--red);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:15px;font-weight:800}.ovbanner span{display:inline-block;margin:4px 8px 0 0;padding:2px 8px;border-radius:6px;background:var(--red);color:#fff}
-.aviso{background:rgba(241,196,15,.12);border:1px solid var(--yellow);color:var(--yellow);border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:14px;font-weight:700}
-.pobar{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-size:14px;font-weight:700;color:var(--text2)}
-.pobar button{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer}
-.pobar button:hover{border-color:var(--accent)}
-.envtag{display:block;font-size:12px;font-weight:700;color:#c4b5fd}
-.xtra{font-size:18px;font-weight:800;color:var(--green);margin-left:10px}
-.potbl{margin-bottom:14px}.potbl .ptit{font-size:14px;font-weight:700;color:var(--text2);margin:0 0 6px}.potbl td,.potbl th{padding:6px 10px}.potbl tr.tot td{font-weight:800;border-top:2px solid var(--border);background:var(--card2)}.potbl .pf{color:var(--yellow);font-weight:800}.potbl tr.fam td{font-weight:800;background:#16233a;border-top:2px solid var(--border)}.potbl tr.fam td:first-child{color:#7dd3fc;font-size:15px}
-.colpo{color:#7dd3fc;font-weight:800}
-.colpf{font-weight:800;color:var(--green)}
-@media (max-width:800px){.chain .crow{flex-wrap:wrap}.chain .c{flex:1 1 40%}.chain .op{display:none}}
+.done td{font-size:16px;color:var(--text2)}
 .foot{color:var(--text3);font-size:13px;margin-top:10px}
 .msg{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:30px;text-align:center;color:var(--text2);font-size:18px}
 .login{max-width:360px;margin:40px auto;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
 .login input{width:100%;padding:10px;margin:6px 0;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px}
 .login button{width:100%;padding:10px;margin-top:8px;background:var(--accent);border:0;border-radius:8px;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
 .err{color:var(--red);font-size:13px;margin-top:6px}
-.acciones{display:flex;gap:6px;align-items:center;margin-right:8px}
-.acciones button{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 10px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
-.acciones button:hover{border-color:var(--accent)}
-.derecha{display:flex;align-items:center}
-@page{size:letter landscape;margin:8mm}
-#pick{display:none}
-#pick{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;color:#000;background:#fff}
-#pick .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:6px}
-#pick h2{font-size:18px;margin:0}
-#pick .pinfo{font-size:10px}
-#pick .firmas{font-size:10px;line-height:2}
-#pick .mh{display:flex;justify-content:space-between;align-items:center;border:1.5px solid #000;padding:4px 8px;margin-top:8px;font-size:12px;font-weight:800;page-break-after:avoid}
-#pick .pn{display:inline-flex;width:20px;height:20px;border:1.5px solid #000;border-radius:50%;align-items:center;justify-content:center;margin-right:6px;font-size:11px}
-#pick table{width:100%;border-collapse:collapse;margin:2px 0 4px;page-break-inside:avoid}
-#pick th{font-size:9px;text-align:left;border-bottom:1.5px solid #000;padding:3px 4px;text-transform:uppercase}
-#pick td{font-size:11px;border-bottom:0.5px solid #aaa;padding:4px}
-#pick .r{text-align:right}
-#pick .box{display:inline-block;width:13px;height:13px;border:1.5px solid #000;border-radius:2px}
-#pick .nota{font-size:10px;font-weight:700;text-decoration:underline}
-#pick .res{margin-top:10px;border-top:2px solid #000;padding-top:4px;page-break-inside:avoid}
-#pick .res h3{font-size:12px;margin:2px 0 4px}
-#pick .pfoot{font-size:9px;color:#444;margin-top:6px}
-@media print{
-  /* Ahorro de tinta: solo negro/gris, sin fondos de color ni barras rellenas */
-  :root{--bg:#fff;--card:#fff;--card2:#fff;--border:#999;--text:#000;--text2:#222;--text3:#555;--green:#000;--red:#000;--yellow:#000;--accent:#000}
-  *{-webkit-print-color-adjust:economy;print-color-adjust:economy;animation:none!important;box-shadow:none!important;background:transparent!important;color:#000!important}
-  body,body.fit{padding:0;overflow:visible;height:auto;filter:grayscale(100%)}
-  body.fit .wrap,.wrap{zoom:1!important;transform:none!important;position:static;width:auto;max-width:none;padding:0}
-  .acciones,.langs,.bar{display:none!important}
-  h1{font-size:18px}.sub{font-size:11px;margin-bottom:6px}
-  .kpis{gap:6px;margin-bottom:8px}
-  .pobar button{display:none!important}
-  .chain{gap:6px;padding:6px;margin-bottom:8px;border:1px solid #999}.chain .c{padding:4px 8px;border:1px solid #999}.chain .c .v{font-size:16px}.chain .c .l,.chain .c .h{font-size:9px}.chain .op{font-size:14px}
-  .ships{gap:6px;margin-bottom:8px}.ships .s{padding:4px 8px;border:1px solid #999}.ships .s .d{font-size:11px}.ships .s .q{font-size:10px}.kpi{padding:6px 10px;border:1px solid #999}.kpi .l{font-size:10px}.kpi .v{font-size:18px}
-  .tblwrap{overflow:visible!important;height:auto!important;max-height:none!important}.tbl{min-width:0!important}.tblmain .tbl thead th{position:static!important;box-shadow:none!important}.tbl th,.tbl td{position:static!important;box-shadow:none!important}
-  .tbl{border:1px solid #666}.tbl th{font-size:9px;padding:4px 5px;border-bottom:2px solid #000}
-  .tbl td{font-size:11px;padding:3px 5px;border-top:1px solid #ccc}
-  tr{page-break-inside:avoid}
-  .sep td{font-size:10px;padding:4px 6px;border-top:2px solid #000;border-bottom:1px solid #000;text-transform:uppercase}
-  .num{width:22px;height:22px;font-size:12px;border:1.5px solid #000}
-  .mdl{font-size:12px}.code{font-size:8px;color:#444!important}.mdl + .code{font-size:10px;font-weight:700;color:#000!important}
-  .chip{font-size:9px;padding:0 3px;margin:0 1px;border:1px solid #bbb;font-weight:400}
-  .chip.no{border:1.5px solid #000;font-weight:800;text-decoration:underline}
-  .chip.na{color:#888!important;border-style:dashed}
-  .pm{display:inline!important}
-  .est{font-size:11px}.prodok{font-size:13px}.extra{font-size:9px}
-  .corte.ambar,.corte.rojo{font-size:11px}
-  .foot{font-size:9px}
-  body.modo-pick .wrap{display:none!important}
-  body.modo-pick #pick{display:block!important}
-}
-/* Celular: la tabla conserva TODAS las columnas y se recorre de lado (scroll horizontal).
-   Orden y Modelo se quedan fijos a la izquierda para no perder de vista qué modelo es. */
-.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
-@media (max-width:800px){.acciones,.derecha,.top{flex-wrap:wrap}.acciones button{font-size:12px}
-  .tbl{min-width:980px;overflow:visible}.tbl td{font-size:15px;padding:10px 6px}.kpi .v{font-size:24px}h1{font-size:20px}
-  .tbl th:first-child,.tbl tr:not(.sep) td:first-child{position:sticky;left:0;z-index:2;background:var(--card2);min-width:54px;width:54px}
-  .tbl th:nth-child(2),.tbl tr:not(.sep) td:nth-child(2){position:sticky;left:54px;z-index:2;background:var(--card2);box-shadow:6px 0 8px -4px rgba(0,0,0,.6)}}
-/* Encabezado de la tabla CONGELADO: lo de arriba queda fijo y solo las filas suben y bajan */
-.tblmain{overflow-y:auto;overflow-x:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.tblmain .tbl{overflow:visible}
-.tblmain .tbl thead th{position:sticky;top:0;z-index:5;background:#1b2538;box-shadow:0 2px 0 var(--border)}
-.tblmain .tbl th:first-child,.tblmain .tbl th:nth-child(2){z-index:7}
-/* Vista previa del Pick List (antes de imprimir) */
-#pickBar{display:none}
-body.vista-pick,body.vista-pick.fit{overflow:auto!important;height:auto!important;padding:0!important}
-body.vista-pick .wrap{display:none!important}
-body.vista-pick #pickBar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:10;padding:10px 16px;background:#0d1220;border-bottom:1px solid #334}
-body.vista-pick #pickBar .pbt{font-weight:800;color:#fff;font-size:15px}
-body.vista-pick #pickBar button{font-size:14px;font-weight:700;padding:8px 16px;border-radius:8px;cursor:pointer;border:1px solid #556;background:#1b2436;color:#fff}
-body.vista-pick #pickBar button.imp{background:#00bcd4;border-color:#00bcd4;color:#001}
-body.vista-pick #pick{display:block!important;max-width:1000px;margin:16px auto;padding:24px;border-radius:6px}
-@media print{#pickBar{display:none!important}body.vista-pick #pick{margin:0;padding:0;max-width:none;border-radius:0}}
-.vistasw{display:inline-flex;margin-right:8px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
-.vistasw button{border:0!important;border-radius:0!important;background:#0d1220!important;color:var(--text2)!important;padding:6px 12px!important;font-weight:800!important}
-.vistasw button.on{background:#102238!important;color:var(--accent)!important}
-.swtbl th,.swtbl td{text-align:center}.swtbl th.l,.swtbl td.l{text-align:left}
-.swtbl th small{display:block;font-size:11px;font-weight:700;color:var(--text2);text-transform:none;letter-spacing:0}
-.swtbl .swhoy{background:rgba(77,166,255,.08)}.swtbl th.swhoy{color:var(--accent)}
-.swq{display:inline-block;min-width:70px;padding:5px 10px;border-radius:8px;font-weight:800;background:rgba(0,230,118,.15);color:var(--green)}
-.swq.h{background:rgba(77,166,255,.25);color:var(--accent)}.swz{color:#5c6678}
-.swlate{display:inline-block;margin-top:4px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(255,77,77,.2);color:var(--red)}
-.swtot td{background:#151d2e;font-weight:800;border-top:2px solid var(--border)}.swtot td.l{color:var(--text2);font-size:14px;text-transform:uppercase}
-.swbar{background:#1f2a3d;height:9px;border-radius:5px;margin:4px 6px 0}.swbar div{height:9px;border-radius:5px;background:var(--green)}
-.swenv{white-space:nowrap}
-.swq.par{background:rgba(241,196,15,.2);color:var(--yellow)}.swq.no{background:rgba(255,184,77,.2);color:#ffb84d}
-.swsub{font-size:11px;font-weight:700;color:var(--green);margin-top:2px}
-.swrun{display:inline-block;margin-top:4px;margin-right:6px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(0,230,118,.18);color:var(--green)}
-.swley{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin-top:8px}.swley i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
-.swfal{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;margin:3px 4px 0 0}.swfal b{letter-spacing:.3px}
-.swfal.no{background:rgba(255,77,77,.18);color:var(--red)}.swfal.par{background:rgba(241,196,15,.18);color:var(--yellow)}
-.swmat{display:inline-block;margin-top:4px;margin-right:6px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px}
-.swmat.no{background:rgba(255,184,77,.2);color:#ffb84d}.swmat.par{background:rgba(241,196,15,.18);color:var(--yellow)}
-.swon{display:inline-block;margin-top:4px;margin-right:6px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--accent);color:#06131f}
-.swoos{display:inline-block;margin-top:4px;margin-right:6px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(255,184,77,.22);color:#ffb84d}
-.swadel{display:inline-block;margin-top:4px;margin-right:6px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(77,166,255,.2);color:var(--accent)}
-.swdone{display:inline-block;margin-top:4px;margin-right:6px;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(0,230,118,.25);color:var(--green)}
-.swpb{background:#1f2a3d;height:8px;border-radius:5px;margin-top:6px;max-width:260px}.swpb div{height:8px;border-radius:5px;background:var(--green)}
-.swpt{font-size:12px;font-weight:700;color:var(--text2);margin-top:4px}.swpt b{color:var(--text)}
-.swalert{background:rgba(255,184,77,.14);border:2px solid #ffb84d;color:#ffb84d;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:15px;font-weight:700}
-.swalert.oos{background:rgba(77,166,255,.12);border-color:var(--accent);color:var(--accent)}
-tr.swrunrow td{background:rgba(77,166,255,.08)}
+@media (max-width:800px){.tbl td{font-size:15px;padding:10px 6px}.hide-sm{display:none}.kpi .v{font-size:24px}h1{font-size:20px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
     <h1 id="tTitle"></h1>
-    <div class="derecha">
-    <div class="acciones"><span class="vistasw" id="vistaSw"></span>
-      <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
-      <button id="btnPdf" onclick="imprimirPDF()">🖨️ PDF</button>
-      <button id="btnPlanDia" onclick="window.open('plan-dia.html','planDia')" title="Plan por día · Plan by day · 일별 계획">📋 Plan/día</button>
-      <button id="btnPlanDiaXls" onclick="window.open('plan-dia.html#excel','planDiaXls')" title="Descargar el Plan por día en Excel · Download Plan by day as Excel · 일별 계획 엑셀 다운로드">📗 Plan/día Excel</button>
-      <button id="btnXls" onclick="exportarExcel()">📊 Excel</button>
-      <button id="btnPick" onclick="imprimirPickList()">📋 Pick List</button>
-      <button id="btnResumen" onclick="abrirResumen()"></button>
-    </div>
     <div class="langs">
-      <button data-l="es" title="Español"><img src="https://flagcdn.com/w40/mx.png" alt="MX"></button><button data-l="en" title="English"><img src="https://flagcdn.com/w40/us.png" alt="US"></button><button data-l="ko" title="한국어"><img src="https://flagcdn.com/w40/kr.png" alt="KR"></button>
-    </div>
+      <button data-l="es">ES</button><button data-l="en">EN</button><button data-l="ko">KO</button>
     </div>
   </div>
   <div class="sub" id="sub"></div>
@@ -228,177 +61,36 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
   <div class="foot" id="foot"></div>
 </div>
 
-<div id="pickBar"><span class="pbt" id="pbTitulo"></span><span><button class="imp" id="pbImprimir" onclick="window.print()"></button> <button id="pbCerrar" onclick="cerrarVistaPick()"></button></span></div>
-<div id="pick"></div>
-
 <script>
 // ===== Idiomas =====
 var T = {
   es:{title:'Orden de producción · ASSY1',loading:'Cargando plan...',corte:'Corte',faltan:'faltan',publicado:'Publicado',viejo:'(plan de hace más de 12 h)',
-      target:'Target',prod:'Producido',pend:'Pendiente',avance:'Avance',orden:'Orden',envio:'Envío',modelo:'Modelo',material:'Material',estado:'Estado',
-      run:'Se pueden correr',wait:'Esperando material',done:'Completados',ocultosHist:'envíos anteriores ocultos',listo:'Listo',de:'de',falta:'Falta',sinDatos:'Sin datos de material',completo:'Completo',
+      target:'Target',prod:'Producido',pend:'Pendiente',avance:'Avance',orden:'Orden',modelo:'Modelo',material:'Material',estado:'Estado',
+      run:'Se pueden correr',wait:'Esperando material',done:'Completados',listo:'Listo',de:'de',falta:'Falta',sinDatos:'Sin datos de material',completo:'Completo',
       vacio:'Todavía no hay un plan publicado. Publícalo desde el BOM Simulator (Plan Semanal → Publicar al piso).',
-      sinDatosExp:'Sin datos para exportar',enLinea:'En línea ASSY1',corriendo:'CORRIENDO',ultPallet:'último pallet',confPor:'confirmado por',sinConf:'Sin modelo confirmado en ASSY1',porCorrer:'POR CORRER',prio:'Prioridad',sugPlan:'sugerido por el plan',metaOk:'envío cumplido',mvOff:'el BOM Simulator no está publicando (cerrado, PC suspendida o falta presionar Publicar TV)',mvUlt:'último aviso',mvChk:'Autochequeo con alertas: no se publica',mvErr:'error al publicar',zoomMenos:'Hacer más chico',zoomMas:'Hacer más grande',zoomReset:'Tamaño normal (100%)',tipInvTot:'Inventario total',tipDisp:'Disponible para este modelo',tipReq:'Requerido',tipFalta:'Falta para completar',tipSinInv:'✗ Sin inventario disponible',tipOk:'✓ Completo',tipPrio:'(los modelos de mayor prioridad toman primero)',tipRepub:'Vuelve a publicar desde el BOM Simulator para ver inventario',pkVista:'Vista previa · Pick List',pkImprimir:'🖨️ Imprimir',pkCerrar:'✕ Cerrar',pkTitulo:'Pick List · Almacén → ASSY1',pkPrep:'Preparar',pkEntregar:'Entregar',pkYa:'YA (primero)',pkHoy:'hoy',pkManana:'mañana',pkDespues:'después de',pkMaterial:'Material',pkPN:'No. de parte',pkDesc:'Descripción',pkCant:'Cantidad',pkNota:'Nota',pkPrepChk:'Prep.',pkEntrChk:'Entr.',pkPreparo:'Preparó',pkEntrego:'Entregó',pkRecibio:'Recibió (línea)',pkResumen:'Resumen por número de parte',pkModelos:'Modelos',pkReqLote:'Requerido lote',pkFaltaLote:'Falta p/ completar',pkSolo:'✗ alcanza solo para',pkNada:'No hay modelos listos para correr.',pkRepub:'Faltan números de parte: vuelve a publicar desde el BOM Simulator (📤 Publicar TV).',pkEstim:'Hora estimada según orden y capacidad de línea',pkPlan:'Plan publicado',matViejo:'Material de hace',
-      hojaPlan:'Orden',impreso:'Generado',codigo:'Número de parte',seccion:'Sección',
-      foot:'Orden = mismo "⚡ Listo" del Plan Requerido · Material se republica solo cada 5 min (BOM Simulator abierto) · Producido en vivo de ShipQR',
+      foot:'Orden = mismo "⚡ Listo" del Plan Requerido · Material al momento de publicar · Producido en vivo de ShipQR · se actualiza sola',
       login:'Inicia sesión para ver el plan',correo:'Correo',pass:'Contraseña',entrar:'Entrar',errLogin:'Correo o contraseña incorrectos',
-      kPO:'PO Balance total',cEnv:'ya enviados',cEnvTip:'Ya salieron en trailer (incluidos en Producido)',cExtra:'de más = adelanto de otros envíos, no resta',poTblT:'PO Balance por modelo',poFaltaM:'Falta del PO',pctFalta:'% falta',totM:'TOTAL',poTitulo:'Resumen de PO y envíos',ocultar:'Ocultar',mostrar:'Mostrar',estim:'ESTIMADO',restoTxt:'Resto del PO sin fecha en el Excel',cYa:'Ya producido para este envío',cYah:'Solo los modelos de este envío',cFalta2h:'Viene de la resta de arriba',shipProd:'Ya producido',sigTag:'SIGUIENTE',sinPO:'PO Balance no disponible: en el BOM Simulator sube el Excel del plan (con columnas PO Balance y Ship) y presiona 📤 Publicar TV.',sigLinea:'Siguiente en ASSY1',completoTxt:'completo',poTot:'PO total',poBal:'PO por producir',poFinal:'PO final',cNext:'Próximo envío',cPO:'PO Balance por producir',cPOh:'PO abierto − producido',cFalta:'Falta para el envío',cFaltah:'Baja al producir',cFinal:'PO Balance final',cFinalh:'Lo que queda después del envío',shipsT:'Próximos envíos (se descuentan en orden)',shipQty:'Cantidad a enviar',shipFalta:'Falta',poAfter:'PO después del envío',nxt:'SIGUIENTE',prog:'PROGRAMADO',
       d:'d',h:'h',m:'min',pzas:'pzas',dias:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],loc:'es-MX'},
   en:{title:'Production order · ASSY1',loading:'Loading plan...',corte:'Cutoff',faltan:'left',publicado:'Published',viejo:'(plan older than 12 h)',
-      target:'Target',prod:'Produced',pend:'Pending',avance:'Progress',orden:'Order',envio:'Ship date',modelo:'Model',material:'Material',estado:'Status',
-      run:'Ready to run',wait:'Waiting for material',done:'Completed',ocultosHist:'earlier shipments hidden',listo:'Ready',de:'of',falta:'Missing',sinDatos:'No material data',completo:'Complete',
+      target:'Target',prod:'Produced',pend:'Pending',avance:'Progress',orden:'Order',modelo:'Model',material:'Material',estado:'Status',
+      run:'Ready to run',wait:'Waiting for material',done:'Completed',listo:'Ready',de:'of',falta:'Missing',sinDatos:'No material data',completo:'Complete',
       vacio:'No plan has been published yet. Publish it from the BOM Simulator (Weekly Plan → Publish to floor).',
-      sinDatosExp:'No data to export',enLinea:'Running on ASSY1',corriendo:'RUNNING',ultPallet:'last pallet',confPor:'confirmed by',sinConf:'No model confirmed on ASSY1',porCorrer:'NEXT TO RUN',prio:'Priority',sugPlan:'suggested by the plan',metaOk:'shipment target met',mvOff:'BOM Simulator is not publishing (closed, PC asleep or Publish TV not pressed)',mvUlt:'last signal',mvChk:'Self-check has alerts: not publishing',mvErr:'publish error',zoomMenos:'Smaller',zoomMas:'Larger',zoomReset:'Normal size (100%)',tipInvTot:'Total inventory',tipDisp:'Available for this model',tipReq:'Required',tipFalta:'Short to complete',tipSinInv:'✗ No inventory available',tipOk:'✓ Complete',tipPrio:'(higher-priority models take first)',tipRepub:'Publish again from BOM Simulator to see inventory',pkVista:'Preview · Pick List',pkImprimir:'🖨️ Print',pkCerrar:'✕ Close',pkTitulo:'Pick List · Warehouse → ASSY1',pkPrep:'Prepare',pkEntregar:'Deliver',pkYa:'NOW (first)',pkHoy:'today',pkManana:'tomorrow',pkDespues:'after',pkMaterial:'Material',pkPN:'Part number',pkDesc:'Description',pkCant:'Qty',pkNota:'Note',pkPrepChk:'Prep.',pkEntrChk:'Deliv.',pkPreparo:'Prepared by',pkEntrego:'Delivered by',pkRecibio:'Received (line)',pkResumen:'Summary by part number',pkModelos:'Models',pkReqLote:'Lot required',pkFaltaLote:'Short to complete',pkSolo:'✗ only enough for',pkNada:'No models ready to run.',pkRepub:'Part numbers missing: publish again from BOM Simulator (📤 Publicar TV).',pkEstim:'Estimated time based on order and line capacity',pkPlan:'Plan published',matViejo:'Material data from',
-      hojaPlan:'Order',impreso:'Generated',codigo:'Part number',seccion:'Section',
-      foot:'Order = same "⚡ Ready" as Required Plan · Material auto-republished every 5 min (BOM Simulator open) · Produced live from ShipQR',
+      foot:'Order = same "⚡ Ready" as Required Plan · Material as of publish time · Produced live from ShipQR · auto-refresh',
       login:'Sign in to view the plan',correo:'Email',pass:'Password',entrar:'Sign in',errLogin:'Wrong email or password',
-      kPO:'Total PO balance',cEnv:'already shipped',cEnvTip:'Already left on a trailer (included in Produced)',cExtra:'extra = advance for other shipments, not deducted',poTblT:'PO balance by model',poFaltaM:'PO remaining',pctFalta:'% remaining',totM:'TOTAL',poTitulo:'PO & shipments summary',ocultar:'Hide',mostrar:'Show',estim:'ESTIMATED',restoTxt:'Rest of PO with no date in the Excel',cYa:'Already produced for this shipment',cYah:'Only the models in this shipment',cFalta2h:'From the subtraction above',shipProd:'Already produced',sigTag:'NEXT',sinPO:'PO Balance not available: in BOM Simulator upload the plan Excel (with PO Balance and Ship columns) and press 📤 Publicar TV.',sigLinea:'Next on ASSY1',completoTxt:'complete',poTot:'Total PO',poBal:'PO to produce',poFinal:'Final PO',cNext:'Next shipment',cPO:'PO balance to produce',cPOh:'Open PO − produced',cFalta:'Left for shipment',cFaltah:'Goes down as we produce',cFinal:'Final PO balance',cFinalh:'What remains after the shipment',shipsT:'Upcoming shipments (deducted in order)',shipQty:'Shipment qty',shipFalta:'Left',poAfter:'PO after shipment',nxt:'NEXT',prog:'SCHEDULED',
       d:'d',h:'h',m:'min',pzas:'pcs',dias:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],loc:'en-US'},
   ko:{title:'생산 순서 · ASSY1',loading:'계획 불러오는 중...',corte:'출하 마감',faltan:'남음',publicado:'게시',viejo:'(12시간 이상 지난 계획)',
-      target:'목표',prod:'생산',pend:'잔량',avance:'진척률',orden:'순서',envio:'출하일',modelo:'모델',material:'자재',estado:'상태',
-      run:'생산 가능',wait:'자재 대기',done:'완료',ocultosHist:'이전 출하 숨김',listo:'준비',de:'/',falta:'부족',sinDatos:'자재 데이터 없음',completo:'완료',
+      target:'목표',prod:'생산',pend:'잔량',avance:'진척률',orden:'순서',modelo:'모델',material:'자재',estado:'상태',
+      run:'생산 가능',wait:'자재 대기',done:'완료',listo:'준비',de:'/',falta:'부족',sinDatos:'자재 데이터 없음',completo:'완료',
       vacio:'아직 게시된 계획이 없습니다. BOM Simulator에서 게시하세요 (주간 계획 → 현장에 게시).',
-      sinDatosExp:'내보낼 데이터가 없습니다',enLinea:'ASSY1 생산 중',corriendo:'생산 중',ultPallet:'마지막 팔레트',confPor:'확인자',sinConf:'ASSY1 확정 모델 없음',porCorrer:'가동 예정',prio:'우선순위',sugPlan:'계획 추천',metaOk:'출하 목표 달성',mvOff:'BOM Simulator가 게시하지 않음 (종료, PC 절전 또는 TV 게시 미클릭)',mvUlt:'마지막 신호',mvChk:'자체점검 경고: 게시 안 함',mvErr:'게시 오류',zoomMenos:'작게',zoomMas:'크게',zoomReset:'기본 크기 (100%)',tipInvTot:'총 재고',tipDisp:'이 모델 사용 가능',tipReq:'필요 수량',tipFalta:'부족 수량',tipSinInv:'✗ 가용 재고 없음',tipOk:'✓ 충분',tipPrio:'(우선순위 높은 모델이 먼저 사용)',tipRepub:'재고를 보려면 BOM Simulator에서 다시 게시하세요',pkVista:'미리보기 · 피킹 리스트',pkImprimir:'🖨️ 인쇄',pkCerrar:'✕ 닫기',pkTitulo:'피킹 리스트 · 창고 → ASSY1',pkPrep:'준비',pkEntregar:'납품',pkYa:'즉시 (첫 번째)',pkHoy:'오늘',pkManana:'내일',pkDespues:'이후',pkMaterial:'자재',pkPN:'부품 번호',pkDesc:'설명',pkCant:'수량',pkNota:'비고',pkPrepChk:'준비',pkEntrChk:'납품',pkPreparo:'준비자',pkEntrego:'납품자',pkRecibio:'수령자 (라인)',pkResumen:'부품 번호별 합계',pkModelos:'모델',pkReqLote:'로트 필요량',pkFaltaLote:'완료까지 부족',pkSolo:'✗ 가능 수량',pkNada:'생산 가능한 모델이 없습니다.',pkRepub:'부품 번호 없음: BOM Simulator에서 다시 게시하세요 (📤 Publicar TV).',pkEstim:'순서와 라인 능력 기준 예상 시간',pkPlan:'계획 게시',matViejo:'자재 데이터 경과',
-      hojaPlan:'순서',impreso:'생성',codigo:'부품 번호',seccion:'구분',
-      foot:'순서 = 필요 계획의 "⚡ 준비"와 동일 · 자재는 5분마다 자동 재게시 (BOM Simulator 열림) · 생산 수량은 ShipQR 실시간',
+      foot:'순서 = 필요 계획의 "⚡ 준비"와 동일 · 자재는 게시 시점 기준 · 생산 수량은 ShipQR 실시간 · 자동 새로고침',
       login:'계획을 보려면 로그인하세요',correo:'이메일',pass:'비밀번호',entrar:'로그인',errLogin:'이메일 또는 비밀번호가 올바르지 않습니다',
-      kPO:'총 PO 잔량',cEnv:'이미 출하됨',cEnvTip:'트레일러로 이미 출하됨 (생산량에 포함)',cExtra:'초과분 = 다른 출하분 선생산, 차감 안 됨',poTblT:'모델별 PO 잔량',poFaltaM:'PO 남은 수량',pctFalta:'% 잔여',totM:'합계',poTitulo:'PO 및 출하 요약',ocultar:'숨기기',mostrar:'보기',estim:'예상',restoTxt:'엑셀에 날짜 없는 PO 잔량',cYa:'이 출하분 기생산',cYah:'이 출하 모델만 해당',cFalta2h:'위 계산 결과',shipProd:'기생산',sigTag:'다음',sinPO:'PO 잔량 없음: BOM Simulator에서 계획 Excel(PO Balance, Ship 열 포함)을 올리고 📤 Publicar TV를 누르세요.',sigLinea:'ASSY1 다음',completoTxt:'완료',poTot:'총 PO',poBal:'생산할 PO',poFinal:'최종 PO',cNext:'다음 출하',cPO:'생산 대기 PO 잔량',cPOh:'미결 PO − 생산',cFalta:'출하까지 부족',cFaltah:'생산 시 감소',cFinal:'최종 PO 잔량',cFinalh:'출하 후 남는 수량',shipsT:'예정 출하 (순서대로 차감)',shipQty:'출하 수량',shipFalta:'부족',poAfter:'출하 후 PO',nxt:'다음',prog:'예정',
       d:'일',h:'시간',m:'분',pzas:'개',dias:['일요일','월요일','화요일','수요일','목요일','금요일','토요일'],loc:'ko-KR'}
 };
-Object.assign(T.es,{resBtn:'📝 Resumen del día',resTit:'Resumen del día · Ensamble ASSY1',resBloq:'Detenidos por falta de material',resNoBloq:'✓ Ningún modelo detenido por material',resNota:'Producido = pallets de ShipQR. Pendiente = Target − Producido. Foto del momento en que se abre este resumen.',resTotal:'Total'});
-Object.assign(T.en,{resBtn:'📝 Daily summary',resTit:'Daily summary · ASSY1 Assembly',resBloq:'Stopped for missing material',resNoBloq:'✓ No model stopped by material',resNota:'Produced = ShipQR pallets. Pending = Target − Produced. Snapshot of when this summary is opened.',resTotal:'Total'});
-Object.assign(T.ko,{resBtn:'📝 일일 요약',resTit:'일일 요약 · ASSY1 조립',resBloq:'자재 부족으로 정지',resNoBloq:'✓ 자재 부족으로 정지된 모델 없음',resNota:'생산 = ShipQR 팔레트. 잔량 = 목표 − 생산. 이 요약을 연 시점의 기준입니다.',resTotal:'합계'});
-
-Object.assign(T.es,{ovCub:'⛔ PO cubierto · no producir más',ovSobre:'⚠ SOBREPRODUCCIÓN',ovPzs:'sobre el PO',ovAviso:'ALERTA DE SOBREPRODUCCIÓN: modelos que ya cubrieron o pasaron su PO Balance. No producir más:'});
-Object.assign(T.en,{ovCub:'⛔ PO covered · do not produce more',ovSobre:'⚠ OVERPRODUCTION',ovPzs:'over the PO',ovAviso:'OVERPRODUCTION ALERT: models that already covered or exceeded their PO Balance. Do not produce more:'});
-Object.assign(T.ko,{ovCub:'⛔ PO 충족 · 추가 생산 금지',ovSobre:'⚠ 과잉생산',ovPzs:'PO 초과',ovAviso:'과잉생산 경고: PO 잔량을 이미 채웠거나 초과한 모델입니다. 추가 생산 금지:'});
 var lang = 'es';
 try { lang = localStorage.getItem('pisoLang') || 'es'; } catch (e) {}
 if (!T[lang]) lang = 'es';
 function t(k){ return T[lang][k]; }
-// ===== AVISO: ¿lo que se ve es el Excel más reciente? =====
-var cargaInfo = null;
-var AVP = {
-  es:{viejo:'⚠ PLAN DESACTUALIZADO: el último Excel cargado fue {a} ({h}) pero lo publicado es {p}. Publica de nuevo desde el BOM Simulator (Publicar TV).',sinFecha:'⚠ Este plan no trae fecha de carga: lo publicó una versión vieja del BOM Simulator. Actualiza (Ctrl+F5) las PCs que tengan el simulador abierto y publica de nuevo.',excel:'Excel',cargado:'cargado',otro:'otro plan'},
-  en:{viejo:'⚠ OUTDATED PLAN: the latest Excel loaded was {a} ({h}) but what is published is {p}. Publish again from the BOM Simulator (Publish TV).',sinFecha:'⚠ This plan has no load date: it was published by an old version of the BOM Simulator. Refresh (Ctrl+F5) every PC with the simulator open and publish again.',excel:'Excel',cargado:'loaded',otro:'another plan'},
-  ko:{viejo:'⚠ 오래된 계획: 마지막으로 불러온 엑셀은 {a} ({h}) 이지만 게시된 것은 {p} 입니다. BOM Simulator에서 다시 게시하세요 (TV 게시).',sinFecha:'⚠ 이 계획에는 불러온 날짜가 없습니다: BOM Simulator의 구버전이 게시했습니다. 시뮬레이터가 열린 PC를 새로고침(Ctrl+F5)하고 다시 게시하세요.',excel:'엑셀',cargado:'불러옴',otro:'다른 계획'}
-};
-function _hAv(iso){ try{ return new Date(iso).toLocaleString(t('loc'),{weekday:'short',hour:'numeric',minute:'2-digit'}); }catch(e){ return iso||'—'; } }
-function _escAv(s){ return String(s==null?'':s).replace(/[<>&"]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c];}); }
-function avisoPlan(){
-  if(!plan) return '';
-  var L=AVP[lang]||AVP.es, pc=plan.planCargadoEn||'', ci=(cargaInfo&&cargaInfo.planCargadoEn)||'', h='';
-  if(pc){
-    var BL={es:{pub:'publicado',ok:'Plan al día',v:'Revisar: plan con muchas horas sin actualizar',r:'Excel más nuevo sin publicar'},en:{pub:'published',ok:'Plan up to date',v:'Check: plan not updated for many hours',r:'Newer Excel not published yet'},ko:{pub:'게시',ok:'최신 계획',v:'확인: 계획이 오랫동안 갱신되지 않음',r:'더 새로운 엑셀이 아직 게시되지 않음'}}[lang]||{pub:'publicado',ok:'Plan al día',v:'Revisar: plan con muchas horas sin actualizar',r:'Excel más nuevo sin publicar'};
-    var fmt=function(x){ try{ return new Date(x).toLocaleString(t('loc'),{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}); }catch(e){ return x||'—'; } };
-    var pubMs=plan.publicadoMs||Date.parse(plan.publicadoEn)||0, edadH=pubMs?(Date.now()-pubMs)/36e5:0;
-    var rojo=(ci&&pc<ci), amar=(!pubMs||edadH>12);
-    var co=rojo?['rgba(231,76,60,.18)','#e74c3c','#ff8a7a','⛔',BL.r]:amar?['rgba(241,196,15,.15)','#f1c40f','#f1c40f','⚠',BL.v]:['rgba(46,204,113,.14)','#2ecc71','#5df0a0','✅',BL.ok];
-    h+='<span style="display:inline-block;margin:4px 0;padding:3px 10px;border-radius:8px;font-size:14px;font-weight:600;line-height:1.3;background:'+co[0]+';border:1px solid '+co[1]+';color:var(--text2,#9aa5b8)">'+co[3]+' '+L.excel+': <b style="color:var(--text,#e8edf5)">'+_escAv(plan.planArchivo||'—')+'</b> · '+L.cargado+' '+fmt(pc)+(pubMs?' · '+BL.pub+' '+fmt(pubMs):'')+'</span>';
-  }
-  var est='display:block;margin-top:8px;padding:8px 12px;border-radius:10px;font-weight:800;font-size:15px;';
-  if(ci && pc<ci){
-    h+='<span style="'+est+'background:rgba(231,76,60,.18);border:2px solid #e74c3c;color:#ff8a7a">'+L.viejo.replace('{a}','<b>'+_escAv(cargaInfo.archivo||'—')+'</b>').replace('{h}',_hAv(ci)).replace('{p}',pc?('<b>'+_escAv(plan.planArchivo||'—')+'</b> ('+_hAv(pc)+')'):L.otro)+'</span>';
-  } else if(!pc){
-    h+='<span style="'+est+'background:rgba(241,196,15,.15);border:2px solid #f1c40f;color:#f1c40f">'+L.sinFecha+'</span>';
-  }
-  return h;
-}
-
 function esc(s){ return String(s == null ? '' : s).replace(/[<>&"]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]; }); }
-function fechaCorta(d){ return d.toLocaleDateString(t('loc'), {day:'2-digit', month:'short'}); }
-/* ===== VISTA SEMANA (plan por día) ===== */
-var SEMT={
- es:{hoy:'Hoy',sem:'📅 Semana',planSem:'Plan de la semana',capSem:'Capacidad semana',despues:'Después de la semana',fuera:'Fuera de fecha',total:'Total',orden:'Orden',modelo:'Modelo',envio:'Envío',diaCap:'Plan del día / capacidad',tarde:'Termina',envioL:'envío',sinPlan:'Nada programado por día en esta línea. Si falta material no se programa; en Bundle define también la capacidad por línea en el BOM Simulator y publica.',sinProg:'Sin programar (falta material o capacidad)',matNo:'⏳ Falta material',matPar:'Material parcial',falt:'falta',corre:'▶ Se puede correr',de:'de',kCorre:'Corrible con material',leyOk:'Con material',leyPar:'Material parcial',leyNo:'Sin material',semDe:'Semana del',nota:'Plan por día = capacidad diaria × calendario (L–V; sábado opcional) · se republica cada 5 min',sabOff:'Sábado no se considera',pzs:'pzas'},
- en:{hoy:'Today',sem:'📅 Week',planSem:'Week plan',capSem:'Week capacity',despues:'After this week',fuera:'Past ship date',total:'Total',orden:'Order',modelo:'Model',envio:'Ship date',diaCap:'Day plan / capacity',tarde:'Ends',envioL:'ship',sinPlan:'Nothing scheduled by day on this line. Missing material is not scheduled; for Bundle also set each line capacity in the BOM Simulator and publish.',sinProg:'Not scheduled (missing material or capacity)',matNo:'⏳ Missing material',matPar:'Partial material',falt:'short',corre:'▶ Can run',de:'of',kCorre:'Runnable with material',leyOk:'Material OK',leyPar:'Partial material',leyNo:'No material',semDe:'Week of',nota:'Daily plan = daily capacity × calendar (Mon–Fri; Saturday optional) · republished every 5 min',sabOff:'Saturday not considered',pzs:'pcs'},
- ko:{hoy:'오늘',sem:'📅 주간',planSem:'주간 계획',capSem:'주간 용량',despues:'이번 주 이후',fuera:'출하일 초과',total:'합계',orden:'순서',modelo:'모델',envio:'출하일',diaCap:'일 계획 / 용량',tarde:'종료',envioL:'출하',sinPlan:'이 라인에 일별 계획이 없습니다. 자재가 부족하면 배정되지 않으며, 번들은 BOM Simulator에서 라인별 용량도 설정하고 게시하세요.',sinProg:'미배정 (자재 또는 용량 부족)',matNo:'⏳ 자재 부족',matPar:'자재 일부',falt:'부족',corre:'▶ 생산 가능',de:'/',kCorre:'자재 기준 생산 가능',leyOk:'자재 있음',leyPar:'자재 일부',leyNo:'자재 없음',semDe:'주간 시작',nota:'일별 계획 = 일일 용량 × 달력 (월–금, 토요일 선택) · 5분마다 재게시',sabOff:'토요일 제외',pzs:'개'}
-};
-Object.assign(SEMT.es,{enLineaAhora:'▶ En línea ahora',fuera2:'⚠ Fuera de secuencia',adelantado:'⏩ Adelantado',completo:'✓ Completo',prodDe:'Producido',meta:'meta',pendL:'pendiente',alertSec:'En línea: {a} (orden {oa}). El plan sugiere correr primero: {b} (orden 1). Lo producido se abona al modelo que corre.',alertOos:'En línea: {a} no está en el plan de la semana (fuera de plan).',fueraPlan:'Fuera de plan'});
-Object.assign(SEMT.en,{enLineaAhora:'▶ Running now',fuera2:'⚠ Out of sequence',adelantado:'⏩ Ahead of plan',completo:'✓ Complete',prodDe:'Produced',meta:'target',pendL:'pending',alertSec:'Running: {a} (order {oa}). The plan suggests running first: {b} (order 1). Output is credited to the model that is running.',alertOos:'Running: {a} is not in this week plan (out of plan).',fueraPlan:'Out of plan'});
-Object.assign(SEMT.ko,{enLineaAhora:'▶ 현재 생산 중',fuera2:'⚠ 순서 이탈',adelantado:'⏩ 앞당김',completo:'✓ 완료',prodDe:'생산',meta:'목표',pendL:'잔량',alertSec:'생산 중: {a} (순서 {oa}). 계획상 먼저 생산할 모델: {b} (순서 1). 생산량은 현재 생산 중인 모델에 반영됩니다.',alertOos:'생산 중: {a} 모델은 이번 주 계획에 없습니다 (계획 외).',fueraPlan:'계획 외'});
-function ts(k){ return (SEMT[lang]||SEMT.es)[k]; }
-var vistaSem=false; try{ vistaSem=localStorage.getItem('pisoVista')==='sem'; }catch(e){}
-function setVista(v){ vistaSem=(v==='sem'); try{localStorage.setItem('pisoVista',v);}catch(e){} pintar(); }
-function pintarVistaSw(){
-  var el=document.getElementById('vistaSw'); if(!el) return;
-  el.innerHTML='<button class="'+(vistaSem?'':'on')+'" onclick="setVista(\'hoy\')">'+ts('hoy')+'</button><button class="'+(vistaSem?'on':'')+'" onclick="setVista(\'sem\')">'+ts('sem')+'</button>';
-}
-function _isoD(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function _num(x){ return Math.round(x||0).toLocaleString('en-US'); }
-// rows: [{n, mdl, code, fecha, porDia:[{f,q}]}] · capDia: pzas/día de la línea · cal: calendario publicado
-function semHtml(rows, capDia, cal, ctx){
-  ctx=ctx||{};
-  cal=cal||{sab:false,fSab:0};
-  var base=new Date(); base.setHours(0,0,0,0);
-  if(base.getDay()===0) base.setDate(base.getDate()+1); else if(base.getDay()===6 && !cal.sab) base.setDate(base.getDate()+2);
-  var lun=new Date(base); lun.setDate(lun.getDate()-((lun.getDay()+6)%7));
-  var cols=[], nd=cal.sab?6:5, hoy=_isoD(new Date());
-  for(var i=0;i<nd;i++){ var d=new Date(lun); d.setDate(d.getDate()+i); cols.push({iso:_isoD(d),d:d,sab:d.getDay()===6}); }
-  var ultimo=cols[cols.length-1].iso, loc=t('loc');
-  var rr=rows.filter(function(r){ return r.porDia && r.porDia.length; }).map(function(r,i){
-    var o={}; for(var k in r) o[k]=r[k];
-    o.porDia=r.porDia.slice().sort(function(x,y){ return x.f<y.f?-1:(x.f>y.f?1:0); }); o._i=i; return o;
-  }).sort(function(a,b){ return a.porDia[0].f<b.porDia[0].f?-1:(a.porDia[0].f>b.porDia[0].f?1:(a._i-b._i)); });
-  var tot=cols.map(function(){return 0;}), despuesTot=0, tarde=0, planSem=0, corrSem=0;
-  var cuerpo=rr.map(function(r,ri){
-    var cel=cols.map(function(c,ci){
-      var q=r.porDia.filter(function(x){ return x.f===c.iso; }).reduce(function(s,x){ return s+x.q; },0);
-      var antes=r.porDia.filter(function(x){ return x.f<c.iso; }).reduce(function(s,x){ return s+x.q; },0);
-      var hasCap=(r.cap!=null), cov=hasCap?Math.max(0,Math.min(q,r.cap-antes)):q;
-      tot[ci]+=q; planSem+=q; corrSem+=cov;
-      var cls=(!q||cov>=q)?(c.iso===hoy?' h':''):(cov>0?' par':' no');
-      return '<td class="'+(c.iso===hoy?'swhoy':'')+'">'+(q?'<span class="swq'+cls+'">'+_num(q)+'</span>'+((cov>0&&cov<q)?'<div class="swsub">✓ '+_num(cov)+'</div>':''):'<span class="swz">—</span>')+'</td>';
-    }).join('');
-    var desp=r.porDia.filter(function(x){ return x.f>ultimo; }).reduce(function(s,x){ return s+x.q; },0); despuesTot+=desp;
-    var tot0=r.porDia.reduce(function(s,x){ return s+x.q; },0);
-    var fin=r.porDia[r.porDia.length-1].f, late=r.fecha && fin>r.fecha;
-    if(late) tarde++;
-    var matTxt=r.mat==='no'?'<div><span class="swmat no">'+ts('matNo')+'</span></div>':(r.mat==='par'?'<div><span class="swmat par">'+ts('matPar')+'</span></div>':'');
-    var falTxt=(r.faltan||[]).map(function(x){ var d=x.disp||0, q=x.req||0; return '<div><span class="swfal '+(d>0?'par':'no')+'">'+esc(x.k)+' · <b>'+esc(x.pn||'—')+'</b>'+(q?' · '+_num(d)+'/'+_num(q)+' · '+ts('falt')+' '+_num(Math.max(0,q-d)):'')+'</span></div>'; }).join('');
-    var tot0r=r.porDia.reduce(function(s,x){ return s+x.q; },0);
-    var esOn=!!(ctx.enSm && r.mdl===ctx.enSm);
-    var onTxt=esOn?'<div><span class="swon">'+ts('enLineaAhora')+'</span>'+(ctx.sugSm && ctx.sugSm!==ctx.enSm?'<span class="swoos">'+ts('fuera2')+'</span>':'')+((r.porDia[0].f>hoy)?'<span class="swadel">'+ts('adelantado')+'</span>':'')+'</div>':'';
-    var avTxt='';
-    if(r.target>0){ var pp=Math.min(100,Math.round((r.prod||0)*100/r.target)); avTxt='<div class="swpt">'+ts('prodDe')+' <b>'+_num(r.prod||0)+'</b> / '+_num(r.target)+' · '+pp+'%</div><div class="swpb"><div style="width:'+pp+'%"></div></div>'; }
-    var runTxt=(r.cap!=null && tot0r>0)?'<div><span class="swrun">'+ts('corre')+' '+_num(Math.min(r.cap,tot0r))+' '+ts('de')+' '+_num(tot0r)+'</span></div>':'';
-    var finTxt=''; if(late){ var fd=new Date(fin+'T00:00:00'); finTxt='<div><span class="swlate">⚠ '+ts('tarde')+' '+fd.toLocaleDateString(loc,{weekday:'short',day:'2-digit'})+' · '+ts('envioL')+' '+(function(f){ var q=new Date(f+'T00:00:00'); return q.toLocaleDateString(loc,{weekday:'short',day:'2-digit'}); })(r.fecha)+'</span></div>'; }
-    return '<tr'+(esOn?' class="swrunrow"':'')+'><td class="l"><span class="num">'+(ri+1)+'</span></td><td class="l"><div class="mdl">'+esc(r.mdl)+'</div><div class="code">'+esc(r.code||'')+'</div>'+onTxt+avTxt+runTxt+matTxt+falTxt+finTxt+'</td>'+
-      '<td class="swenv">'+fechaEnvio(r.fecha)+'</td><td><b>'+_num(tot0)+'</b></td>'+cel+'<td>'+(desp?'<span class="swq">'+_num(desp)+'</span>':'<span class="swz">—</span>')+'</td></tr>';
-  }).join('');
-  var capCol=cols.map(function(c){ return capDia?Math.round(capDia*(c.sab?(cal.fSab||0):1)):0; });
-  var capSem=capCol.reduce(function(s,x){ return s+x; },0);
-  var kp=function(l,v,color){ return '<div class="kpi"><div class="l">'+l+'</div><div class="v"'+(color?' style="color:'+color+'"':'')+'>'+v+'</div></div>'; };
-  var avisoHtml='';
-  if(ctx.enSm){
-    if(ctx.fueraPlan) avisoHtml='<div class="swalert oos">'+ts('alertOos').replace('{a}',esc(ctx.enSm))+'</div>';
-    else if(ctx.sugSm && ctx.sugSm!==ctx.enSm) avisoHtml='<div class="swalert">'+ts('alertSec').replace('{a}',esc(ctx.enSm)).replace('{oa}',ctx.enOrden||'—').replace('{b}',esc(ctx.sugSm))+'</div>';
-  }
-  var html=avisoHtml+'<div class="kpis">'+kp(ts('planSem'),_num(planSem))+kp(ts('capSem'),capSem?_num(capSem):'—')+kp(ts('kCorre'),_num(corrSem),corrSem<planSem?'#ffb84d':'var(--green)')+kp(ts('despues'),_num(despuesTot),despuesTot?'#ffb84d':'')+kp(ts('fuera'),tarde,tarde?'var(--red)':'var(--green)')+'</div>';
-  var sinP=rows.filter(function(r){ return !(r.porDia&&r.porDia.length) && (r.pend||0)>0; });
-  var sinPHtml=sinP.length?'<div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>'+ts('sinProg')+'</th><th>'+ts('envio')+'</th><th style="text-align:right">'+ts('total')+'</th></tr></thead><tbody>'+sinP.map(function(r){ return '<tr><td><div class="mdl">'+esc(r.mdl)+'</div><div class="code">'+esc(r.code||'')+'</div></td><td style="white-space:nowrap">'+fechaEnvio(r.fecha)+'</td><td style="text-align:right;font-weight:800">'+_num(r.pend)+'</td></tr>'; }).join('')+'</tbody></table></div>':'';
-  if(!rr.length) return html+'<div class="msg">'+ts('sinPlan')+'</div>'+sinPHtml;
-  var enc=cols.map(function(c){ return '<th class="'+(c.iso===hoy?'swhoy':'')+'">'+c.d.toLocaleDateString(loc,{weekday:'short'})+'<small>'+c.d.toLocaleDateString(loc,{day:'2-digit',month:'short'})+(c.iso===hoy?' · '+ts('hoy').toLowerCase():'')+'</small></th>'; }).join('');
-  var pie=cols.map(function(c,ci){
-    var pct=capCol[ci]?Math.min(100,Math.round(tot[ci]*100/capCol[ci])):0;
-    return '<td class="'+(c.iso===hoy?'swhoy':'')+'"><div>'+_num(tot[ci])+(capCol[ci]?' <span class="swz" style="font-size:13px">/ '+_num(capCol[ci])+'</span>':'')+'</div>'+(capCol[ci]?'<div class="swbar"><div style="width:'+pct+'%"></div></div>':'')+'</td>';
-  }).join('');
-  html+='<div class="tblwrap tblmain" id="tblMain"><table class="tbl swtbl"><thead><tr><th class="l" style="width:60px">'+ts('orden')+'</th><th class="l">'+ts('modelo')+'</th><th>'+ts('envio')+'</th><th>'+ts('total')+'</th>'+enc+'<th>'+ts('despues')+'</th></tr></thead><tbody>'+cuerpo+
-    '<tr class="swtot"><td class="l" colspan="4">'+ts('diaCap')+(cal.sab?'':' · '+ts('sabOff'))+'</td>'+pie+'<td>'+(despuesTot?_num(despuesTot):'—')+'</td></tr></tbody></table></div><div class="foot" style="margin-top:8px">'+ts('semDe')+' '+cols[0].d.toLocaleDateString(loc,{day:'2-digit',month:'short'})+' · '+ts('nota')+'</div><div class="swley"><span><i style="background:var(--green)"></i>'+ts('leyOk')+'</span><span><i style="background:var(--yellow)"></i>'+ts('leyPar')+'</span><span><i style="background:#ffb84d"></i>'+ts('leyNo')+'</span></div>'+sinPHtml;
-  return html;
-}
-
-// Estado real de un material: un chip "completo" con inventario/disponible en 0 y piezas pendientes NO está completo
-// (el BOM Simulator calcula el Requerido sobre el lote Listo; si el lote es 0, el Requerido sale 0 y marcaba "completo").
-function matEst(m, k, pend){
-  var v = m && m.materiales ? m.materiales[k] : null;
-  if (v === true && (pend || 0) > 0) {
-    var g = function(o){ return (o && o[k] !== null && o[k] !== undefined) ? Number(o[k]) : null; };
-    var d = g(m.disp); if (d === null) d = g(m.invTotal);
-    if (d !== null && d <= 0) return false;
-  }
-  return v;
-}
-function fechaEnvio(f){ if (!f) return '—'; var d = new Date(f + 'T00:00:00'); return isNaN(d) ? '—' : fechaCorta(d); }
 function n(x){ return Math.round(x || 0).toLocaleString(t('loc')); }
 
 document.querySelectorAll('.langs button').forEach(function(b){
@@ -423,10 +115,8 @@ function proximoCorte(desde){ var cs = generarCortesFinales(desde); for (var i =
 // ===== Firebase (mismo proyecto que BOM Simulator) =====
 var cfg = {apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"};
 firebase.initializeApp(cfg);
-var db = firebase.firestore(); try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
+var db = firebase.firestore();
 var plan = null;            // documento publicado
-var enviosVivo = [];       // pallets SHIPPED de ShipQR: [{sm, q, ts}]
-var palletsVivo = [];      // [CORTE] todas las tarimas GH90 (no REMPLAZO): {sm, q, cr, ship, ts}
 var producidoVivo = null;   // { modelo: piezas } desde ShipQR
 var arrancado = false, unsubPlan = null;
 
@@ -448,139 +138,46 @@ function errorLectura(e){
 
 function arrancar(){
   if (arrancado) return; arrancado = true;
-  db.collection('bom_simulator_p4').doc('plan_carga').onSnapshot(function(d){ cargaInfo=d.exists?d.data():null; pintar(); }, function(){});
   unsubPlan = db.collection('bom_simulator_p4').doc('plan_piso').onSnapshot(function(doc){
-    var nuevo = doc.exists ? doc.data() : { modelos: [] };
-    // GUARDIA: si llega un plan más viejo que el último visto, se ignora (no pisar el plan nuevo)
-    var pc = nuevo.planCargadoEn || '', visto = '';
-    visto = window._planVisto || '';   // solo en memoria: al recargar la pantalla siempre toma el plan publicado
-    if (visto && pc && pc < visto) { console.warn('Plan viejo ignorado', pc, '<', visto); return; }
-    if (pc && pc > visto) window._planVisto = pc;
-    plan = nuevo;
+    plan = doc.exists ? doc.data() : { modelos: [] };
     pintar();
   }, function(e){ arrancado = false; errorLectura(e); });
   db.collection('bom_simulator_p4').doc('cortes_especiales').onSnapshot(function(doc){
     cortesEspeciales = (doc.exists && Array.isArray(doc.data().lista)) ? doc.data().lista : [];
     pintar();
   }, function(){});
-  // Latido del BOM Simulator (publica el plan cada 5 min): sirve para explicar por qué un plan está viejo
-  db.collection('bom_simulator_p4').doc('piso_auto').onSnapshot(function(doc){
-    autoEstado = doc.exists ? doc.data() : null;
-    pintar();
-  }, function(){});
-  // Modelo confirmado por el operador (pantalla Salida de Pallet): manda sobre el último pallet
-  db.collection('bom_simulator_p4').doc('linea_asy1').onSnapshot(function(doc){
-    lineaConf = doc.exists ? doc.data() : null;
-    resolverEnLinea();
-    pintar();
-  }, function(e){ console.warn('No se pudo leer la confirmación de línea:', e); });
   leerProducido();
-  leerEnLinea();
 }
 
 // Producido = pallets GH90 en ShipQR que aún NO están SHIPPED y no son REMPLAZO
 // (misma regla que "Traer de ShipQR" en el BOM Simulator).
-var unsubShipqr = null, shipDocs = {};
 function leerProducido(){
-  // AHORRO DE LECTURAS: se lee la colección UNA vez y después solo llegan los pallets que cambian (antes se releía completa cada 5 min)
-  if (unsubShipqr) return;
-  unsubShipqr = db.collection('shipqr_pallets').onSnapshot(function(snap){
-    snap.docChanges().forEach(function(ch){ if (ch.type === 'removed') delete shipDocs[ch.doc.id]; else shipDocs[ch.doc.id] = ch.doc.data(); });
-    var pm = {}, envs = [];
-    palletsVivo = [];
-    Object.keys(shipDocs).forEach(function(id){
-      var d = shipDocs[id];
-      if (d.motivo === 'REMPLAZO') return;
+  db.collection('shipqr_pallets').get().then(function(snap){
+    var pm = {};
+    snap.forEach(function(doc){
+      var d = doc.data();
+      if (d.status === 'SHIPPED' || d.motivo === 'REMPLAZO') return;
       var modelo = (d.modelo || '').trim();
       if (!modelo || !(d.part_number || '').toUpperCase().startsWith('GH90')) return;
-      var crx = d.created_at && d.created_at.seconds ? d.created_at.seconds * 1000 : 0;
-      palletsVivo.push({ sm: modelo, q: Number(d.quantity) || 0, cr: crx, ship: d.status === 'SHIPPED' });
-      if (d.status === 'SHIPPED') {
-        var tx = d.updated_at || d.created_at;
-        envs.push({ sm: modelo, q: Number(d.quantity) || 0, ts: (tx && tx.seconds) ? tx.seconds * 1000 : 0 });
-        return;
-      }
       pm[modelo] = (pm[modelo] || 0) + (Number(d.quantity) || 0);
     });
-    enviosVivo = envs;
     producidoVivo = pm;
     pintar();
-  }, function(e){ unsubShipqr = null; shipDocs = {}; console.warn('No se pudo leer ShipQR, se usa el Producido publicado:', e); });
-}
-
-// ===== Modelo corriendo en ASSY1 =====
-// Se toma del ÚLTIMO pallet creado en ShipQR (GH90, que no sea REMPLAZO).
-// Si no sale pallet nuevo en MIN_SIN_PALLET minutos, ya no se marca ninguno.
-// (Ajustable: cambiar este número si se necesita más o menos tiempo.)
-var MIN_SIN_PALLET = 120;
-// Fecha a la que se asigna el resto del PO que el Excel aún no tiene en ningún envío (ajustable cada semana).
-var FECHA_RESTO_PO = '2026-10-09';
-// Mostrar / ocultar el resumen de PO y envíos (se recuerda en este navegador).
-var verPO = true;
-try { verPO = localStorage.getItem('pisoPO') !== '0'; } catch (e) {}
-function togglePO(){ verPO = !verPO; try { localStorage.setItem('pisoPO', verPO ? '1' : '0'); } catch (e) {} pintar(); }
-window.togglePO = togglePO;
-var enLinea = null; // { sm, ts, conf, por }
-var palletEnLinea = null;   // inferido del último pallet
-var autoEstado = null;      // latido del BOM Simulator: { ts, estado: OK|AUTOCHEQUEO|ERROR, alertas }
-var lineaConf = null;       // confirmado por el operador en Salida de Pallet: { sm, ts, por }
-var HORAS_CONF = 12;        // la confirmación del operador vale este número de horas
-// El modelo que corre lo manda SOLO el operador (lo selecciona al iniciar en Salida de Pallet).
-// true = si no hay confirmación, se adivina por el último pallet con etiqueta (lógica anterior).
-var USAR_ULTIMO_PALLET = false;
-function resolverEnLinea(){
-  var c = lineaConf;
-  if (c && c.ts && (Date.now() - c.ts) <= HORAS_CONF * 36e5) {
-    if (c.sm) { enLinea = { sm: c.sm, ts: new Date(c.ts), conf: true, por: c.por || '' }; return; }
-    // El operador terminó la corrida: no hay modelo en línea
-    if (!USAR_ULTIMO_PALLET || !palletEnLinea || palletEnLinea.ts.getTime() <= c.ts) { enLinea = null; return; }
-  }
-  enLinea = USAR_ULTIMO_PALLET ? palletEnLinea : null;
-}
-function leerEnLinea(){
-  if (!USAR_ULTIMO_PALLET) return;   // ya no se lee el último pallet (ahorra lecturas): manda lo que selecciona el operador
-  db.collection('shipqr_pallets').orderBy('created_at', 'desc').limit(15).get().then(function(snap){
-    var ult = null;
-    snap.forEach(function(doc){
-      if (ult) return;
-      var d = doc.data();
-      if (d.motivo === 'REMPLAZO') return;
-      if (!(d.part_number || '').toUpperCase().startsWith('GH90')) return;
-      var modelo = (d.modelo || '').trim();
-      if (!modelo || !d.created_at || !d.created_at.seconds) return;
-      ult = { sm: modelo, ts: new Date(d.created_at.seconds * 1000) };
-    });
-    palletEnLinea = (ult && (Date.now() - ult.ts) <= MIN_SIN_PALLET * 6e4) ? ult : null;
-    resolverEnLinea();
-    pintar();
-  }).catch(function(e){ console.warn('No se pudo leer el último pallet:', e); });
+  }).catch(function(e){ console.warn('No se pudo leer ShipQR, se usa el Producido publicado:', e); });
 }
 
 firebase.auth().onAuthStateChanged(function(){ arrancado = false; if (unsubPlan) { unsubPlan(); unsubPlan = null; } arrancar(); });
 setInterval(leerProducido, 5 * 60 * 1000);   // Producido cada 5 min
-setInterval(leerEnLinea, 60 * 1000);          // modelo en línea cada 1 min
-setInterval(function(){ resolverEnLinea(); pintar(); }, 60 * 1000);              // reloj del corte
+setInterval(pintar, 30 * 1000);              // reloj del corte
 setInterval(function(){ location.reload(); }, 6 * 60 * 60 * 1000); // recarga completa cada 6 h (TV encendida todo el día)
 
 // ===== Pintar pantalla =====
-// Motivo por el que el plan no se está republicando (según el latido del BOM Simulator)
-function motivoViejo(ahora){
-  var a = autoEstado, hh = '';
-  if (!a || !a.ts || (ahora.getTime() - a.ts) > 4 * 6e4) {
-    if (a && a.ts) hh = ' (' + t('mvUlt') + ' ' + new Date(a.ts).toLocaleTimeString(t('loc'), {hour:'numeric', minute:'2-digit'}) + ')';
-    return ' · ' + t('mvOff') + hh;
-  }
-  if (a.estado === 'AUTOCHEQUEO') return ' · ' + t('mvChk') + ' (' + (a.alertas || 0) + ')';
-  if (a.estado === 'ERROR') return ' · ' + t('mvErr');
-  return '';
-}
 function pintar(){
   document.documentElement.lang = lang;
-  document.title = t('title'); pintarVistaSw();
+  document.title = t('title');
   document.getElementById('tTitle').textContent = t('title');
   document.querySelectorAll('.langs button').forEach(function(b){ b.classList.toggle('on', b.dataset.l === lang); });
   document.getElementById('foot').textContent = t('foot');
-  var brs = document.getElementById('btnResumen'); if (brs) brs.textContent = t('resBtn');
 
   // Encabezado: corte + publicado
   var ahora = new Date(), sub = '';
@@ -589,20 +186,13 @@ function pintar(){
     var h12 = pc.getHours() % 12 || 12, ampm = pc.getHours() >= 12 ? 'pm' : 'am';
     var ms = pc - ahora, dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), mm = Math.floor(ms % 36e5 / 6e4);
     var falta = (dd ? dd + ' ' + t('d') + ' ' : '') + hh + ' ' + t('h') + (dd ? '' : ' ' + mm + ' ' + t('m'));
-    // Parpadea al acercarse el corte: menos de 4 h = amarillo, menos de 1 h = rojo y más rápido
-    var cls = ms <= 36e5 ? ' rojo' : (ms <= 4 * 36e5 ? ' ambar' : '');
-    sub += '<span class="corte' + cls + '">⏰ ' + t('corte') + ': ' + t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + h12 + ':' + String(pc.getMinutes()).padStart(2,'0') + ampm + ' · ' + t('faltan') + ' <b>' + falta + '</b></span>';
+    sub += '⏰ ' + t('corte') + ': ' + t('dias')[pc.getDay()] + ' ' + h12 + ':' + String(pc.getMinutes()).padStart(2,'0') + ampm + ' · ' + t('faltan') + ' <b>' + falta + '</b>';
   }
   if (plan && plan.publicadoEn) {
-    var pub = new Date(plan.publicadoEn), edadMs = ahora - pub, viejo = edadMs > 12 * 36e5;
-    var edadTxt = edadMs >= 36e5 ? Math.floor(edadMs / 36e5) + ' ' + t('h') + ' ' + Math.floor(edadMs % 36e5 / 6e4) + ' ' + t('m') : Math.floor(edadMs / 6e4) + ' ' + t('m');
+    var pub = new Date(plan.publicadoEn), viejo = (ahora - pub) > 12 * 36e5;
     sub += ' · ' + t('publicado') + ': ' + pub.toLocaleString(t('loc'), {weekday:'short', hour:'numeric', minute:'2-digit'}) +
-           (viejo ? ' <span class="old">⚠ ' + t('viejo') + '</span>' :
-            (edadMs > 30 * 6e4 ? ' <span class="corte ambar" style="font-size:16px">⚠ ' + t('matViejo') + ' ' + edadTxt + motivoViejo(ahora) + '</span>' : ''));
+           (viejo ? ' <span class="old">⚠ ' + t('viejo') + '</span>' : '');
   }
-  if (enLinea) sub += ' · <span id="runSpan"></span>';
-  else sub += ' · <span id="runSpan" style="color:var(--text2);font-size:14px">' + t('sinConf') + '</span>';
-  sub += avisoPlan();
   document.getElementById('sub').innerHTML = sub;
 
   var app = document.getElementById('app');
@@ -611,208 +201,30 @@ function pintar(){
   if (!mods.length) { app.innerHTML = '<div class="msg">' + t('vacio') + '</div>'; return; }
 
   // Calcular con Producido en vivo
-  // Enviado = pallets que ya salieron en trailer (SHIPPED) DESPUÉS de cargar el Excel del plan.
-  // Se suman al Producido para que el avance no baje cuando sale el trailer. Cada Excel nuevo reinicia este conteo.
-  var desde = (plan && plan.planCargadoEn) ? Date.parse(plan.planCargadoEn) : NaN;
-  var envMap = {};
-  // [CORTE] Si el plan trae "Producción cuenta desde": solo cuentan las tarimas CREADAS desde esa hora (embarcadas o no).
-  var corte = (plan && plan.produccionDesde) ? Date.parse(plan.produccionDesde) : NaN;
-  var prodCorte = null;
-  if (!isNaN(corte) && producidoVivo) { prodCorte = {}; palletsVivo.forEach(function(p){ if (p.cr >= corte) prodCorte[p.sm] = (prodCorte[p.sm] || 0) + p.q; }); }
-  if (!prodCorte && producidoVivo && !isNaN(desde)) enviosVivo.forEach(function(e){ if (e.ts >= desde) envMap[e.sm] = (envMap[e.sm] || 0) + e.q; });
-  var filas = mods.map(function(m0){
-    var m = m0;
+  var filas = mods.map(function(m){
     var prod = (producidoVivo && producidoVivo[m.sm] !== undefined) ? producidoVivo[m.sm] : (m.producido || 0);
     if (producidoVivo && producidoVivo[m.sm] === undefined) prod = 0;
-    if (prodCorte) prod = prodCorte[m.sm] || 0;
-    var env = prodCorte ? 0 : (envMap[m0.sm] || 0);
-    prod += env;
-    // Si salió más de lo que pedía el envío (ej. 9,700 de 7,800), ese envío realmente fue de esa cantidad
-    if (env > (m0.target || 0)) { m = Object.assign({}, m0); m.target = env; }
     var pend = Math.max(0, (m.target || 0) - prod);
-    // PO Balance por producir (en vivo) = PO abierto publicado − producido sin embarcar.
-    // PO final = lo que queda por producir del PO después de cubrir el envío (= PO por producir − pendiente del envío).
-    var tienePO = m.poBalance !== null && m.poBalance !== undefined && !isNaN(Number(m.poBalance));
-    var poLive = tienePO ? Math.max(0, Number(m.poBalance) - prod) : null;
-    var poFin = tienePO ? Math.max(0, poLive - pend) : null;
-    var ovSobre = tienePO ? prod - Number(m.poBalance) : null; return { m: m, prod: prod, env: env, pend: pend, ov: (tienePO && Number(m.poBalance) > 0 && prod >= Number(m.poBalance)) ? ovSobre : null, pct: m.target ? Math.min(100, Math.round(prod * 100 / m.target)) : 0, po: poLive, poFin: poFin };
+    return { m: m, prod: prod, pend: pend, pct: m.target ? Math.min(100, Math.round(prod * 100 / m.target)) : 0 };
   });
   var tot = filas.reduce(function(a, f){ a.t += f.m.target || 0; a.p += Math.min(f.prod, f.m.target || 0); return a; }, {t:0, p:0});
 
   var run = filas.filter(function(f){ return f.pend > 0 && f.m.orden; }).sort(function(a,b){ return a.m.orden - b.m.orden; });
-  // Modelo confirmado por el leader (ASSY1): va primero de "Se pueden correr" al instante, sin esperar la siguiente publicación.
-  // Cuando termina su pendiente ya no está en la lista y sigue el orden normal; si el leader confirma otro, pasa ese.
-  if (enLinea && enLinea.conf) {
-    var iConf = run.map(function(f){ return f.m.sm; }).indexOf(enLinea.sm);
-    if (iConf > 0) run.unshift(run.splice(iConf, 1)[0]);
-  }
   var wait = filas.filter(function(f){ return f.pend > 0 && !f.m.orden; }).sort(function(a,b){ return (a.m.prioridad||999) - (b.m.prioridad||999); });
-  // Renumerar en vivo: 1, 2, 3… sin huecos (los completados ya no cuentan)
-  run.forEach(function(f, i){ f.m = Object.assign({}, f.m, { orden: i + 1 }); });
-  var doneTodos = filas.filter(function(f){ return f.pend === 0; });
-  // Envíos de ciclos ya cerrados (fecha de envío <= día del último corte que ya pasó) y ya completos: no se muestran.
-  // Siguen contando en el PO (el resto del PO sale en FECHA_RESTO_PO); solo se ocultan de la lista de Completados.
-  var limiteHist = (function(){
-    var cs = generarCortesFinales(ahora), ult = null;
-    cs.forEach(function(c){ if (c <= ahora) ult = c; });
-    return ult ? ult.getFullYear() + '-' + String(ult.getMonth() + 1).padStart(2, '0') + '-' + String(ult.getDate()).padStart(2, '0') : '';
-  })();
-  var done = doneTodos.filter(function(f){ return !(limiteHist && f.m.fecha && f.m.fecha <= limiteHist); });
-  var nOcultos = doneTodos.length - done.length;
-  window._ultimo = { run: run, wait: wait, done: done, tot: tot };
-
-  // Modelo que corre en ASSY1: el del último pallet. Si ese modelo ya se completó, deja de parpadear
-  // y el parpadeo pasa al siguiente de la fila (primero en "Se pueden correr"), hasta que salga un pallet nuevo.
-  var corriendoSM = null, esSiguiente = false;
-  if (enLinea) {
-    var fEn = filas.filter(function(f){ return f.m.sm === enLinea.sm; })[0];
-    if (!fEn || fEn.pend > 0) corriendoSM = enLinea.sm;   // si el modelo confirmado ya cumplió su envío, el parpadeo pasa al siguiente en el orden normal (salvo que el leader confirme otro)
-    else if (run.length) { corriendoSM = run[0].m.sm; esSiguiente = true; }
-    var rs = document.getElementById('runSpan');
-    if (rs) {
-      rs.innerHTML = esSiguiente
-        ? '<span class="enlinea">▶ ' + t('sigLinea') + ': ' + esc(corriendoSM) + '</span> <span style="font-size:13px">(✓ ' + esc(enLinea.sm) + ' ' + t('completoTxt') + ')</span>'
-        : '<span class="enlinea">▶ ' + t('enLinea') + ': ' + esc(enLinea.sm) + '</span>' + ((fEn && fEn.pend === 0) ? ' <span style="font-size:13px">✓ ' + t('metaOk') + '</span>' : '') + ' <span style="font-size:13px">(' + (enLinea.conf ? t('confPor') + ' ' + esc(enLinea.por || '—') : t('ultPallet')) + ' ' + enLinea.ts.toLocaleTimeString(t('loc'), {hour:'numeric', minute:'2-digit'}) + ')</span>';
-    }
-  }
-  // Sin confirmación del gerente: parpadea el modelo que el PLAN necesita primero (no el primero de la lista al azar):
-  // 1) envío más próximo, 2) prioridad del Excel, 3) el que tiene material completo para todo su pendiente, 4) el de mayor pendiente.
-  // Solo si hace falta otro, lo cambia el gerente con la ventana de Salida de Pallet. Si terminaron la corrida, no parpadea nada.
-  var porDefecto = false, razonReco = '';
-  var corridaTerminada = !!(lineaConf && lineaConf.ts && (Date.now() - lineaConf.ts) <= HORAS_CONF * 36e5 && !lineaConf.sm);
-  if (!enLinea && !corridaTerminada && run.length) {
-    var reco = run.slice().sort(function(a, b){
-      var fa = a.m.fecha || '9999', fb = b.m.fecha || '9999'; if (fa !== fb) return fa < fb ? -1 : 1;
-      var pa = a.m.prioridad || 999, pb = b.m.prioridad || 999; if (pa !== pb) return pa - pb;
-      var ca = (a.m.cap || 0) >= a.pend ? 1 : 0, cb = (b.m.cap || 0) >= b.pend ? 1 : 0; if (ca !== cb) return cb - ca;
-      return b.pend - a.pend;
-    })[0];
-    corriendoSM = reco.m.sm; porDefecto = true;
-    razonReco = t('envio') + ' ' + fechaEnvio(reco.m.fecha) + ' · ' + t('prio') + ' ' + (reco.m.prioridad || '—');
-  }
-  if (porDefecto) { var rs2 = document.getElementById('runSpan'); if (rs2) rs2.innerHTML = '<span class="enlinea">▶ ' + t('porCorrer') + ': ' + esc(corriendoSM) + '</span> <span style="font-size:13px;color:var(--text2)">(' + t('sugPlan') + ': ' + razonReco + ')</span>'; }
-  var etiquetaRun = porDefecto ? t('porCorrer') : (esSiguiente ? t('sigTag') : t('corriendo'));
+  var done = filas.filter(function(f){ return f.pend === 0; });
 
   var kp = function(l, v, color){ return '<div class="kpi"><div class="l">' + l + '</div><div class="v"' + (color ? ' style="color:' + color + '"' : '') + '>' + v + '</div></div>'; };
   var avTot = tot.t ? Math.round(tot.p * 100 / tot.t) : 0;
-  // KPIs principales: si el plan trae PO Balance, se muestran contra el PO (PO total − producido = PO por producir).
-  // Sin PO Balance (plan viejo) se muestran los de siempre: Target / Producido / Pendiente / Avance.
-  var kpPO = filas.filter(function(f){ return f.po !== null; });
-  var kpiHtml;
-  if (kpPO.length) {
-    var poSum = 0, prodPO = 0;
-    kpPO.forEach(function(f){ var p = Number(f.m.poBalance); poSum += p; prodPO += Math.min(f.prod, p); });
-    var avPO = poSum ? Math.round(prodPO * 100 / poSum) : 0;
-    kpiHtml = kp(t('kPO'), n(poSum)) + kp(t('prod'), n(prodPO)) + kp(t('cPO'), n(poSum - prodPO)) + kp(t('avance'), avPO + '%', avPO >= 100 ? 'var(--green)' : '');
-  } else {
-    kpiHtml = kp(t('target'), n(tot.t)) + kp(t('prod'), n(tot.p)) + kp(t('pend'), n(tot.t - tot.p)) + kp(t('avance'), avTot + '%', avTot >= 100 ? 'var(--green)' : '');
-  }
-  var html = '<div class="kpis">' + kpiHtml + '</div>';
-  var ovLista = filas.filter(function(f){ return f.ov !== null; });
-  if (ovLista.length) html += '<div class="ovbanner">' + t('ovAviso') + '<br>' + ovLista.map(function(f){ return '<span>' + esc(f.m.sm) + (f.ov > 0 ? ' +' + n(f.ov) : ' =PO') + '</span>'; }).join('') + '</div>';
-  if (vistaSem) {
-    app.innerHTML = semHtml(filas.map(function(f){ return { n: f.m.orden, mdl: f.m.sm, code: f.m.code, fecha: f.m.fecha, porDia: f.m.porDia, pend: f.pend, prod: f.prod, target: (f.m.target||0), cap: (f.m.cap==null?null:f.m.cap), mat: ((f.m.cap||0)>=f.pend?'ok':((f.m.cap||0)>0?'par':'no')), faltan: ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m,k,f.pend)===false; }).map(function(k){ return {k:k,pn:(f.m.pn&&f.m.pn[k])||'',disp:(f.m.disp&&f.m.disp[k]!=null)?f.m.disp[k]:0,req:(f.m.req&&f.m.req[k]!=null)?f.m.req[k]:0}; }) }; }), (plan && plan.capacidadDia) || 13000, plan && plan.cal, (function(){
-      var enSm = (enLinea && enLinea.sm) ? enLinea.sm : null, fo = null, sug = run.length ? run[0].m.sm : null;
-      if (enSm) fo = filas.filter(function(f){ return f.m.sm === enSm; })[0] || null;
-      return { enSm: enSm, sugSm: sug, enOrden: (fo && fo.m.orden) ? fo.m.orden : '', fueraPlan: !!(enSm && !fo) };
-    })());
-    ajustarPantalla(); return;
-  }
+  var html = '<div class="kpis">' + kp(t('target'), n(tot.t)) + kp(t('prod'), n(tot.p)) + kp(t('pend'), n(tot.t - tot.p)) +
+             kp(t('avance'), avTot + '%', avTot >= 100 ? 'var(--green)' : '') + '</div>';
 
-  // Cadena PO: Próximo envío → PO Balance por producir − Falta para el envío = PO Balance final,
-  // y lista de próximos envíos por fecha (cada uno descuenta del PO en orden).
-  var conPO = filas.filter(function(f){ return f.po !== null; });
-  if (!conPO.length) html += '<div class="aviso">⚠ ' + t('sinPO') + '</div>';
-  if (conPO.length) {
-    var poTot = 0, gs = {};
-    conPO.forEach(function(f){
-      poTot += f.po;
-      var k = f.m.fecha || '';
-      if (!gs[k]) gs[k] = { fecha: k, qty: 0, falta: 0, extra: 0, env: 0 };
-      gs[k].qty += f.m.target || 0; gs[k].falta += f.pend; gs[k].extra += Math.max(0, f.prod - (f.m.target || 0)); gs[k].env += f.env || 0;
-    });
-    var lista = Object.keys(gs).sort(function(a, b){ return (a || '9999').localeCompare(b || '9999'); })
-      .map(function(k){ return gs[k]; }).filter(function(g){ return g.falta > 0; });
-    // Resto del PO sin envío en el Excel = PO abierto − cantidad de envío de cada modelo.
-    // Se muestra como envío estimado en FECHA_RESTO_PO; lo ya producido de más en esos modelos se descuenta.
-    var rq = 0, rp = 0, rDet = [];
-    conPO.forEach(function(f){
-      var po = Number(f.m.poBalance), tg = f.m.target || 0;
-      var extra = Math.max(0, po - tg), ya = Math.min(extra, Math.max(0, f.prod - tg));
-      rq += extra; rp += ya;
-      if (extra - ya > 0) rDet.push(f.m.sm + ': ' + n(extra - ya));
-    });
-    if (rq - rp > 0) lista.push({ fecha: FECHA_RESTO_PO, qty: rq, falta: rq - rp, resto: true, det: rDet.join(' · ') });
-    if (lista.length) {
-      var rest = poTot;
-      lista.forEach(function(g){ rest -= g.falta; g.after = Math.max(0, rest); g.prod = g.qty - g.falta; });
-      var g0 = lista[0];
-      html += '<div class="pobar"><span>' + t('poTitulo') + '</span><button onclick="togglePO()">' + (verPO ? '▲ ' + t('ocultar') : '▼ ' + t('mostrar')) + '</button></div>';
-      var card = function(cls, l, v, h){ return '<div class="c' + cls + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="h">' + h + '</div></div>'; };
-      if (verPO) html += '<div class="chain">' +
-        // Ecuación 1 (envío): lo que se debe producir para el envío − lo que ya se produjo = lo que falta
-        '<div class="crow">' + card('', t('cNext'), n(g0.qty), fechaEnvio(g0.fecha)) + '<div class="op">−</div>' +
-          card('', t('cYa'), n(g0.prod) + (g0.extra > 0 ? '<span class="xtra" title="' + esc(t('cExtra')) + '">+' + n(g0.extra) + '</span>' : ''), t('cYah') + (g0.extra > 0 ? ' · ' + t('cExtra') : '') + (g0.env > 0 ? ' · ✈ ' + n(g0.env) + ' ' + t('cEnv') : '')) + '<div class="op">=</div>' +
-          card(' f', t('cFalta'), n(g0.falta), t('cFaltah')) + '</div>' +
-        // Ecuación 2 (PO): PO por producir − lo que falta del envío = PO final
-        '<div class="crow">' + card('', t('cPO'), n(poTot), t('cPOh')) + '<div class="op">−</div>' +
-          card(' f', t('cFalta'), n(g0.falta), t('cFalta2h')) + '<div class="op">=</div>' +
-          card(' z', t('cFinal'), n(g0.after), t('cFinalh')) + '</div></div>';
-      if (verPO) html += '<div class="ships">' + lista.slice(0, 5).map(function(g, i){
-        return '<div class="s' + (i === 0 ? ' nx' : '') + '"' + (g.resto ? ' title="' + esc(g.det) + '"' : '') + '><div class="d"><span>' + fechaEnvio(g.fecha) + '</span><span>' + (g.resto ? t('estim') : (i === 0 ? t('nxt') : t('prog'))) + '</span></div>' +
-          (g.resto ? '<div class="q"><span style="font-size:12px">' + t('restoTxt') + '</span></div>' : '') +
-          '<div class="q"><span>' + t('shipQty') + '</span><b>' + n(g.qty) + '</b></div>' +
-          '<div class="q"><span>' + t('shipProd') + '</span><b>' + n(g.prod) + (g.extra > 0 ? ' <span class="xtra" style="font-size:12px;margin-left:4px" title="' + esc(t('cExtra')) + '">+' + n(g.extra) + '</span>' : '') + '</b></div>' +
-          '<div class="q"><span>' + t('shipFalta') + '</span><b class="f">' + n(g.falta) + '</b></div>' +
-          '<div class="q"><span>' + t('poAfter') + '</span><b class="z">' + n(g.after) + '</b></div></div>';
-      }).join('') + '</div>';
-      // Tabla por modelo: cuánto falta del PO Balance total, con %
-      if (verPO) {
-        var pf = conPO.map(function(f){
-          var p = Number(f.m.poBalance), pr = Math.min(f.prod, p), fl = Math.max(0, p - pr);
-          var pcF = p ? Math.round(fl * 100 / p) : 0; if (fl > 0 && pcF === 0) pcF = 1; if (fl > 0 && pcF === 100 && pr > 0) pcF = 99;
-          return { sm: f.m.sm, code: f.m.code || '', p: p, pr: pr, fl: fl, pcF: pcF };
-        }).sort(function(a, b){ return b.fl - a.fl; });
-        var sP = 0, sR = 0; pf.forEach(function(r){ sP += r.p; sR += r.pr; });
-        // Agrupar por familia (ej. SM-F976UZKACHA y SM-F976UZKAXAA -> F976), la que más falta va primero
-        var fams = {};
-        pf.forEach(function(r){
-          var mm = String(r.sm).replace(/^SM-/, '').match(/[A-Z]\d{3}/); r.fam = mm ? mm[0] : r.sm;
-          var g = fams[r.fam] || (fams[r.fam] = { fam: r.fam, rows: [], p: 0, pr: 0, fl: 0 });
-          g.rows.push(r); g.p += r.p; g.pr += r.pr; g.fl += r.fl;
-        });
-        var famList = Object.keys(fams).map(function(k){ return fams[k]; }).sort(function(a, b){ return b.fl - a.fl; });
-        var sF = sP - sR, sPc = sP ? Math.round(sF * 100 / sP) : 0;
-        var pfBar = function(pcF, fl){ return '<div class="bar"><div style="width:' + (100 - pcF) + '%;background:' + (fl > 0 ? '#7dd3fc' : 'var(--green)') + '"></div></div><div class="code">' + (100 - pcF) + '%</div>'; };
-        html += '<div class="potbl"><div class="ptit">' + t('poTblT') + '</div><div class="tblwrap"><table class="tbl"><thead><tr><th>' + t('modelo') + '</th><th class="r">' + t('kPO') + '</th><th class="r">' + t('prod') + '</th><th class="r">' + t('poFaltaM') + '</th><th class="r">' + t('pctFalta') + '</th><th style="width:22%">' + t('avance') + '</th></tr></thead><tbody>' +
-          famList.map(function(g){
-            var gp = g.p ? Math.round(g.fl * 100 / g.p) : 0; if (g.fl > 0 && gp === 0) gp = 1; if (g.fl > 0 && gp === 100 && g.pr > 0) gp = 99;
-            var gz = g.fl === 0 ? ' style="color:var(--green)"' : '';
-            return '<tr class="fam"><td>' + esc(g.fam) + ' <span class="code">(' + g.rows.length + ')</span></td><td class="r">' + n(g.p) + '</td><td class="r">' + n(g.pr) + '</td><td class="r pf"' + gz + '>' + n(g.fl) + '</td><td class="r pf"' + gz + '>' + gp + '%</td><td>' + pfBar(gp, g.fl) + '</td></tr>' +
-            g.rows.map(function(r){
-              var z = r.fl === 0 ? ' style="color:var(--green)"' : '';
-              return '<tr' + (r.fl === 0 ? ' class="done"' : '') + '><td style="padding-left:26px"><div class="mdl">' + esc(r.sm) + '</div><div class="code">' + esc(r.code) + '</div></td><td class="r">' + n(r.p) + '</td><td class="r">' + n(r.pr) + '</td>' +
-                '<td class="r pf"' + z + '>' + n(r.fl) + '</td><td class="r pf"' + z + '>' + r.pcF + '%</td><td>' + pfBar(r.pcF, r.fl) + '</td></tr>';
-            }).join('');
-          }).join('') +
-          '<tr class="tot"><td>' + t('totM') + '</td><td class="r">' + n(sP) + '</td><td class="r">' + n(sR) + '</td><td class="r pf">' + n(sF) + '</td><td class="r pf">' + sPc + '%</td><td>' + pfBar(sPc, sF) + '</td></tr>' +
-          '</tbody></table></div></div>';
-      }
-    }
-  }
-
-  var chips = function(m, pend){
-    var mat = m.materiales;
+  var chips = function(mat){
     return ['Strip','Top','Bot','Bundle'].map(function(k){
-      var v = mat ? matEst(m, k, pend) : null;
+      var v = mat ? mat[k] : null;
       var cls = v === true ? 'ok' : (v === false ? 'no' : 'na');
-      var tip = (v === true || v === false) ? ' data-tip="' + esc(m.sm) + '|' + k + '"' : '';
-      return '<span class="chip ' + cls + '"' + tip + '><span class="pm" style="display:none">' + (v === true ? '✓' : (v === false ? '✗' : '–')) + ' </span>' + k + '</span>';
+      return '<span class="chip ' + cls + '">' + k + '</span>';
     }).join('');
   };
-  var ovTag = function(f){ return f.ov === null ? '' : (f.ov > 0 ? '<div class="ovtag">' + t('ovSobre') + ' +' + n(f.ov) + ' ' + t('ovPzs') + '</div>' : '<div class="ovtag cub">' + t('ovCub') + '</div>'); };
-  var envTag = function(f){ return f.env > 0 ? '<span class="envtag" title="' + esc(t('cEnvTip')) + '">✈ ' + n(f.env) + '</span>' : ''; };
-  var poCells = function(f){ return '<td class="r" style="font-weight:700">' + (f.po === null ? '—' : n(Number(f.m.poBalance))) + '</td><td class="r colpo">' + (f.po === null ? '—' : n(f.po)) + '</td><td class="r colpf">' + (f.poFin === null ? '—' : n(f.poFin)) + '</td>'; };
   var bar = function(f, color){ return '<div class="bar"><div style="width:' + f.pct + '%;background:' + color + '"></div></div><div class="code">' + f.pct + '%</div>'; };
   var fila = function(f, tipo){
     var m = f.m, num, est;
@@ -823,323 +235,27 @@ function pintar(){
             (cap >= f.pend ? n(f.pend) : n(cap) + ' ' + t('de') + ' ' + n(f.pend)) + '</span>';
     } else {
       num = '<span class="num wait">⏳</span>';
-      var faltan = ['Strip','Top','Bot','Bundle'].filter(function(k){ return m.materiales && matEst(m, k, f.pend) === false; });
+      var faltan = ['Strip','Top','Bot','Bundle'].filter(function(k){ return m.materiales && m.materiales[k] === false; });
       est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.join(', ') : t('sinDatos')) + '</span>';
     }
-    var corre = corriendoSM === m.sm;
-    return '<tr' + (corre ? ' class="run-now"' : '') + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + ovTag(f) +
-      (corre ? '<span class="runtag">▶ ' + etiquetaRun + '</span>' : '') + '</td>' +
-      '<td style="white-space:nowrap">' + fechaEnvio(m.fecha) + '</td>' +
-      '<td class="r hide-sm">' + n(m.target) + '</td><td class="r">' + n(f.prod) + envTag(f) + '</td><td class="r" style="font-weight:800">' + n(f.pend) + '</td>' +
+    return '<tr><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div></td>' +
+      '<td class="r hide-sm">' + n(m.target) + '</td><td class="r">' + n(f.prod) + '</td><td class="r" style="font-weight:800">' + n(f.pend) + '</td>' +
       '<td class="hide-sm" style="width:14%">' + bar(f, tipo === 'run' ? 'var(--green)' : '#5c6678') + '</td>' +
-      poCells(f) + '<td>' + chips(m, f.pend) + '</td><td>' + est + '</td></tr>';
+      '<td>' + chips(m.materiales) + '</td><td>' + est + '</td></tr>';
   };
 
-  html += '<div class="tblwrap tblmain" id="tblMain"><table class="tbl"><thead><tr><th style="width:60px">' + t('orden') + '</th><th>' + t('modelo') + '</th><th>' + t('envio') + '</th><th class="r hide-sm">' + t('target') + '</th><th class="r">' + t('prod') +
-          '</th><th class="r">' + t('pend') + '</th><th class="hide-sm">' + t('avance') + '</th><th class="r">' + t('poTot') + '</th><th class="r" style="color:#7dd3fc">' + t('poBal') + '</th><th class="r" style="color:var(--green)">' + t('poFinal') + '</th><th>' + t('material') + '</th><th>' + t('estado') + '</th></tr></thead><tbody>';
-  if (run.length) html += '<tr class="sep"><td colspan="12">⚡ ' + t('run') + '</td></tr>' + run.map(function(f){ return fila(f, 'run'); }).join('');
-  if (wait.length) html += '<tr class="sep"><td colspan="12">⏳ ' + t('wait') + '</td></tr>' + wait.map(function(f){ return fila(f, 'wait'); }).join('');
-  if (done.length || nOcultos > 0) html += '<tr class="sep sepdone"><td colspan="12">✓ ' + t('done') + (nOcultos > 0 ? ' <span style="font-weight:400;font-size:12px;opacity:.8">· ' + nOcultos + ' ' + t('ocultosHist') + '</span>' : '') + '</td></tr>' + done.map(function(f){
-    var extra = f.prod - (f.m.target || 0);
-    var correD = corriendoSM === f.m.sm;
-    return '<tr class="done' + (correD ? ' run-now' : '') + '"><td><span class="num ok">✓</span></td><td><div class="mdl">' + esc(f.m.sm) + '</div><div class="code">' + esc(f.m.code || '') + '</div>' + ovTag(f) + (correD ? '<span class="runtag">▶ ' + etiquetaRun + ' · ' + t('metaOk') + '</span>' : '') + '</td>' +
-           '<td style="white-space:nowrap">' + fechaEnvio(f.m.fecha) + '</td><td class="r hide-sm">' + n(f.m.target) + '</td>' +
-           '<td class="r"><span class="prodok">' + n(f.prod) + '</span>' + (extra > 0 ? '<span class="extra">+' + n(extra) + '</span>' : '') + envTag(f) + '</td>' +
-           '<td class="r" style="color:var(--green);font-weight:800">0</td><td class="hide-sm">' + bar(f, 'var(--green)') + '</td>' + poCells(f) + '<td></td>' +
-           '<td><span class="est" style="color:var(--green)">✓ ' + t('completo') + '</span></td></tr>';
+  html += '<table class="tbl"><thead><tr><th style="width:60px">' + t('orden') + '</th><th>' + t('modelo') + '</th><th class="r hide-sm">' + t('target') + '</th><th class="r">' + t('prod') +
+          '</th><th class="r">' + t('pend') + '</th><th class="hide-sm">' + t('avance') + '</th><th>' + t('material') + '</th><th>' + t('estado') + '</th></tr></thead><tbody>';
+  if (run.length) html += '<tr class="sep"><td colspan="8">⚡ ' + t('run') + '</td></tr>' + run.map(function(f){ return fila(f, 'run'); }).join('');
+  if (wait.length) html += '<tr class="sep"><td colspan="8">⏳ ' + t('wait') + '</td></tr>' + wait.map(function(f){ return fila(f, 'wait'); }).join('');
+  if (done.length) html += '<tr class="sep"><td colspan="8">✓ ' + t('done') + '</td></tr>' + done.map(function(f){
+    return '<tr class="done"><td>✓</td><td>' + esc(f.m.sm) + '</td><td class="r hide-sm">' + n(f.m.target) + '</td><td class="r">' + n(f.prod) +
+           '</td><td class="r">0</td><td class="hide-sm">' + bar(f, 'var(--green)') + '</td><td></td><td style="color:var(--green)">' + t('completo') + '</td></tr>';
   }).join('');
-  html += '</tbody></table></div>';
-  var tmPrev = document.getElementById('tblMain'), tmTop = tmPrev ? tmPrev.scrollTop : 0, tmLeft = tmPrev ? tmPrev.scrollLeft : 0;
+  html += '</tbody></table>';
   app.innerHTML = html;
-  ajustarPantalla();
-  var tmNew = document.getElementById('tblMain');
-  if (tmNew) { tmNew.scrollTop = tmTop; tmNew.scrollLeft = tmLeft; }
 }
-// Tamaño AJUSTABLE A MANO (A− / 100% / A+). Antes se encogía todo automáticamente para
-// que cupiera en la pantalla y quedaba muy chico. Cada pantalla (TV, PC, celular) recuerda
-// su propio tamaño en ese navegador.
-var ZOOM_KEY = 'pisoZoom';
-function zoomActual(){ try { var z = parseFloat(localStorage.getItem(ZOOM_KEY)); if (z >= 0.5 && z <= 3) return z; } catch (e) {} return 1; }
-function ajustarPantalla(){
-  var wrap = document.querySelector('.wrap'); if (!wrap) return;
-  document.body.classList.remove('fit'); wrap.style.transform = '';
-  var z = zoomActual();
-  wrap.style.zoom = z;
-  var pct = document.getElementById('btnZoomPct'); if (pct) { pct.textContent = Math.round(z * 100) + '%'; pct.title = t('zoomReset'); }
-  var m = document.getElementById('btnZoomMenos'); if (m) m.title = t('zoomMenos');
-  var M = document.getElementById('btnZoomMas'); if (M) M.title = t('zoomMas');
-  ajustarTabla();
-}
-// La tabla ocupa solo lo que queda de pantalla debajo del encabezado y los resúmenes:
-// lo de arriba se queda fijo (freeze) y las filas suben y bajan dentro de la tabla.
-function ajustarTabla(){
-  var w = document.getElementById('tblMain'); if (!w) return;
-  if (document.body.classList.contains('vista-pick')) return;
-  w.style.maxHeight = '';
-  var r = w.getBoundingClientRect();
-  var ratio = (w.offsetHeight > 0 && r.height > 0) ? r.height / w.offsetHeight : zoomActual();
-  var pie = document.getElementById('foot'), altoPie = pie ? pie.getBoundingClientRect().height : 0;
-  var libre = window.innerHeight - r.top - altoPie - 30;   // pantalla que queda debajo de la tabla, sin tapar el pie (px visibles)
-  var max = Math.max(220, libre) / (ratio || 1);         // en px del propio elemento (ya con el zoom)
-  w.style.maxHeight = Math.floor(max) + 'px';
-}
-window.ajustarTabla = ajustarTabla;
-function cambiarZoom(d){
-  var z = d === 0 ? 1 : Math.min(3, Math.max(0.5, Math.round((zoomActual() + d) * 10) / 10));
-  try { localStorage.setItem(ZOOM_KEY, z); } catch (e) {}
-  ajustarPantalla();
-}
-window.cambiarZoom = cambiarZoom;
-window.addEventListener('resize', ajustarPantalla);
-document.querySelectorAll('.langs img').forEach(function(img){ img.addEventListener('load', ajustarPantalla); });
-// ===== PDF (impresión) =====
-// Abre la ventana de impresión con formato de hoja (fondo blanco, horizontal).
-// Ahí se elige "Guardar como PDF" o la impresora.
-function imprimirPDF(){ window.print(); }
-window.addEventListener('afterprint', ajustarPantalla);
-
-// ===== ETIQUETA AL PASAR EL MOUSE (Strip/Top/Bot/Bundle) =====
-// Un solo elemento flotante reutilizado; solo trabaja cuando el mouse está sobre un chip.
-(function(){
-  var tip = null;
-  function datos(sm, k){
-    var mods = (typeof plan !== 'undefined' && plan && Array.isArray(plan.modelos)) ? plan.modelos : [];
-    var m = mods.find(function(x){ return x.sm === sm; }); if (!m) return null;
-    var g = function(o){ return (o && o[k] !== null && o[k] !== undefined) ? Number(o[k]) : null; };
-    return { pn: (m.pn && m.pn[k]) || '', desc: (m.desc && m.desc[k]) || '', ok: m.materiales && m.materiales[k] === true,
-             inv: g(m.invTotal), disp: g(m.disp), req: g(m.req), falta: g(m.falta) };
-  }
-  function html(d, k){
-    var h = '<div><b>' + esc(k) + ' · ' + esc(d.pn || '—') + '</b></div>' + (d.desc ? '<div style="color:#9aa7c0;font-size:12px">' + esc(d.desc) + '</div>' : '');
-    if (d.req === null) return h + '<div style="color:#FFBA00;font-size:12px;margin-top:4px">' + t('tipRepub') + '</div>';
-    if (d.inv !== null) h += '<div>' + t('tipInvTot') + ': <b style="color:#fff">' + n(d.inv) + '</b></div>';
-    if (d.disp !== null && d.disp !== d.inv) h += '<div>' + t('tipDisp') + ': <b style="color:#fff">' + n(d.disp) + '</b> <span style="color:#9aa7c0;font-size:11px">' + t('tipPrio') + '</span></div>';
-    h += '<div>' + t('tipReq') + ': <b style="color:#fff">' + n(d.req) + '</b></div>';
-    var sinInv = (d.disp !== null ? d.disp : d.inv) === 0 && d.req === 0;
-    h += d.falta > 0 ? '<div class="f">' + t('tipFalta') + ': ' + n(d.falta) + '</div>' : (sinInv ? '<div class="f">' + t('tipSinInv') + '</div>' : '<div class="ok">' + t('tipOk') + '</div>');
-    return h;
-  }
-  document.addEventListener('mouseover', function(e){
-    var c = e.target.closest ? e.target.closest('.chip[data-tip]') : null;
-    if (!tip) { tip = document.createElement('div'); tip.id = 'chipTip'; document.body.appendChild(tip); }
-    if (!c) { tip.style.display = 'none'; return; }
-    var par = c.getAttribute('data-tip').split('|'), d = datos(par[0], par[1]);
-    if (!d) { tip.style.display = 'none'; return; }
-    tip.innerHTML = html(d, par[1]); tip.style.display = 'block';
-    var r = c.getBoundingClientRect(), w = tip.offsetWidth, hh = tip.offsetHeight;
-    var x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
-    var y = r.top - hh - 8; if (y < 8) y = r.bottom + 8;
-    tip.style.left = x + 'px'; tip.style.top = y + 'px';
-  });
-  window.addEventListener('scroll', function(){ if (tip) tip.style.display = 'none'; }, true);
-})();
-
-// ===== PICK LIST (almacén) =====
-// Solo los modelos que se pueden correr (orden 1, 2, 3…), cantidad = lo que está Listo.
-// Cada material (Strip/Top/Bot/Bundle) se pide 1 por pieza, igual que el Pick List del BOM Simulator.
-function datosPickList(){
-  var u = window._ultimo;
-  if (!u) return null;
-  var capDia = (plan && plan.capacidadDia) || 13000, capSab = (plan && plan.capacidadSabado) || 0;
-  var acumulado = 0, faltanPN = false;
-  var modelos = u.run.map(function(f){
-    var m = f.m, cant = Math.min(m.cap || 0, f.pend);
-    var inicio = acumulado; acumulado += cant;
-    var mats = ['Strip','Top','Bot','Bundle'].map(function(k){
-      var pn = m.pn ? m.pn[k] : '';
-      var usa = m.materiales && m.materiales[k] !== null && m.materiales[k] !== undefined;
-      if (usa && !pn) faltanPN = true;
-      var num = function(o){ return (o && o[k] !== null && o[k] !== undefined) ? Number(o[k]) : null; };
-      return { k: k, pn: pn || '', desc: (m.desc && m.desc[k]) || '', usa: usa, parcial: usa && m.materiales[k] === false, req: num(m.req), falta: num(m.falta) };
-    }).filter(function(x){ return x.usa; });
-    return { orden: m.orden, sm: m.sm, code: m.code || '', fecha: m.fecha, cant: cant, pend: f.pend, inicio: inicio, mats: mats };
-  });
-  var resumen = {};
-  modelos.forEach(function(md){ md.mats.forEach(function(x){
-    var key = x.pn || (x.k + ' · ' + md.sm);
-    if (!resumen[key]) resumen[key] = { pn: x.pn || '—', desc: x.desc, cant: 0, req: 0, falta: 0, sinDato: false, modelos: [] };
-    var r = resumen[key];
-    r.cant += md.cant; r.modelos.push(md.sm);
-    // Requerido del lote y lo que falta para completarlo (dato real publicado por el BOM Simulator).
-    // Si el plan se publicó antes de este cambio no trae el dato: se muestra "—".
-    if (x.req === null || x.falta === null) r.sinDato = true; else { r.req += x.req; r.falta += x.falta; }
-  }); });
-  return { modelos: modelos, resumen: Object.keys(resumen).sort().map(function(k){ return resumen[k]; }), capDia: capDia, capSab: capSab, faltanPN: faltanPN };
-}
-
-// Día estimado en que la línea llega a este modelo, según piezas antes de él y capacidad por día.
-function entregaEstimada(inicio, capDia, capSab){
-  if (inicio <= 0) return t('pkYa');
-  var d = new Date(); d.setHours(0,0,0,0);
-  var hoy = new Date(d), restante = inicio;
-  for (var i = 0; i < 60; i++) {
-    var cap = d.getDay() === 0 ? 0 : (d.getDay() === 6 ? capSab : capDia);
-    if (restante < cap) break;
-    restante -= cap; d.setDate(d.getDate() + 1);
-  }
-  var dias = Math.round((d - hoy) / 864e5);
-  var cuando = dias === 0 ? t('pkHoy') : (dias === 1 ? t('pkManana') : t('dias')[d.getDay()] + ' ' + fechaCorta(d));
-  return '≈ ' + cuando + ' · ' + t('pkDespues') + ' ' + n(inicio) + ' ' + t('pzas');
-}
-
-function imprimirPickList(){
-  var dp = datosPickList();
-  if (!dp) { alert(t('sinDatosExp')); return; }
-  var ahora = new Date();
-  var pub = (plan && plan.publicadoEn) ? new Date(plan.publicadoEn).toLocaleString(t('loc')) : '—';
-  var pc = proximoCorte(ahora);
-  var corteTxt = pc ? t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + pc.toLocaleTimeString(t('loc'), {hour:'numeric', minute:'2-digit'}) : '—';
-  var h = '<div class="ph"><div><h2>' + t('pkTitulo') + '</h2><div class="pinfo">' + t('corte') + ': ' + corteTxt + ' · ' + t('pkPlan') + ': ' + pub +
-          ' · ' + t('impreso') + ': ' + ahora.toLocaleString(t('loc')) + '</div></div>' +
-          '<div class="firmas">' + t('pkPreparo') + ': ________________<br>' + t('pkEntrego') + ': ________________<br>' + t('pkRecibio') + ': ________________</div></div>';
-  if (dp.faltanPN) h += '<div class="nota" style="margin:4px 0">⚠ ' + t('pkRepub') + '</div>';
-  if (!dp.modelos.length) h += '<p>' + t('pkNada') + '</p>';
-  dp.modelos.forEach(function(md){
-    h += '<div class="mh"><span><span class="pn">' + md.orden + '</span>' + esc(md.sm) + ' · ' + esc(md.code) + (md.fecha ? ' · ' + t('envio') + ' ' + fechaEnvio(md.fecha) : '') + '</span>' +
-         '<span>' + t('pkPrep') + ': ' + n(md.cant) + ' ' + t('pzas') + ' · ' + t('pkEntregar') + ': ' + entregaEstimada(md.inicio, dp.capDia, dp.capSab) + '</span></div>';
-    h += '<table><tr><th style="width:9%">' + t('pkMaterial') + '</th><th style="width:15%">' + t('pkPN') + '</th><th>' + t('pkDesc') + '</th><th class="r" style="width:9%">' + t('pkCant') +
-         '</th><th style="width:22%">' + t('pkNota') + '</th><th style="width:5%">' + t('pkPrepChk') + '</th><th style="width:5%">' + t('pkEntrChk') + '</th></tr>';
-    md.mats.forEach(function(x){
-      h += '<tr><td>' + x.k + '</td><td><b>' + esc(x.pn || '—') + '</b></td><td>' + esc(x.desc) + '</td><td class="r"><b>' + n(md.cant) + '</b></td><td class="nota">' +
-           (x.parcial ? t('pkSolo') + ' ' + n(md.cant) + ' ' + t('de') + ' ' + n(md.pend) : '') + '</td><td><span class="box"></span></td><td><span class="box"></span></td></tr>';
-    });
-    h += '</table>';
-  });
-  if (dp.resumen.length) {
-    h += '<div class="res"><h3>' + t('pkResumen') + '</h3><table><tr><th style="width:16%">' + t('pkPN') + '</th><th>' + t('pkDesc') + '</th><th class="r" style="width:10%">' + t('pkCant') + '</th><th class="r" style="width:11%">' + t('pkReqLote') + '</th><th class="r" style="width:12%">' + t('pkFaltaLote') + '</th><th>' + t('pkModelos') + '</th></tr>';
-    dp.resumen.forEach(function(r){ h += '<tr><td><b>' + esc(r.pn) + '</b></td><td>' + esc(r.desc) + '</td><td class="r"><b>' + n(r.cant) + '</b></td><td class="r">' + (r.sinDato ? '—' : n(r.req)) + '</td><td class="r">' +
-      (r.sinDato ? '—' : (r.falta > 0 ? '<b style="font-size:13px;text-decoration:underline">' + n(r.falta) + '</b>' : '0')) + '</td><td>' + esc(r.modelos.join(', ')) + '</td></tr>'; });
-    h += '</table></div>';
-  }
-  h += '<div class="pfoot">' + t('pkEstim') + ' (' + n(dp.capDia) + '/' + t('d') + ')</div>';
-  document.getElementById('pick').innerHTML = h;
-  // Ya no imprime directo: primero muestra la vista previa con botones Imprimir / Cerrar.
-  document.getElementById('pbTitulo').textContent = t('pkVista');
-  document.getElementById('pbImprimir').textContent = t('pkImprimir');
-  document.getElementById('pbCerrar').textContent = t('pkCerrar');
-  document.body.classList.add('modo-pick', 'vista-pick');
-  window.scrollTo(0, 0);
-}
-
-// ===== RESUMEN DEL DÍA =====
-function abrirResumen(){
-  var u = window._ultimo;
-  if (!u) { alert(t('sinDatosExp')); return; }
-  var ahora = new Date();
-  var pub = (plan && plan.publicadoEn) ? new Date(plan.publicadoEn).toLocaleString(t('loc')) : '—';
-  var pc = proximoCorte(ahora);
-  var corteTxt = pc ? t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + pc.toLocaleTimeString(t('loc'), {hour:'numeric', minute:'2-digit'}) : '—';
-  var pendTot = Math.max(0, u.tot.t - u.tot.p), pctTot = u.tot.t ? Math.round(u.tot.p * 100 / u.tot.t) : 0;
-  var h = '<div class="ph"><div><h2>' + t('resTit') + '</h2><div class="pinfo">' + t('corte') + ': ' + corteTxt + ' · ' + t('pkPlan') + ': ' + pub + ' · ' + t('impreso') + ': ' + ahora.toLocaleString(t('loc')) + '</div></div></div>';
-  h += '<div class="mh"><span>' + t('target') + ': ' + n(u.tot.t) + ' · ' + t('prod') + ': ' + n(u.tot.p) + ' · ' + t('pend') + ': ' + n(pendTot) + '</span><span>' + t('avance') + ': ' + pctTot + '%</span></div>';
-  var hayPO = false;
-  [u.run, u.wait, u.done].forEach(function(g){ g.forEach(function(f){ if (f.po !== null && f.po !== undefined) hayPO = true; }); });
-  var falt = function(f){ return ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m, k, f.pend) === false; }); };
-  h += '<table><tr><th style="width:5%">#</th><th>' + t('modelo') + '</th><th style="width:12%">' + t('codigo') + '</th><th style="width:7%">' + t('envio') + '</th><th class="r" style="width:8%">' + t('target') + '</th><th class="r" style="width:8%">' + t('prod') + '</th><th class="r" style="width:8%">' + t('pend') + '</th><th class="r" style="width:6%">' + t('avance') + '</th>' + (hayPO ? '<th class="r" style="width:9%">' + t('poBal') + '</th>' : '') + '<th style="width:22%">' + t('estado') + '</th></tr>';
-  [['run', u.run], ['wait', u.wait], ['done', u.done]].forEach(function(g){
-    g[1].forEach(function(f){
-      var est;
-      if (g[0] === 'run') { var cap = f.m.cap || 0; est = '⚡ ' + t('listo') + ' ' + n(cap >= f.pend ? f.pend : cap) + (cap >= f.pend ? '' : ' / ' + n(f.pend)); }
-      else if (g[0] === 'wait') { var fl = falt(f); est = '⏳ ' + (fl.length ? t('falta') + ': ' + fl.join(', ') : t('sinDatos')); }
-      else est = '✓ ' + t('completo');
-      h += '<tr><td><b>' + (g[0] === 'run' ? f.m.orden : '—') + '</b></td><td>' + esc(f.m.sm) + '</td><td><b>' + esc(f.m.code || '') + '</b></td><td>' + fechaEnvio(f.m.fecha) + '</td><td class="r">' + n(f.m.target || 0) + '</td><td class="r">' + n(f.prod) + '</td><td class="r"><b>' + n(f.pend) + '</b></td><td class="r">' + f.pct + '%</td>' +
-           (hayPO ? '<td class="r">' + (f.po === null || f.po === undefined ? '—' : n(f.po)) + '</td>' : '') + '<td>' + est + '</td></tr>';
-    });
-  });
-  h += '</table>';
-  var bl = u.wait.filter(function(f){ return falt(f).length; });
-  h += '<div class="mh"><span>' + t('resBloq') + '</span><span>' + bl.length + '</span></div>';
-  if (!bl.length) h += '<div style="font-size:12px;padding:6px 8px">' + t('resNoBloq') + '</div>';
-  else {
-    h += '<table>';
-    bl.forEach(function(f){ h += '<tr><td style="width:30%"><b>' + esc(f.m.sm) + '</b></td><td style="width:15%">' + esc(f.m.code || '') + '</td><td>' + falt(f).join(', ') + '</td><td class="r" style="width:12%">' + n(f.pend) + '</td></tr>'; });
-    h += '</table>';
-  }
-  h += '<div class="pfoot">' + t('resNota') + '</div>';
-  document.getElementById('pick').innerHTML = h;
-  document.getElementById('pbTitulo').textContent = t('resTit');
-  document.getElementById('pbImprimir').textContent = t('pkImprimir');
-  document.getElementById('pbCerrar').textContent = t('pkCerrar');
-  document.body.classList.add('modo-pick', 'vista-pick');
-  window.scrollTo(0, 0);
-}
-
-function cerrarVistaPick(){ document.body.classList.remove('modo-pick', 'vista-pick'); }
-window.addEventListener('afterprint', function(){ if (!document.body.classList.contains('vista-pick')) document.body.classList.remove('modo-pick'); });
-
-// ===== EXCEL =====
-function exportarExcel(){
-  var u = window._ultimo;
-  if (!u || typeof XLSX === 'undefined') { alert(t('sinDatosExp')); return; }
-  var ahora = new Date();
-  var head = [t('orden'), t('modelo'), t('codigo'), t('envio'), t('target'), t('prod'), t('pend'), t('avance') + ' %', 'Strip', 'Top', 'Bot', 'Bundle', t('estado'), t('seccion'), t('poTot'), t('poBal'), t('poFinal')];
-  var mat = function(m, k, pend){ var v = m.materiales ? matEst(m, k, pend) : null; return v === true ? '✓' : (v === false ? '✗' : 'N/A'); };
-  var estado = function(f, tipo){
-    if (tipo === 'run') { var cap = f.m.cap || 0; return t('listo') + ' ' + (cap >= f.pend ? f.pend : cap + ' ' + t('de') + ' ' + f.pend); }
-    if (tipo === 'wait') { var fl = ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m, k, f.pend) === false; }); return fl.length ? t('falta') + ' ' + fl.join(', ') : t('sinDatos'); }
-    return t('completo') + (f.prod > (f.m.target || 0) ? ' (+' + (f.prod - f.m.target) + ')' : '');
-  };
-  var filas = [], tipos = [];
-  [['run', u.run], ['wait', u.wait], ['done', u.done]].forEach(function(g){
-    g[1].forEach(function(f){
-      filas.push([g[0] === 'run' ? f.m.orden : (g[0] === 'done' ? '✓' : '—'), f.m.sm, f.m.code || '', fechaEnvio(f.m.fecha),
-        f.m.target || 0, f.prod, f.pend, f.pct, mat(f.m,'Strip',f.pend), mat(f.m,'Top',f.pend), mat(f.m,'Bot',f.pend), mat(f.m,'Bundle',f.pend), estado(f, g[0]), t(g[0]), f.po === null ? '' : Number(f.m.poBalance), f.po === null ? '' : f.po, f.poFin === null ? '' : f.poFin]);
-      tipos.push(g[0]);
-    });
-  });
-  var titulo = [[t('title')], [document.getElementById('sub').textContent], [t('impreso') + ': ' + ahora.toLocaleString(t('loc'))],
-    [t('target') + ': ' + u.tot.t + '   ' + t('prod') + ': ' + u.tot.p + '   ' + t('pend') + ': ' + (u.tot.t - u.tot.p) + '   ' + t('avance') + ': ' + (u.tot.t ? Math.round(u.tot.p * 100 / u.tot.t) : 0) + '%'], []];
-  var ws = XLSX.utils.aoa_to_sheet(titulo.concat([head]).concat(filas));
-  var r0 = titulo.length;
-  var borde = { top:{style:'thin',color:{rgb:'BBBBBB'}}, bottom:{style:'thin',color:{rgb:'BBBBBB'}}, left:{style:'thin',color:{rgb:'BBBBBB'}}, right:{style:'thin',color:{rgb:'BBBBBB'}} };
-  var set = function(r, c, st){ var ref = XLSX.utils.encode_cell({r:r, c:c}); if (ws[ref]) ws[ref].s = st; };
-  set(0, 0, { font:{ bold:true, sz:16 } });
-  head.forEach(function(_, c){ set(r0, c, { font:{ bold:true, color:{rgb:'000000'} }, fill:{ fgColor:{rgb:'EEEEEE'} }, alignment:{ horizontal:'center', vertical:'center', wrapText:true }, border: borde }); });
-  var fondo = { run:'FFFFFF', wait:'FFFFFF', done:'FFFFFF' };
-  filas.forEach(function(fila, i){
-    var r = r0 + 1 + i, tipo = tipos[i];
-    fila.forEach(function(v, c){
-      var st = { border: borde, fill:{ fgColor:{ rgb: fondo[tipo] } }, alignment:{ vertical:'center', horizontal: ((c >= 4 && c <= 7) || c >= 14) ? 'right' : (c === 0 || (c >= 8 && c <= 11) ? 'center' : 'left') } };
-      if ((c >= 4 && c <= 6) || c >= 14) st.numFmt = '#,##0';
-      if (c === 1) st.font = { bold:true, color:{rgb:'0B4FA3'} };
-      if (c === 6) st.font = { bold:true };
-      if (c >= 8 && c <= 11) { st.font = { bold:true, color:{ rgb: v === '✓' ? '0A7A3A' : (v === '✗' ? 'C00000' : '777777') } }; }
-      if (c === 12) st.font = { bold:true, color:{ rgb: tipo === 'wait' ? 'C00000' : (tipo === 'done' ? '0A7A3A' : '0A7A3A') } };
-      if (c === 0) st.font = { bold:true, sz:12 };
-      set(r, c, st);
-    });
-  });
-  ws['!cols'] = [6, 22, 15, 10, 10, 11, 11, 10, 7, 7, 7, 8, 26, 18, 11, 11, 11].map(function(w){ return { wch: w }; });
-  ws['!merges'] = [0,1,2,3].map(function(r){ return { s:{r:r,c:0}, e:{r:r,c:16} }; });
-  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s:{r:r0,c:0}, e:{r:r0 + filas.length, c:16} }) };
-  var wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, t('hojaPlan'));
-  var dp = datosPickList();
-  if (dp && dp.modelos.length) {
-    var ph = [t('orden'), t('modelo'), t('pkEntregar'), t('pkMaterial'), t('pkPN'), t('pkDesc'), t('pkCant'), t('pkNota'), t('pkPrepChk'), t('pkEntrChk')];
-    var pf = [];
-    dp.modelos.forEach(function(md){ md.mats.forEach(function(x){
-      pf.push([md.orden, md.sm, entregaEstimada(md.inicio, dp.capDia, dp.capSab), x.k, x.pn || '—', x.desc, md.cant, x.parcial ? t('pkSolo') + ' ' + md.cant + ' ' + t('de') + ' ' + md.pend : '', '', '']);
-    }); });
-    var ws2 = XLSX.utils.aoa_to_sheet([[t('pkTitulo')], [t('impreso') + ': ' + ahora.toLocaleString(t('loc'))], [], ph].concat(pf).concat([[], [t('pkResumen')], [t('pkPN'), t('pkDesc'), t('pkCant'), t('pkReqLote'), t('pkFaltaLote'), t('pkModelos')]])
-      .concat(dp.resumen.map(function(r){ return [r.pn, r.desc, r.cant, r.sinDato ? '—' : r.req, r.sinDato ? '—' : r.falta, r.modelos.join(', ')]; })));
-    var hs = { font:{ bold:true }, fill:{ fgColor:{rgb:'EEEEEE'} }, border: borde, alignment:{ horizontal:'center', wrapText:true } };
-    ws2['A1'].s = { font:{ bold:true, sz:14 } };
-    ph.forEach(function(_, c){ var ref = XLSX.utils.encode_cell({r:3, c:c}); ws2[ref].s = hs; });
-    pf.forEach(function(fila, i){ fila.forEach(function(_, c){ var ref = XLSX.utils.encode_cell({r:4 + i, c:c}); if (!ws2[ref]) ws2[ref] = { t:'s', v:'' };
-      ws2[ref].s = { border: borde, font:{ bold: c === 4 || c === 6 }, numFmt: c === 6 ? '#,##0' : undefined }; }); });
-    var rr = 4 + pf.length + 1;
-    var refT = XLSX.utils.encode_cell({r:rr, c:0}); if (ws2[refT]) ws2[refT].s = { font:{ bold:true, sz:12 } };
-    [0,1,2,3,4,5].forEach(function(c){ var ref = XLSX.utils.encode_cell({r:rr + 1, c:c}); if (ws2[ref]) ws2[ref].s = hs; });
-    ws2['!cols'] = [7, 20, 30, 9, 15, 30, 10, 26, 7, 7].map(function(w){ return { wch: w }; });
-    XLSX.utils.book_append_sheet(wb, ws2, 'Pick List');
-  }
-  var f = ahora.getFullYear() + '-' + String(ahora.getMonth()+1).padStart(2,'0') + '-' + String(ahora.getDate()).padStart(2,'0') + '_' + String(ahora.getHours()).padStart(2,'0') + String(ahora.getMinutes()).padStart(2,'0');
-  XLSX.writeFile(wb, 'Orden_Produccion_ASSY1_' + f + '.xlsx');
-}
-
 pintar();
-ajustarPantalla();
 </script>
 </body>
 </html>

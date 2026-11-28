@@ -56,6 +56,10 @@ h1{font-size:26px;margin:0}
 .no{background:rgba(255,77,77,.18);color:var(--red)}
 .na{background:#1f2a3d;color:var(--text3)}
 .chip[data-tip]{cursor:help}
+a.chip{text-decoration:none;cursor:pointer}a.chip.no{border:1px solid rgba(255,77,77,.55)}a.chip:hover{filter:brightness(1.3)}
+.cst{display:block;font-size:10px;font-weight:800;line-height:1.2;margin-top:1px;white-space:nowrap}.cst.r{color:#ff6b6b}.cst.y{color:#f1c40f}.cst.g{color:#00e676}
+a.flk{color:inherit;text-decoration:underline dotted;cursor:pointer}
+@media print{.cst{color:#000!important;font-weight:400}a.chip,a.flk{color:#000!important;text-decoration:none}}
 #chipTip{position:fixed;z-index:9999;display:none;pointer-events:none;background:#0b1220;color:#fff;border:1px solid #3a4a66;border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.5);max-width:360px}
 #chipTip b{color:#4da6ff}#chipTip .f{color:#ff4d4d;font-weight:800}#chipTip .ok{color:#00e676;font-weight:800;background:none}
 .bar{background:#1f2a3d;height:12px;border-radius:6px;min-width:90px}
@@ -387,6 +391,50 @@ function semHtml(rows, capDia, cal, ctx){
   return html;
 }
 
+// ===== [2026-11-28] Componente pendiente (Top/Bot/Bundle) -> estado en Medio Proceso / Bundle =====
+Object.assign(T.es,{cpSin:'Sin orden',cpCorre:'Corriendo en {m}',cpPor:'Por correr en {m}',cpEsp:'Esperando material · {m}',cpListo:'Listo para Assy'});
+Object.assign(T.en,{cpSin:'No order',cpCorre:'Running on {m}',cpPor:'Next on {m}',cpEsp:'Waiting for material · {m}',cpListo:'Ready for Assy'});
+Object.assign(T.ko,{cpSin:'오더 없음',cpCorre:'{m} 생산 중',cpPor:'{m} 생산 예정',cpEsp:'자재 대기 · {m}',cpListo:'조립 준비 완료'});
+var planMedio = null, planBundle = null, confMedio = {}, confBundle = {};
+function _cpUp(s){ return String(s || '').trim().toUpperCase(); }
+function _cpTipo(it){
+  var ks = (it.materiales || []).map(function(x){ return String(x.k || ''); }).join(' ');
+  if (/SHEET_TOP|CB_TOP/.test(ks)) return 'Top';
+  if (/SHEET_LOW|CB_BOT|PULP|SETPAD|STICKER|GALLETA/.test(ks)) return 'Bot';
+  var d = String(it.desc || ''); if (/bot|lower/i.test(d)) return 'Bot'; if (/top|gift/i.test(d)) return 'Top';
+  return null;
+}
+// Rojo = no hay orden · Amarillo = en cola / corriendo / esperando material (y en qué línea) · Verde = ya se produjo todo
+// Se liga por el número de parte del BOM (exacto); solo si el modelo no trae número de parte se busca por modelo + tipo.
+function estadoComp(m, k){
+  if (k !== 'Top' && k !== 'Bot' && k !== 'Bundle') return null;
+  var esB = k === 'Bundle', p = esB ? planBundle : planMedio;
+  if (!p || !p.colas) return null;
+  var pn = _cpUp(m.pn && m.pn[k]), its = [];
+  Object.keys(p.colas).forEach(function(maq){
+    if (/^VC/i.test(maq)) return;
+    (p.colas[maq] || []).forEach(function(it){
+      var mods = it.modelos || [it.sm];
+      if (pn ? _cpUp(it.pn) === pn : (mods.indexOf(m.sm) >= 0 && (esB || _cpTipo(it) === k))) its.push({ m: maq, it: it });
+    });
+  });
+  var parte = pn || (its[0] ? _cpUp(its[0].it.pn) : '');
+  var r = { esB: esB, parte: parte, k: k };
+  var nom = function(x){ return x === 'PRE' ? 'Pre kit' : x; };
+  var lista = function(a){ var o = []; a.forEach(function(x){ var q = nom(x.m); if (o.indexOf(q) < 0) o.push(q); }); return o.join(' / '); };
+  if (!its.length) { r.c = 'r'; r.txt = t('cpSin'); return r; }
+  var pend = its.filter(function(x){ return (x.it.pendiente || 0) > 0; });
+  if (!pend.length) { r.c = 'g'; r.txt = t('cpListo'); return r; }
+  var conf = esB ? confBundle : confMedio;
+  var corre = pend.filter(function(x){ var c = conf[x.m]; return c && c.pn && c.ts && (Date.now() - c.ts) <= 12 * 36e5 && _cpUp(c.pn) === _cpUp(x.it.pn); });
+  r.c = 'y';
+  if (corre.length) { r.txt = t('cpCorre').replace('{m}', lista(corre)); return r; }
+  var lis = pend.filter(function(x){ return x.it.listo; });
+  r.txt = lis.length ? t('cpPor').replace('{m}', lista(lis)) : t('cpEsp').replace('{m}', lista(pend));
+  return r;
+}
+function linkComp(m, ec){ return (ec.esB ? 'piso-bundle.html' : 'piso-medio.html') + '?modelo=' + encodeURIComponent(m.sm || '') + '&parte=' + encodeURIComponent(ec.parte || '') + '&comp=' + ec.k; }
+
 // Estado real de un material: un chip "completo" con inventario/disponible en 0 y piezas pendientes NO está completo
 // (el BOM Simulator calcula el Requerido sobre el lote Listo; si el lote es 0, el Requerido sale 0 y marcaba "completo").
 function matEst(m, k, pend){
@@ -476,6 +524,11 @@ function arrancar(){
   }, function(e){ console.warn('No se pudo leer la confirmación de línea:', e); });
   leerProducido();
   leerEnLinea();
+  // [2026-11-28] Estado de los componentes pendientes (Top/Bot/Bundle)
+  db.collection('bom_simulator_p4').doc('plan_piso_medio').onSnapshot(function(d){ planMedio = d.exists ? d.data() : null; pintar(); }, function(e){ console.warn('plan_piso_medio:', e); });
+  db.collection('bom_simulator_p4').doc('plan_piso_bundle').onSnapshot(function(d){ planBundle = d.exists ? d.data() : null; pintar(); }, function(e){ console.warn('plan_piso_bundle:', e); });
+  db.collection('bom_simulator_p4').doc('linea_medio').onSnapshot(function(d){ confMedio = (d.exists && d.data().maq) ? d.data().maq : {}; pintar(); }, function(){});
+  db.collection('bom_simulator_p4').doc('linea_bundle').onSnapshot(function(d){ confBundle = (d.exists && d.data().maq) ? d.data().maq : {}; pintar(); }, function(){});
 }
 
 // Producido = pallets GH90 en ShipQR que aún NO están SHIPPED y no son REMPLAZO
@@ -807,7 +860,10 @@ function pintar(){
       var v = mat ? matEst(m, k, pend) : null;
       var cls = v === true ? 'ok' : (v === false ? 'no' : 'na');
       var tip = (v === true || v === false) ? ' data-tip="' + esc(m.sm) + '|' + k + '"' : '';
-      return '<span class="chip ' + cls + '"' + tip + '><span class="pm" style="display:none">' + (v === true ? '✓' : (v === false ? '✗' : '–')) + ' </span>' + k + '</span>';
+      var cuerpo = '<span class="pm" style="display:none">' + (v === true ? '✓' : (v === false ? '✗' : '–')) + ' </span>' + k;
+      var ec = v === false ? estadoComp(m, k) : null;
+      if (ec) return '<a class="chip ' + cls + '"' + tip + ' href="' + esc(linkComp(m, ec)) + '" target="_blank">' + cuerpo + '<span class="cst ' + ec.c + '">● ' + esc(ec.txt) + '</span></a>';
+      return '<span class="chip ' + cls + '"' + tip + '>' + cuerpo + '</span>';
     }).join('');
   };
   var ovTag = function(f){ return f.ov === null ? '' : (f.ov > 0 ? '<div class="ovtag">' + t('ovSobre') + ' +' + n(f.ov) + ' ' + t('ovPzs') + '</div>' : '<div class="ovtag cub">' + t('ovCub') + '</div>'); };
@@ -824,7 +880,7 @@ function pintar(){
     } else {
       num = '<span class="num wait">⏳</span>';
       var faltan = ['Strip','Top','Bot','Bundle'].filter(function(k){ return m.materiales && matEst(m, k, f.pend) === false; });
-      est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.join(', ') : t('sinDatos')) + '</span>';
+      est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
     }
     var corre = corriendoSM === m.sm;
     return '<tr' + (corre ? ' class="run-now"' : '') + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + ovTag(f) +

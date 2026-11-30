@@ -7951,12 +7951,22 @@ async function leerMasterP1(forzar) {
   const codigos = {}, caps = {}, papel = {};
   r[0].forEach(function (d) { const x = d.data(); const pn = String(x.pn || d.id).trim().toUpperCase(); if (pn) codigos[pn] = x; });
   r[1].forEach(function (d) { const x = d.data(); if (!x.nombre) return; caps[x.nombre] = { hojasDia: Number(x.hojasDia) || 0, cambioMin: Number(x.cambioModeloMin) || 0, jornadaMin: Number(x.jornadaMin) || 480 }; });
-  const reDim = /\d+(?:[.,]\d+)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?/;
+  // [2026-11-29] Medida del papel: misma lógica que "Máquinas por código" del MES P1 y Órdenes P1 (campos del IMS P1,
+  // ancho × largo, cualquier texto corto, y pulgadas/cm/mm como 23" X 35")
+  const reDim = /\d+(?:[.,]\d+)?\s*(?:"|''|in\b|cm\b|mm\b)?\s*(?:x|X|×)\s*\d+(?:[.,]\d+)?(?:\s*(?:"|''|in\b|cm\b|mm\b))?/;
+  const dimDe = function (x, ds) {
+    const claves = ['dimension', 'dimensiones', 'medida', 'medidas', 'tamano', 'tamaño', 'size', 'dim'];
+    for (const k of claves) { const v = x[k]; if (v != null && String(v).trim()) return String(v).trim(); }
+    const a = x.ancho != null ? x.ancho : x.width, l = x.largo != null ? x.largo : x.length;
+    if (a != null && l != null && a !== '' && l !== '') return a + ' X ' + l;
+    for (const k of Object.keys(x)) { if (k === 'pn' || k === 'desc') continue; const v = x[k]; if (typeof v === 'string' && v.length < 40) { const mm = reDim.exec(v); if (mm) return mm[0].trim(); } }
+    const m = reDim.exec(ds || ''); return m ? m[0].trim() : '';
+  };
   r[2].forEach(function (d) {
     const x = d.data(); const pn = String(x.pn || '').trim().toUpperCase(); if (!pn) return;
     const ds = String(x.desc || x.descripcion || '').trim();
-    let dim = String(x.dimension || x.dimensiones || x.medida || x.medidas || x.tamano || '').trim();
-    if (!dim) { const mm = reDim.exec(ds); dim = mm ? mm[0] : ''; }
+    const dim = dimDe(x, ds);
+    if (papel[pn] && !papel[pn].dim && dim) papel[pn].dim = dim;
     if (!papel[pn]) papel[pn] = { pn: pn, desc: ds, dim: dim, disp: 0 };
     papel[pn].disp += Number(x.actual) || 0;
   });
@@ -8155,7 +8165,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261129-2215';
+const BUILD_BOM='idx-20261129-2230';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {

@@ -7906,11 +7906,13 @@ async function publicarRequeridoP1(usuario, auto) {
   const mapa = {};
   Object.keys(cd).forEach(function (sm) {
     ((cd[sm] && cd[sm].rows) || []).forEach(function (r) {
-      const desc = String(r.desc || '').toUpperCase();
-      if (desc.indexOf('RANURADO') >= 0) return;                 // el ranurado se cubre con Virgen (igual que el Consolidado)
-      if (!(r.aPedir > 0) || !(r.falta > 0)) return;              // solo lo que genera pedido a P1
+      const desc = String(r.desc || '').trim().toUpperCase();
+      // [2026-11-29] MISMO filtro y MISMA llave que el Consolidado P1 (una orden = un renglón del Consolidado):
+      // solo se quita el Chip Board Top/Bottom Ranurado (se cubre con Virgen) y se agrupa con keyInvPool (GH64/GH68 por N° de parte).
+      if (desc.indexOf('RANURADO') >= 0 && (desc.indexOf('CHIP BOARD TOP') >= 0 || desc.indexOf('CHIP BOARD BOTTOM') >= 0)) return;
+      if (!(r.aPedir > 0) || !(r.falta > 0)) return;              // solo lo que genera pedido a P1 (igual que "A pedir")
       const pn = String(r.pn || '').trim().toUpperCase(); if (!pn) return;
-      const k = pn + '||' + desc;
+      const k = keyInvPool(pn, r.desc);
       const x = mapa[k] || (mapa[k] = { pn: pn, desc: String(r.desc || ''), falta: 0, prioridad: 999, fecha: '', modelos: [] });
       x.falta += r.falta;
       const p = prio(sm); if (p < x.prioridad) x.prioridad = p;
@@ -8153,7 +8155,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261129-2130';
+const BUILD_BOM='idx-20261129-2215';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {

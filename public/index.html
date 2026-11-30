@@ -8009,12 +8009,17 @@ function calcularColasP1(items, m) {
     const pn = String(it.pn || '').toUpperCase(), c = codigos[pn];
     const base = { pn: pn, desc: it.desc || '', pide: Math.round(it.pide || 0), prioridad: it.prioridad || 999, fecha: it.fecha || '', modelos: (it.modelos || []).map(function (x) { return x.sm; }) };
     if (!c) { sinAsignar.push(Object.assign({ motivo: 'codigo' }, base)); return; }
-    const ruta = rutaP1(c), formas = Number(c.formas) || 0;
+    const ruta = rutaP1(c), formas = (it.ord && Number(it.ord.formas)) || Number(c.formas) || 0;
     if (!ruta.stages.length) { sinAsignar.push(Object.assign({ motivo: 'maquinas' }, base)); return; }
     if (!(formas > 0)) { sinAsignar.push(Object.assign({ motivo: 'formas' }, base)); return; }
+    // [2026-11-29] Orden de producción aprobada (MES P1 → Órdenes P1): plan = requerimiento exacto; extra (corrida mínima)
+    // y sobrante (merma) se programan aparte. Hasta impresión se corre plan + extra + sobrante; después, plan + extra.
+    const od = it.ord || null;
     const piezas = Math.round(it.pide || 0);
-    const hojasTot = Math.ceil(piezas / formas), enProceso = Number(c.hojasProceso) || 0;
-    const hojas = Math.max(0, hojasTot - enProceso);
+    const hojasTot = Math.ceil(piezas / formas), enProceso = od ? 0 : (Number(c.hojasProceso) || 0);
+    const hojasPlan = od ? (Number(od.hojasPlan) || hojasTot) : Math.max(0, hojasTot - enProceso);
+    const hExtra = od ? Math.max(0, Number(od.extra) || 0) : 0, hSob = od ? Math.max(0, Number(od.sobrante) || 0) : 0;
+    const hojas = hojasPlan + hExtra + hSob, piezasT = piezas + hExtra * formas;
     if (hojas <= 0) return;
     const ppn = String(c.papel || '').trim().toUpperCase(), pap = ppn ? m.papel[ppn] : null;
     const papel = { pn: ppn, desc: pap ? pap.desc : '', dim: pap ? pap.dim : '', disp: 0, req: hojas, e: 'no', asignado: !!ppn };
@@ -8026,18 +8031,20 @@ function calcularColasP1(items, m) {
     let desde = 0, prev = [];
     ruta.stages.forEach(function (st, si) {
       const elegible = st.maqs.slice().sort(function (a, b) { return carga(a) - carga(b); });
-      const maq = elegible[0], qty = st.un === 'pzas' ? piezas : hojas, qtyProg = st.un === 'pzas' ? piezasProg : hojasProg;
+      const hojasSt = (od && st.e > 1) ? hojasPlan + hExtra : hojas;
+      const maq = elegible[0], qty = st.un === 'pzas' ? piezasT : hojasSt, qtyProg = st.un === 'pzas' ? (od ? Math.min(piezasT, Math.round(piezasT * hojasProg / hojas)) : piezasProg) : Math.min(hojasSt, hojasProg);
+      const desg = { ordenNo: od ? od.no : '', tPlan: st.un === 'pzas' ? piezas : hojasPlan, tExtra: st.un === 'pzas' ? hExtra * formas : hExtra, tSob: (st.un !== 'pzas' && st.e <= 1) ? hSob : 0 };
       let peso = 1, txt = '';
       if (st.e === 1 && ruta.S) { if (maq === ruta.S) { peso = 2; txt = 'impresión + sticker'; } else txt = 'impresión'; }
       if (st.e === 2 && ruta.foil) { peso = 2; txt = 'foil + embo'; }
       const r = programar(maq, qtyProg, desde, peso);
       const capDia = capDe(maq);
-      const entrada = Object.assign({}, base, { formas: formas, etapa: st.e, etapaTxt: txt, un: st.un, target: Math.round(qty), viene: prev.slice(), primera: si === 0, papel: papel, porDia: r.pd, capDia: capDia, sinCap: r.sinCap, peso: peso,
+      const entrada = Object.assign({}, base, desg, { formas: formas, etapa: st.e, etapaTxt: txt, un: st.un, target: Math.round(qty), viene: prev.slice(), primera: si === 0, papel: papel, porDia: r.pd, capDia: capDia, sinCap: r.sinCap, peso: peso,
         dias: (capDia > 0) ? Math.round(qty * peso / capDia * 10) / 10 : null });
       (colas[maq] = colas[maq] || []).push(entrada);
       if (st.e === 1 && ruta.S && maq !== ruta.S) {   // sticker en la otra ZP: corre en línea con la impresión
         const r2 = programar(ruta.S, qtyProg, r.d0 === null ? desde : r.d0, 1);
-        (colas[ruta.S] = colas[ruta.S] || []).push(Object.assign({}, base, { formas: formas, etapa: 1, etapaTxt: 'sticker', un: 'hojas', target: Math.round(qty), viene: [maq], primera: false, papel: papel, porDia: r2.pd, capDia: capDe(ruta.S), sinCap: r2.sinCap, peso: 1,
+        (colas[ruta.S] = colas[ruta.S] || []).push(Object.assign({}, base, desg, { formas: formas, etapa: 1, etapaTxt: 'sticker', un: 'hojas', target: Math.round(qty), viene: [maq], primera: false, papel: papel, porDia: r2.pd, capDia: capDe(ruta.S), sinCap: r2.sinCap, peso: 1,
           dias: capDe(ruta.S) > 0 ? Math.round(qty / capDe(ruta.S) * 10) / 10 : null }));
       }
       if (r.d0 !== null) desde = r.d0;
@@ -8047,8 +8054,32 @@ function calcularColasP1(items, m) {
   Object.keys(colas).forEach(function (maq) { colas[maq].forEach(function (x, i) { x.orden = i + 1; }); });
   return { colas: colas, sinAsignar: sinAsignar };
 }
+// ── ÓRDENES DE PRODUCCIÓN P1 (2026-11-29) ──
+// Las genera y aprueba el MES P1 (ordenes-p1.html, colección p1_ordenes). Aquí solo se leen las aprobadas para el plan del Piso P1.
+// Prioridad y fecha se toman del requerido vigente (si el código sigue en el plan); si no, las de la orden.
+// Varias órdenes aprobadas del mismo código se juntan en una sola fila (el piso cuenta lo producido por código).
+async function itemsOrdenesP1() {
+  const nk = function (pn, ds) { return String(pn || '').toUpperCase().trim() + '||' + String(ds || '').toUpperCase().replace(/\s+/g, ' ').trim(); };
+  const porK = {}; (window._reqP1Items || []).forEach(function (x) { porK[nk(x.pn, x.desc)] = x; });
+  const s = await db.collection('p1_ordenes').where('estado', '==', 'aprobada').get();
+  const junta = {};
+  s.forEach(function (d) {
+    const o = d.data(), k = nk(o.pn, o.desc), r = porK[k] || {};
+    const j = junta[k] || (junta[k] = { pn: String(o.pn || '').toUpperCase().trim(), desc: o.desc || r.desc || '', pide: 0, prioridad: r.prioridad || o.prioridad || 999, fecha: r.fecha || o.fecha || '',
+      modelos: r.modelos || (o.modelos || []).map(function (sm) { return { sm: sm }; }), ord: { no: '', hojasPlan: 0, extra: 0, sobrante: 0, formas: Number(o.formas) || 0, aprobadaMs: Number(o.aprobadaMs) || 0 } });
+    j.pide += Number(o.planPzs) || 0;
+    j.ord.no = j.ord.no ? j.ord.no + ' / ' + d.id : d.id;
+    j.ord.hojasPlan += Number(o.hojasPlan) || 0; j.ord.extra += Number(o.extra) || 0; j.ord.sobrante += Number(o.sobrante) || 0;
+    if (!j.ord.formas) j.ord.formas = Number(o.formas) || 0;
+    j.ord.aprobadaMs = Math.min(j.ord.aprobadaMs || Infinity, Number(o.aprobadaMs) || Infinity);
+  });
+  return Object.keys(junta).map(function (k) { return junta[k]; }).sort(function (a, b) { return (a.prioridad - b.prioridad) || ((a.ord.aprobadaMs || 0) - (b.ord.aprobadaMs || 0)); });
+}
+window.itemsOrdenesP1 = itemsOrdenesP1;
+
 async function publicarPlanPisoP1(auto, usuario) {
-  const items = window._reqP1Items || [];
+  // [2026-11-29] Solo las órdenes de producción APROBADAS (MES P1 → Órdenes P1) entran al Piso P1
+  const items = await itemsOrdenesP1();
   const m = await leerMasterP1(!auto);
   const r = calcularColasP1(items, m);
   const huella = JSON.stringify(r) + '|' + (window.simPlanArchivo || '');
@@ -8122,7 +8153,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261129-1910';
+const BUILD_BOM='idx-20261129-2130';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {

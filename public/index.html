@@ -7065,10 +7065,11 @@ async function renderPlanSemanal() {
         <div style="font-size:13px;font-weight:700;letter-spacing:.4px;color:var(--text2);text-transform:uppercase">1️⃣ Plan Requerido · Modelo y partes</div>
         <div style="display:flex;gap:.4rem;flex-wrap:wrap">
           ${adminAuthed ? `<button class="btn btn-primary btn-sm" id="btnPublicarPiso" onclick="publicarPlanPiso()" title="Publica ASSY + Medio Proceso RGB en las pantallas del piso · ⚡ Listo · Publish to floor screen · 현장 화면에 게시" style="white-space:nowrap">📤 Publicar TV</button>` : ''}
-          <button class="btn btn-sm" onclick="abrirPantallasPiso()" style="white-space:nowrap" title="Abrir las 3 pantallas: ASSY, RGB y Bundle · Open all floor screens · 현장 화면 3개 열기">📺 Modo TV (ASSY + RGB + Bundle)</button>
+          <button class="btn btn-sm" onclick="abrirPantallasPiso()" style="white-space:nowrap" title="Abrir las 4 pantallas: ASSY, RGB, Bundle y P1 · Open all floor screens · 현장 화면 4개 열기">📺 Modo TV (ASSY + RGB + Bundle + P1)</button>
           <a class="btn btn-sm" href="piso.html" target="pisoAssy" style="text-decoration:none;white-space:nowrap" title="Solo ASSY">ASSY</a>
           <a class="btn btn-sm" href="piso-medio.html" target="pisoRGB" style="text-decoration:none;white-space:nowrap" title="Solo RGB / Medio proceso">RGB</a>
           <a class="btn btn-sm" href="piso-bundle.html" target="pisoBundle" style="text-decoration:none;white-space:nowrap" title="Solo Bundle P3">Bundle</a>
+          <a class="btn btn-sm" href="https://mes-production-esp-p1.web.app/piso-p1.html" target="pisoP1" style="text-decoration:none;white-space:nowrap" title="Solo Piso P1 (mismo plan que se publica aquí) · P1 floor only · P1 현장만">P1</a>
           <a class="btn btn-sm" href="plan-dia.html" target="planDia" style="text-decoration:none;white-space:nowrap" title="Plan por día (ASSY + RGB + Bundle): imprimir o enviar por WhatsApp · Plan by day: print or WhatsApp · 일별 계획: 인쇄 / WhatsApp">📋 Plan/día</a>
         </div>
       </div>
@@ -8104,7 +8105,7 @@ function pubEstado(msg, tipo) {
 window.pubEstado = pubEstado;
 
 function abrirPantallasPiso() {
-  const lista = [['piso.html', 'pisoAssy', 'ASSY1'], ['piso-medio.html', 'pisoRGB', 'Medio Proceso'], ['piso-bundle.html', 'pisoBundle', 'Bundle P3']];
+  const lista = [['piso.html', 'pisoAssy', 'ASSY1'], ['piso-medio.html', 'pisoRGB', 'Medio Proceso'], ['piso-bundle.html', 'pisoBundle', 'Bundle P3'], ['https://mes-production-esp-p1.web.app/piso-p1.html', 'pisoP1', 'Piso P1']];
   const bloq = [];
   lista.forEach(x => { let w = null; try { w = window.open(x[0], x[1]); } catch (e) {} if (!w) bloq.push(x); });
   const viejo = document.getElementById('panelPopPiso'); if (viejo) viejo.remove();
@@ -8121,7 +8122,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261128-0700';
+const BUILD_BOM='idx-20261129-1910';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {

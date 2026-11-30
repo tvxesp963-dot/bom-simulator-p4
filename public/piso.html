@@ -566,8 +566,7 @@ function leerProducido(){
       var modelo = (d.modelo || '').trim();
       if (!modelo || !(d.part_number || '').toUpperCase().startsWith('GH90')) return;
       var crx = d.created_at && d.created_at.seconds ? d.created_at.seconds * 1000 : 0;
-      var txs = d.updated_at || d.created_at;
-      palletsVivo.push({ sm: modelo, q: Number(d.quantity) || 0, cr: crx, ship: d.status === 'SHIPPED', sts: (txs && txs.seconds) ? txs.seconds * 1000 : 0 });
+      palletsVivo.push({ sm: modelo, q: Number(d.quantity) || 0, cr: crx, ship: d.status === 'SHIPPED' });
       if (d.status === 'SHIPPED') {
         var tx = d.updated_at || d.created_at;
         envs.push({ sm: modelo, q: Number(d.quantity) || 0, ts: (tx && tx.seconds) ? tx.seconds * 1000 : 0 });
@@ -691,7 +690,7 @@ function pintar(){
   // [CORTE] Si el plan trae "Producción cuenta desde": solo cuentan las tarimas CREADAS desde esa hora (embarcadas o no).
   var corte = (plan && plan.produccionDesde) ? Date.parse(plan.produccionDesde) : NaN;
   var prodCorte = null;
-  if (!isNaN(corte) && producidoVivo) { prodCorte = {}; palletsVivo.forEach(function(p){ if (p.cr < corte) return; if (p.ship && !isNaN(desde) && p.sts && p.sts < desde) return; prodCorte[p.sm] = (prodCorte[p.sm] || 0) + p.q; }); }   // [2026-11-30] lo que ya se embarcó ANTES de cargar el plan salió en el envío anterior: no cuenta
+  if (!isNaN(corte) && producidoVivo) { prodCorte = {}; palletsVivo.forEach(function(p){ if (p.cr >= corte) prodCorte[p.sm] = (prodCorte[p.sm] || 0) + p.q; }); }
   if (!prodCorte && producidoVivo && !isNaN(desde)) enviosVivo.forEach(function(e){ if (e.ts >= desde) envMap[e.sm] = (envMap[e.sm] || 0) + e.q; });
   var filas = mods.map(function(m0){
     var m = m0;

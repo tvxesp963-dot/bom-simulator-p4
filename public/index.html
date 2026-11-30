@@ -5696,8 +5696,6 @@ async function obtenerProduccionRealASSY1(auto) {
       if (desdeCorte) {
         const cr = (d.created_at && d.created_at.seconds) ? d.created_at.seconds * 1000 : 0;
         if (cr < desdeCorte) return;
-        // [2026-11-30] Tarima creada después del corte pero que ya se EMBARCÓ antes de cargar este plan = salió en el envío anterior: no cuenta
-        if (d.status === 'SHIPPED' && !isNaN(desdePlan)) { const tx0 = d.updated_at || d.created_at; const ts0 = (tx0 && tx0.seconds) ? tx0.seconds * 1000 : 0; if (ts0 && ts0 < desdePlan) return; }
         if (!porModelo[modelo]) porModelo[modelo] = { total: 0, cicloActual: 0, arrastre: 0 };
         porModelo[modelo].total += qty; porModelo[modelo].cicloActual += qty;
         return;

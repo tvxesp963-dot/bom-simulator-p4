@@ -1129,7 +1129,8 @@ function exportarExcel(){
   if (!u || typeof XLSX === 'undefined') { alert(t('sinDatosExp')); return; }
   var ahora = new Date();
   var head = [t('orden'), t('modelo'), t('codigo'), t('envio'), t('target'), t('prod'), t('pend'), t('avance') + ' %', 'Strip', 'Top', 'Bot', 'Bundle', t('estado'), t('seccion'), t('poTot'), t('poBal'), t('poFinal')];
-  var mat = function(m, k, pend){ var v = m.materiales ? matEst(m, k, pend) : null; return v === true ? '✓' : (v === false ? '✗' : 'N/A'); };
+  // [2026-11-29] Top/Bot/Bundle que falta: también dice su estado en Medio Proceso / Bundle (igual que la pantalla)
+  var mat = function(m, k, pend){ var v = m.materiales ? matEst(m, k, pend) : null; if (v === false) { var ec = estadoComp(m, k); return ec ? '✗ ' + ec.txt : '✗'; } return v === true ? '✓' : 'N/A'; };
   var estado = function(f, tipo){
     if (tipo === 'run') { var cap = f.m.cap || 0; return t('listo') + ' ' + (cap >= f.pend ? f.pend : cap + ' ' + t('de') + ' ' + f.pend); }
     if (tipo === 'wait') { var fl = ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m, k, f.pend) === false; }); return fl.length ? t('falta') + ' ' + fl.join(', ') : t('sinDatos'); }
@@ -1155,7 +1156,7 @@ function exportarExcel(){
   filas.forEach(function(fila, i){
     var r = r0 + 1 + i, tipo = tipos[i];
     fila.forEach(function(v, c){
-      var st = { border: borde, fill:{ fgColor:{ rgb: fondo[tipo] } }, alignment:{ vertical:'center', horizontal: ((c >= 4 && c <= 7) || c >= 14) ? 'right' : (c === 0 || (c >= 8 && c <= 11) ? 'center' : 'left') } };
+      var st = { border: borde, fill:{ fgColor:{ rgb: fondo[tipo] } }, alignment:{ vertical:'center', wrapText: (c >= 9 && c <= 11), horizontal: ((c >= 4 && c <= 7) || c >= 14) ? 'right' : (c === 0 || (c >= 8 && c <= 11) ? 'center' : 'left') } };
       if ((c >= 4 && c <= 6) || c >= 14) st.numFmt = '#,##0';
       if (c === 1) st.font = { bold:true, color:{rgb:'0B4FA3'} };
       if (c === 6) st.font = { bold:true };
@@ -1165,7 +1166,7 @@ function exportarExcel(){
       set(r, c, st);
     });
   });
-  ws['!cols'] = [6, 22, 15, 10, 10, 11, 11, 10, 7, 7, 7, 8, 26, 18, 11, 11, 11].map(function(w){ return { wch: w }; });
+  ws['!cols'] = [6, 22, 15, 10, 10, 11, 11, 10, 7, 20, 20, 20, 26, 18, 11, 11, 11].map(function(w){ return { wch: w }; });
   ws['!merges'] = [0,1,2,3].map(function(r){ return { s:{r:r,c:0}, e:{r:r,c:16} }; });
   ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s:{r:r0,c:0}, e:{r:r0 + filas.length, c:16} }) };
   var wb = XLSX.utils.book_new();

@@ -141,8 +141,8 @@ var VIVO = null;   // capacidad en vivo por modelo (solo para comparar con el pl
 var FIJO = null;   // datos del plan fijado (quién y cuándo) o null si se ve en vivo
 function leerVivo(){
   var col = db.collection('bom_simulator_p4');
-  return Promise.all([col.doc('plan_piso').get(), col.doc('plan_piso_medio').get(), col.doc('plan_piso_bundle').get()]).then(function(r){
-    return { assy: r[0].exists ? r[0].data() : null, medio: r[1].exists ? r[1].data() : null, bundle: r[2].exists ? r[2].data() : null };
+  return Promise.all([col.doc('plan_piso').get(), col.doc('plan_piso_medio').get(), col.doc('plan_piso_bundle').get(), col.doc('plan_piso_p1').get().catch(function(){ return null; })]).then(function(r){
+    return { assy: r[0].exists ? r[0].data() : null, medio: r[1].exists ? r[1].data() : null, bundle: r[2].exists ? r[2].data() : null, p1: (r[3] && r[3].exists) ? resumenP1(r[3].data()) : null };
   });
 }
 function errLectura(e){ cargando = false; if (e && e.code === 'permission-denied') mostrarLogin(); else root.innerHTML = '<div class="login"><div class="err">' + esc(e && e.message || e) + '</div></div>'; throw e; }
@@ -219,6 +219,29 @@ function detalleMatAssy(m){
   });
   return out;
 }
+// ===== [2026-11-29] Material que viene de Planta 1: su estado en el plan de P1 (mismo criterio que Medio Proceso / Bundle en piso) =====
+// Solo se guarda lo necesario del plan P1 (para que la foto del plan fijado no crezca).
+function resumenP1(d){
+  var o = { colas: {}, sinAsignar: (d.sinAsignar || []).map(function(x){ return { pn: x.pn, motivo: x.motivo }; }) };
+  Object.keys(d.colas || {}).forEach(function(m){ o.colas[m] = (d.colas[m] || []).map(function(e){ var pp = e.papel || {}; return { pn: e.pn, primera: !!e.primera, papel: { asignado: !!pp.asignado, e: pp.e }, f0: (e.porDia && e.porDia[0]) ? e.porDia[0].f : '' }; }); });
+  return o;
+}
+T.p1Sin = 'P1: sin orden · no order · 오더 없음';
+T.p1Falta = 'P1: falta capturar en el master · missing setup · 마스터 미입력';
+T.p1Papel = 'P1: sin papel · no paper · 용지 없음';
+T.p1Plan = 'P1: en plan · planned · 계획';
+function sufP1(x){
+  var P = DATOS && DATOS.p1; if (!P || !P.colas) return '';
+  var pn = String(x.pn || '').trim().toUpperCase(); if (!pn) return '';
+  var ent = []; Object.keys(P.colas).forEach(function(m){ (P.colas[m] || []).forEach(function(e){ if (String(e.pn || '').trim().toUpperCase() === pn) ent.push({ m: m, e: e }); }); });
+  if (!ent.length) {
+    if ((P.sinAsignar || []).some(function(e){ return String(e.pn || '').trim().toUpperCase() === pn; })) return ' → ' + T.p1Falta;
+    return /^(SHEET_TOP|SHEET_LOW|CB_TOP_V|CB_BOT_V|GALLETA)$/.test(x.k || '') ? ' → ' + T.p1Sin : '';
+  }
+  var pri = ent.filter(function(z){ return z.e.primera; })[0] || ent[0];
+  if (pri.e.papel && pri.e.papel.asignado && pri.e.papel.e === 'no') return ' → ' + T.p1Papel;
+  return ' → ' + T.p1Plan + ' · ' + pri.m + (pri.e.f0 ? ' · ' + fechaEnvio(pri.e.f0) : '');
+}
 function detalleMatCola(it){
   // Igual que el Consolidado: el Ranurado cubre primero y el Virgen solo necesita el resto (req - Ranurado).
   var ms = it.materiales || [], out = [];
@@ -233,7 +256,7 @@ function detalleMatCola(it){
       if (v) { var nv = Math.max(0, v.req - (x.disp || 0)); if (x.disp >= x.req || v.disp >= nv) return; }   // Ranurado se hace en VC con el Virgen: solo es faltante si el Virgen tampoco alcanza
     }
     if (!falta) return;
-    out.push(lineaMat(MATL[x.k] || x.k, x.pn, x.disp, need));
+    out.push(lineaMat(MATL[x.k] || x.k, x.pn, x.disp, need) + sufP1(x));
   });
   return out;
 }
@@ -295,7 +318,7 @@ function filasColas(doc, orden, etiqueta){
       var est, cls; var pend = it.pendiente || 0;
       if (it.listo && !falt.length) { est = T.listo; cls = 'ok'; }
       else if (it.listo) { var dl1 = detalleMatCola(it); if (dl1.length) { est = conDetalle(T.parcial, dl1); cls = 'mid'; } else { est = T.listo; cls = 'ok'; } }
-      else { var dl2 = detalleMatCola(it); if (!dl2.length) dl2 = (it.materiales || []).filter(function(x){ return x.e !== 'ok'; }).map(function(x){ return lineaMat(MATL[x.k] || x.k, x.pn, x.disp, x.req); }); est = dl2.length ? conDetalle(T.falta, dl2) : T.falta; cls = 'no'; }
+      else { var dl2 = detalleMatCola(it); if (!dl2.length) dl2 = (it.materiales || []).filter(function(x){ return x.e !== 'ok'; }).map(function(x){ return lineaMat(MATL[x.k] || x.k, x.pn, x.disp, x.req) + sufP1(x); }); est = dl2.length ? conDetalle(T.falta, dl2) : T.falta; cls = 'no'; }
       var ms = it.modelos || [it.sm];
       out.push({ et: etiqueta(k) + ' · ' + (ms[0] || ''), sub: ms.length > 1 ? '+' + (ms.length - 1) + ' ' + ms.slice(1).join(', ') : '', pieza: it.pn || '', fecha: it.fecha || '', porDia: it.porDia || [], total: sumaDia(it.porDia) || pend, est: est, cls: cls, grupo: k, mods: ms, capDia: Number(it.capDia) || 0, pend: pend, prio: it.prioridad || 999 });
     });

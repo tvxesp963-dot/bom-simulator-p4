@@ -159,6 +159,9 @@ tr.swrunrow td{background:rgba(77,166,255,.08)}
 .fbtn{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 12px;font-weight:800;font-size:15px;cursor:pointer}
 .fbtn.on{border-color:var(--accent);color:var(--accent);background:#102238}.fbtn.x{margin-left:auto;color:var(--text2)}.fno{color:var(--red)}
 @media print{.fbtn{display:none}.fbar{border:1px solid #000}}
+a.chip{text-decoration:none;cursor:pointer}a.chip.no,a.chip.par{border:1px solid rgba(255,77,77,.55)}a.chip:hover{filter:brightness(1.3)}
+.cst{display:block;font-size:10px;font-weight:800;line-height:1.2;margin-top:1px;white-space:nowrap}.cst.r{color:#ff6b6b}.cst.y{color:#f1c40f}.cst.g{color:#00e676}
+@media print{.cst{color:#000!important;font-weight:400}a.chip{color:#000!important;text-decoration:none}}
 </style>
 </head>
 <body>
@@ -294,6 +297,36 @@ Object.assign(SEMT.es,{fTit:'🔎 Filtro desde Assy',fMod:'Modelo',fParte:'Parte
 Object.assign(SEMT.en,{fTit:'🔎 Filter from Assy',fMod:'Model',fParte:'Part',fEsta:'Found on',fNo:'No order for this part in the published plan',fQuitar:'✕ Clear filter'});
 Object.assign(SEMT.ko,{fTit:'🔎 조립에서 필터',fMod:'모델',fParte:'부품',fEsta:'위치',fNo:'게시된 계획에 이 부품의 오더 없음',fQuitar:'✕ 필터 해제'});
 function ts(k){ return (SEMT[lang]||SEMT.es)[k]; }
+/* ===== [2026-11-29] Material que viene de Planta 1 -> estado en el Piso P1 (enlace filtrado por número de parte) ===== */
+Object.assign(SEMT.es,{p1Sin:'P1: sin orden',p1Falta:'P1: falta capturar {x}',p1m_codigo:'código',p1m_maquinas:'máquinas',p1m_formas:'formas',p1Corre:'P1: corriendo en {m}',p1Papel:'P1: sin papel',p1Plan:'P1: en plan · {m}'});
+Object.assign(SEMT.en,{p1Sin:'P1: no order',p1Falta:'P1: missing {x}',p1m_codigo:'part setup',p1m_maquinas:'machines',p1m_formas:'forms',p1Corre:'P1: running on {m}',p1Papel:'P1: no paper',p1Plan:'P1: planned · {m}'});
+Object.assign(SEMT.ko,{p1Sin:'P1: 오더 없음',p1Falta:'P1: {x} 미입력',p1m_codigo:'코드',p1m_maquinas:'설비',p1m_formas:'시트당 개수',p1Corre:'P1: {m} 생산 중',p1Papel:'P1: 용지 없음',p1Plan:'P1: 계획 · {m}'});
+var planP1=null, confP1={}, URL_P1='https://mes-production-esp-p1.web.app/piso-p1.html';
+var P1_KEYS=/^(SHEET_TOP|SHEET_LOW|CB_TOP_V|CB_BOT_V|GALLETA)$/;   // materiales que hace P1: sin orden en P1 = rojo
+function _p1up(v){ return String(v||'').trim().toUpperCase(); }
+// Se liga por número de parte exacto. Solo materiales que faltan. Lo que no es de P1 (ej. Pulp Tray) no lleva estado.
+function estadoP1(x){
+  if(!planP1||!planP1.colas) return null;
+  var pn=_p1up(x.pn); if(!pn) return null;
+  var ent=[]; Object.keys(planP1.colas).forEach(function(m){ (planP1.colas[m]||[]).forEach(function(e){ if(_p1up(e.pn)===pn) ent.push({m:m,e:e}); }); });
+  var r={pn:pn};
+  if(!ent.length){
+    var sa=(planP1.sinAsignar||[]).filter(function(e){ return _p1up(e.pn)===pn; })[0];
+    if(sa){ r.c='r'; r.txt=ts('p1Falta').replace('{x}',ts('p1m_'+sa.motivo)||sa.motivo); return r; }
+    if(P1_KEYS.test(x.k||'')){ r.c='r'; r.txt=ts('p1Sin'); return r; }
+    return null;
+  }
+  var lista=function(a){ var o=[]; a.forEach(function(z){ if(o.indexOf(z.m)<0) o.push(z.m); }); return o.join(' / '); };
+  var corre=ent.filter(function(z){ var c=confP1[z.m]; return c&&c.pn&&c.ts&&(Date.now()-c.ts)<=12*36e5&&_p1up(c.pn)===pn; });
+  r.c='y';
+  if(corre.length){ r.txt=ts('p1Corre').replace('{m}',lista(corre)); return r; }
+  var pri=ent.filter(function(z){ return z.e.primera; })[0]||ent[0], pap=pri.e.papel||{};
+  if(pap.asignado && pap.e==='no'){ r.txt=ts('p1Papel'); return r; }
+  var d=(pri.e.porDia||[])[0];
+  r.txt=ts('p1Plan').replace('{m}',pri.m)+(d?' · '+fechaCorta(new Date(d.f+'T00:00:00')):'');
+  return r;
+}
+function linkP1(ec,c){ return URL_P1+'?parte='+encodeURIComponent(ec.pn)+'&modelo='+encodeURIComponent((c&&((c.modelos||[])[0]||c.sm))||''); }
 var vistaSem=false; try{ vistaSem=localStorage.getItem('pisoVista')==='sem'; }catch(e){}
 function setVista(v){ vistaSem=(v==='sem'); try{localStorage.setItem('pisoVista',v);}catch(e){} pintar(); }
 function pintarVistaSw(){
@@ -520,6 +553,8 @@ function chips(c,maq){
     var cls = x.e==='ok' ? 'ok' : (x.e==='parcial' ? 'par' : 'no');
     var q = x.e==='ok' ? '' : ' '+(x.e==='parcial' ? n(x.disp)+'/'+n(x.req) : '0');
     var cub = cubiertoRan(c,x); if(cub){ cls='cub'; q=''; }
+    var ec = (x.e!=='ok' && !cub) ? estadoP1(x) : null;
+    if(ec) return '<a class="chip '+cls+'" data-tip="'+esc(maq)+'|'+esc(c.pn)+'|'+esc(x.k)+'" href="'+esc(linkP1(ec,c))+'" target="_blank">'+esc(matLabel(x.k))+q+'<span class="cst '+ec.c+'">● '+esc(ec.txt)+'</span></a>';
     return '<span class="chip '+cls+'" data-tip="'+esc(maq)+'|'+esc(c.pn)+'|'+esc(x.k)+'">'+esc(matLabel(x.k))+q+(cub?'<span class="cubt">'+esc(t('cubRan'))+'</span>':'')+'</span>';
   }).join('');
 }
@@ -936,7 +971,8 @@ function exportarExcel(){
   if(!plan||!plan.colas||typeof XLSX==='undefined'){ alert(t('sinDatosExp')); return; }
   var ahora=new Date();
   var head=[t('maq'),t('orden'),t('modelo'),t('codigo'),t('envio'),t('target'),t('prod'),t('pend'),t('avance')+' %',t('material'),t('estado'),t('seccion')];
-  var matTxt=function(c){ return (c.materiales||[]).map(function(x){ return matLabel(x.k)+' '+(x.e==='ok'?'✓':(x.e==='parcial'?n(x.disp)+'/'+n(x.req):'✗ 0')); }).join(' · '); };
+  // [2026-11-29] Material que falta y viene de P1: también dice su estado en el Piso P1 (igual que la pantalla)
+  var matTxt=function(c){ return (c.materiales||[]).map(function(x){ var ec=(x.e!=='ok'&&!cubiertoRan(c,x))?estadoP1(x):null; return matLabel(x.k)+' '+(x.e==='ok'?'✓':(x.e==='parcial'?n(x.disp)+'/'+n(x.req):'✗ 0'))+(ec?' ('+ec.txt+')':''); }).join(' · '); };
   var filas=[], tipos=[];
   MAQS.forEach(function(m){
     var cm=calcMaq(m);
@@ -1023,6 +1059,9 @@ function arrancar(){
     plan=nuevo; pintar(); },
     function(e){ arrancado=false; console.warn('plan_piso_medio:',e); });
   db.collection('bom_simulator_p4').doc('linea_medio').onSnapshot(function(d){ lineaConf=(d.exists && d.data().maq) ? d.data().maq : {}; pintar(); }, function(e){ console.warn('linea_medio:',e); });
+  // [2026-11-29] Plan de Planta 1 y lo que corre en sus máquinas (para el estado del material que viene de P1)
+  db.collection('bom_simulator_p4').doc('plan_piso_p1').onSnapshot(function(d){ planP1=d.exists?d.data():null; pintar(); }, function(e){ console.warn('plan_piso_p1:',e); });
+  db.collection('bom_simulator_p4').doc('linea_medio_p1').onSnapshot(function(d){ confP1=(d.exists&&d.data().maq)?d.data().maq:{}; pintar(); }, function(){});
   escucharPallets(); ponerAuto(); pintar();
 }
 firebase.auth().onAuthStateChanged(function(u){

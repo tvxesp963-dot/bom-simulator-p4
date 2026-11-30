@@ -206,6 +206,9 @@ body.vista-pick #pick{display:block!important;max-width:1000px;margin:16px auto;
 .swalert{background:rgba(255,184,77,.14);border:2px solid #ffb84d;color:#ffb84d;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:15px;font-weight:700}
 .swalert.oos{background:rgba(77,166,255,.12);border-color:var(--accent);color:var(--accent)}
 tr.swrunrow td{background:rgba(77,166,255,.08)}
+tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:first-child{box-shadow:inset 6px 0 0 #f1c40f}
+@keyframes volverBlink{0%,100%{background:rgba(241,196,15,.38)}50%{background:rgba(241,196,15,.06)}}
+@media print{tr.volver td{animation:none!important}}
 </style>
 </head>
 <body>
@@ -322,6 +325,22 @@ Object.assign(SEMT.en,{enLineaAhora:'▶ Running now',fuera2:'⚠ Out of sequenc
 Object.assign(SEMT.ko,{enLineaAhora:'▶ 현재 생산 중',fuera2:'⚠ 순서 이탈',adelantado:'⏩ 앞당김',completo:'✓ 완료',prodDe:'생산',meta:'목표',pendL:'잔량',alertSec:'생산 중: {a} (순서 {oa}). 계획상 먼저 생산할 모델: {b} (순서 1). 생산량은 현재 생산 중인 모델에 반영됩니다.',alertOos:'생산 중: {a} 모델은 이번 주 계획에 없습니다 (계획 외).',fueraPlan:'계획 외'});
 function ts(k){ return (SEMT[lang]||SEMT.es)[k]; }
 var vistaSem=false; try{ vistaSem=localStorage.getItem('pisoVista')==='sem'; }catch(e){}
+
+/* ===== [2026-11-29] REGRESO: al volver de la otra pantalla, resalta el renglón que se picó (modelo en Assy, parte en Medio/Bundle) ===== */
+var IR=null, ORIG_OK=['https://bom-simulator-p4-b4e16.web.app','https://bom-simulator-p4.web.app','https://mes-production-esp-p1.web.app'];
+function irCls(k){ return (IR && IR.k===String(k||'').trim().toUpperCase() && Date.now()<IR.hasta)?' volver':''; }
+function irA(o){
+  var k=String((o&&o.k)||'').trim().toUpperCase(); if(!k) return;
+  IR={k:k,hasta:Date.now()+8000};
+  if(o.maq && typeof MAQS!=='undefined' && MAQS.indexOf(o.maq)>=0) selMaq=o.maq;
+  vistaSem=false; try{ window.focus(); }catch(e){}
+  pintar();
+  var n=0, iv=setInterval(function(){ var tr=document.querySelector('tr[data-vk="'+k.replace(/["\\]/g,'')+'"]'); if(tr){ clearInterval(iv); tr.scrollIntoView({block:'center'}); } else if(++n>20) clearInterval(iv); },150);
+  setTimeout(function(){ if(IR && Date.now()>=IR.hasta){ IR=null; pintar(); } },8200);
+}
+window.addEventListener('message',function(e){ if(ORIG_OK.indexOf(e.origin)<0 && e.origin!==location.origin) return; var d=e.data; if(d && d.tipo==='irA') irA(d); });
+(function(){ try{ var q=new URLSearchParams(location.search), k=q.get('ir'); if(!k) return; var o={k:k,maq:q.get('irMaq')||''}, n=0;
+  var iv=setInterval(function(){ if(document.getElementById('tblMain')){ clearInterval(iv); try{ history.replaceState(null,'',location.pathname); }catch(e){} irA(o); } else if(++n>60) clearInterval(iv); },500); }catch(e){} })();
 function setVista(v){ vistaSem=(v==='sem'); try{localStorage.setItem('pisoVista',v);}catch(e){} pintar(); }
 function pintarVistaSw(){
   var el=document.getElementById('vistaSw'); if(!el) return;
@@ -433,7 +452,7 @@ function estadoComp(m, k){
   r.txt = lis.length ? t('cpPor').replace('{m}', lista(lis)) : t('cpEsp').replace('{m}', lista(pend));
   return r;
 }
-function linkComp(m, ec){ return (ec.esB ? 'piso-bundle.html' : 'piso-medio.html') + '?modelo=' + encodeURIComponent(m.sm || '') + '&parte=' + encodeURIComponent(ec.parte || '') + '&comp=' + ec.k; }
+function linkComp(m, ec){ return (ec.esB ? 'piso-bundle.html' : 'piso-medio.html') + '?modelo=' + encodeURIComponent(m.sm || '') + '&parte=' + encodeURIComponent(ec.parte || '') + '&comp=' + ec.k + '&vk=' + encodeURIComponent(m.sm || '') + '&de=' + encodeURIComponent(location.origin + location.pathname); }
 
 // Estado real de un material: un chip "completo" con inventario/disponible en 0 y piezas pendientes NO está completo
 // (el BOM Simulator calcula el Requerido sobre el lote Listo; si el lote es 0, el Requerido sale 0 y marcaba "completo").
@@ -862,7 +881,7 @@ function pintar(){
       var tip = (v === true || v === false) ? ' data-tip="' + esc(m.sm) + '|' + k + '"' : '';
       var cuerpo = '<span class="pm" style="display:none">' + (v === true ? '✓' : (v === false ? '✗' : '–')) + ' </span>' + k;
       var ec = v === false ? estadoComp(m, k) : null;
-      if (ec) return '<a class="chip ' + cls + '"' + tip + ' href="' + esc(linkComp(m, ec)) + '" target="_blank">' + cuerpo + '<span class="cst ' + ec.c + '">● ' + esc(ec.txt) + '</span></a>';
+      if (ec) return '<a class="chip ' + cls + '"' + tip + ' href="' + esc(linkComp(m, ec)) + '" target="_blank" rel="opener">' + cuerpo + '<span class="cst ' + ec.c + '">● ' + esc(ec.txt) + '</span></a>';
       return '<span class="chip ' + cls + '"' + tip + '>' + cuerpo + '</span>';
     }).join('');
   };
@@ -880,10 +899,10 @@ function pintar(){
     } else {
       num = '<span class="num wait">⏳</span>';
       var faltan = ['Strip','Top','Bot','Bundle'].filter(function(k){ return m.materiales && matEst(m, k, f.pend) === false; });
-      est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
+      est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank" rel="opener">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
     }
     var corre = corriendoSM === m.sm;
-    return '<tr' + (corre ? ' class="run-now"' : '') + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + ovTag(f) +
+    return '<tr data-vk="' + esc(String(m.sm || '').trim().toUpperCase()) + '"' + (function(cl){ return cl ? ' class="' + cl.trim() + '"' : ''; })((corre ? 'run-now' : '') + irCls(m.sm)) + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + ovTag(f) +
       (corre ? '<span class="runtag">▶ ' + etiquetaRun + '</span>' : '') + '</td>' +
       '<td style="white-space:nowrap">' + fechaEnvio(m.fecha) + '</td>' +
       '<td class="r hide-sm">' + n(m.target) + '</td><td class="r">' + n(f.prod) + envTag(f) + '</td><td class="r" style="font-weight:800">' + n(f.pend) + '</td>' +

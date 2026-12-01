@@ -296,6 +296,7 @@ Object.assign(SEMT.ko,{cutSin:'🟡 컷 생산, 미적재: ',plAll:'🖨️ 전�
 Object.assign(SEMT.es,{resBtn:'📝 Resumen del día',resTit:'Resumen del día · Medio proceso',resS1:'1. Etiquetas por cerrar (cortes sin pallet)',resS2:'2. Pallets por escanear en IMS',resS3:'3. Avance por línea (hoy)',resFecha:'Fecha',resCortes:'Cortes',resPals:'Pallets',resFalta:'Falta etiquetar',resPallet:'Pallet',resCant:'Cant.',resHora:'Hora',resItems:'Partes',resOk:'✓ Nada pendiente',resCarga:'Cargando días anteriores…',resErr:'No se pudieron leer los días anteriores',resNota:'Cortes = capturas del MES. Pallets = etiquetas cerradas (sin anular). Falta etiquetar = Cortes − Pallets. Últimos 3 días. Solo S1–S5 y Zhongke (VC y ASSY1 no llevan etiqueta de pallet).',resAnt:'⚠ día anterior',resTotal:'Total',resQR:'🔳 QR para escanear en IMS',resQRtit:'QR de pallets por escanear en IMS',resVolver:'← Volver al resumen',resQRnota:'Escanea cada QR en IMS (Mov IN) para dar la entrada. Un pallet solo se puede escanear una vez.'});
 Object.assign(SEMT.en,{resBtn:'📝 Daily summary',resTit:'Daily summary · Mid process',resS1:'1. Labels to close (cuts without pallet)',resS2:'2. Pallets to scan in IMS',resS3:'3. Progress per line (today)',resFecha:'Date',resCortes:'Cuts',resPals:'Pallets',resFalta:'Left to label',resPallet:'Pallet',resCant:'Qty',resHora:'Time',resItems:'Parts',resOk:'✓ Nothing pending',resCarga:'Loading previous days…',resErr:'Could not read previous days',resNota:'Cuts = MES entries. Pallets = closed labels (not voided). Left to label = Cuts − Pallets. Last 3 days. Only S1–S5 and Zhongke (VC and ASSY1 have no pallet label).',resAnt:'⚠ earlier day',resTotal:'Total',resQR:'🔳 QR to scan in IMS',resQRtit:'QR of pallets to scan in IMS',resVolver:'← Back to summary',resQRnota:'Scan each QR in IMS (Mov IN) to receive it. A pallet can only be scanned once.'});
 Object.assign(SEMT.ko,{resBtn:'📝 일일 요약',resTit:'일일 요약 · 중간 공정',resS1:'1. 마감할 라벨 (팔레트 없는 컷)',resS2:'2. IMS에서 스캔할 팔레트',resS3:'3. 라인별 진행 (오늘)',resFecha:'날짜',resCortes:'컷',resPals:'팔레트',resFalta:'라벨 필요',resPallet:'팔레트',resCant:'수량',resHora:'시간',resItems:'부품',resOk:'✓ 대기 항목 없음',resCarga:'이전 날짜 불러오는 중…',resErr:'이전 날짜를 읽을 수 없습니다',resNota:'컷 = MES 입력. 팔레트 = 마감된 라벨(취소 제외). 라벨 필요 = 컷 − 팔레트. 최근 3일. S1–S5와 Zhongke만 포함 (VC와 ASSY1은 팔레트 라벨 없음).',resAnt:'⚠ 이전 날짜',resTotal:'합계',resQR:'🔳 IMS 스캔용 QR',resQRtit:'IMS 스캔 대기 팔레트 QR',resVolver:'← 요약으로 돌아가기',resQRnota:'IMS(Mov IN)에서 각 QR을 스캔하여 입고하세요. 팔레트는 한 번만 스캔할 수 있습니다.'});
+Object.assign(SEMT.es,{alc:'Alcanza'});Object.assign(SEMT.en,{alc:'Enough for'});Object.assign(SEMT.ko,{alc:'가능'});
 Object.assign(SEMT.es,{fVolver:'← Regresar',fTit:'🔎 Filtro desde Assy',fMod:'Modelo',fParte:'Parte',fEsta:'Está en',fNo:'Sin orden para esta parte en el plan publicado',fQuitar:'✕ Quitar filtro'});
 Object.assign(SEMT.en,{fVolver:'← Back',fTit:'🔎 Filter from Assy',fMod:'Model',fParte:'Part',fEsta:'Found on',fNo:'No order for this part in the published plan',fQuitar:'✕ Clear filter'});
 Object.assign(SEMT.ko,{fVolver:'← 돌아가기',fTit:'🔎 조립에서 필터',fMod:'모델',fParte:'부품',fEsta:'위치',fNo:'게시된 계획에 이 부품의 오더 없음',fQuitar:'✕ 필터 해제'});
@@ -561,12 +562,18 @@ function capDe(c){
   if(cb.length) caps.push(cb.reduce(function(s,x){ return s+(x.disp||0); },0));
   return Math.min.apply(null,caps);
 }
+// [2026-11-30] Incluye también los materiales PARCIALES (antes solo los que estaban en 0, y salía "Sin datos de material")
 function faltantes(c){
-  var ms=c.materiales||[], out=ms.filter(function(x){ return !esCB(x) && x.e==='no'; }).map(function(x){ return matLabel(x.k); });
+  var ms=c.materiales||[], out=ms.filter(function(x){ return !esCB(x) && x.e!=='ok' && !cubiertoRan(c,x); }).map(function(x){ return matLabel(x.k); });
   var cb=ms.filter(esCB);
-  if(cb.length && cb.every(function(x){ return !x.disp; })) out.push(matLabel(cb[0].k));
+  if(cb.length){
+    var sum=cb.reduce(function(s,x){ return s+(x.disp||0); },0), req=Math.max.apply(null,cb.map(function(x){ return x.req||0; }));
+    if(sum<req){ var r=cb.filter(function(x){ return /_R$/.test(x.k); })[0]||cb[0]; out.push(matLabel(r.k)); }
+  }
   return out;
 }
+// Cuánto alcanza a correr con el material mínimo (Chip Board ranurado + virgen suman)
+function alcanzaTxt(f){ var q=Math.max(0,Math.min(f.cap||0,f.pend||0)); return q>0 ? ts('alc')+' '+n(q)+' '+t('de')+' '+n(f.pend) : ''; }
 // Chip Board Virgen "cubierto con el ranurado": si el Ranurado del mismo Top/Bot ya cubre el pendiente, el Virgen no es faltante
 function cubiertoRan(c,x){
   if(!/_V$/.test(x.k) || x.e==='ok') return false;
@@ -739,8 +746,8 @@ function pintar(){
       est='<span class="est" style="color:'+(f.cap>=f.pend?'var(--green)':'var(--yellow)')+'">⚡ '+t('listo')+' '+(f.cap>=f.pend?n(f.pend):n(f.cap)+' '+t('de')+' '+n(f.pend))+'</span>';
     } else {
       num='<span class="num wait">⏳</span>';
-      var fl=faltantes(c);
-      est='<span class="est" style="color:var(--red)">'+(fl.length?t('falta')+' '+esc(fl.join(', ')):t('sinDatos'))+'</span>';
+      var fl=faltantes(c), alc=alcanzaTxt(f);
+      est=(alc?'<span class="est" style="color:var(--yellow);display:block">⚡ '+esc(alc)+'</span>':'')+'<span class="est" style="color:var(--red)">'+(fl.length?t('falta')+' '+esc(fl.join(', ')):t('sinDatos'))+'</span>';
     }
     return '<tr data-vk="'+esc(String(c.pn||'').trim().toUpperCase())+'"'+(function(cl){ return cl?' class="'+cl.trim()+'"':''; })((f.corre?'run-now':'')+irCls(c.pn))+'><td>'+num+'</td><td><div class="mdl">'+esc(modTxt(c))+(MV_MAQS.indexOf(selMaq)>=0?'<button class="mvbtn" data-pn="'+esc(c.pn)+'" data-mdl="'+esc(modTxt(c))+'">'+ts('mvBtn')+'</button>':'')+'</div><div class="code">'+esc(c.pn)+'</div>'+cutTxt(selMaq,c.pn)+
       (f.corre?'<span class="runtag">▶ '+(f.confirmado?t('corriendo'):t('porCorrer'))+'</span>':'')+'</td>'+
@@ -872,7 +879,7 @@ function imprimirPlanTodas(){
     filas.forEach(function(x){
       var f=x.f, c=f.c, est;
       if(x.t==='run') est='⚡ '+ts('plListo')+' '+n(f.cap>=f.pend?f.pend:f.cap)+(f.cap>=f.pend?'':' / '+n(f.pend));
-      else { var fl=faltantes(c); est=fl.length?'⏳ '+ts('plFalta')+': '+fl.join(', '):'⏳ '+ts('plSinD'); }
+      else { var fl=faltantes(c), alc=alcanzaTxt(f); est=(alc?'⚡ '+alc+' · ':'')+(fl.length?'⏳ '+ts('plFalta')+': '+fl.join(', '):'⏳ '+ts('plSinD')); }
       var mods=(c.modelos||[c.sm]);
       h+='<tr><td><b>'+(x.t==='run'?f.orden:'—')+'</b></td><td>'+esc(mods.slice(0,3).join(', '))+(mods.length>3?' +'+(mods.length-3):'')+(f.corre?' <b>▶</b>':'')+'</td><td><b>'+esc(c.pn)+'</b></td><td>'+fechaEnvio(c.fecha)+'</td><td class="r">'+n(f.target)+'</td><td class="r">'+n(f.prod)+'</td><td class="r"><b>'+n(f.pend)+'</b></td><td>'+esc(est)+'</td></tr>';
     });
@@ -1007,7 +1014,7 @@ function exportarExcel(){
       g[1].forEach(function(f){
         var c=f.c, est;
         if(g[0]==='run') est=t('listo')+' '+(f.cap>=f.pend?f.pend:f.cap+' '+t('de')+' '+f.pend);
-        else if(g[0]==='wait'){ var fl=faltantes(c); est=fl.length?t('falta')+' '+fl.join(', '):t('sinDatos'); }
+        else if(g[0]==='wait'){ var fl=faltantes(c), alc=alcanzaTxt(f); est=(alc?alc+' · ':'')+(fl.length?t('falta')+' '+fl.join(', '):t('sinDatos')); }
         else est=t('completo');
         filas.push([m,g[0]==='run'?f.orden:(g[0]==='done'?'✓':'—'),(c.modelos||[c.sm]).join(', '),c.pn,fechaEnvio(c.fecha),f.target,f.prod,f.pend,f.pct,matTxt(c),est,t(g[0])]);
         tipos.push(g[0]);

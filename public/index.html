@@ -8087,7 +8087,26 @@ async function itemsOrdenesP1() {
     if (!j.ord.formas) j.ord.formas = Number(o.formas) || 0;
     j.ord.aprobadaMs = Math.min(j.ord.aprobadaMs || Infinity, Number(o.aprobadaMs) || Infinity);
   });
-  return Object.keys(junta).map(function (k) { return junta[k]; }).sort(function (a, b) { return (a.prioridad - b.prioridad) || ((a.ord.aprobadaMs || 0) - (b.ord.aprobadaMs || 0)); });
+  // [2026-12-01] Mismo orden que el #Prioridad de Órdenes P1: prioridad del plan, fecha, número de orden; y si en P1 se
+  // movió la prioridad a mano (p1_config/prioridad_ordenes), esas llaves ocupan sus lugares en el orden guardado.
+  const nOrd = function (x) { return String(x || '').toUpperCase().replace(/\s+/g, ' ').trim(); };
+  const oid = function (pn, ds) { return (nOrd(pn) + '_' + nOrd(ds)).replace(/[^A-Z0-9_-]/g, '_').slice(0, 120); };
+  const lista = Object.keys(junta).map(function (k) { const j = junta[k]; j._k = oid(j.pn, j.desc); return j; }).sort(function (a, b) {
+    return (a.prioridad - b.prioridad) || ((a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : 0) || String(a.ord.no).localeCompare(String(b.ord.no));
+  });
+  try {
+    const pd = await db.collection('p1_config').doc('prioridad_ordenes').get();
+    const keys = (pd.exists && Array.isArray((pd.data() || {}).keys)) ? pd.data().keys : [];
+    if (keys.length) {
+      const ks = lista.map(function (j) { return j._k; });
+      const man = keys.filter(function (k) { return ks.indexOf(k) >= 0; });
+      const slots = []; ks.forEach(function (k, i) { if (man.indexOf(k) >= 0) slots.push(i); });
+      const porK2 = {}; lista.forEach(function (j) { porK2[j._k] = j; });
+      slots.forEach(function (si, x) { lista[si] = porK2[man[x]]; });
+    }
+  } catch (eP) { console.warn('[Piso P1] prioridad_ordenes', eP); }
+  lista.forEach(function (j, i) { j.seqP1 = i + 1; delete j._k; });
+  return lista;
 }
 window.itemsOrdenesP1 = itemsOrdenesP1;
 

@@ -46,6 +46,7 @@ h1{font-size:26px;margin:0}
 .tbl td{padding:14px 10px;border-top:1px solid var(--border);font-size:20px}
 .r,.tbl th.r{text-align:right}
 .sep td{background:#151d2e;color:var(--text2);font-size:15px;font-weight:700;padding:8px 12px}
+.sqbox{display:inline-flex;flex-direction:column;gap:2px;margin-left:6px;vertical-align:middle}.sqb{background:#1e2a3d;color:#cfe3ff;border:1px solid #3a4a63;border-radius:5px;font-size:11px;line-height:1;padding:3px 6px;cursor:pointer}.sqb:hover{background:#2d4466}.sqb:disabled{opacity:.25;cursor:default}.sqban{margin:6px 0;padding:6px 10px;border-radius:8px;background:#2a2410;border:1px solid #6b5a1e;color:#ffd666;font-size:13px}.sqban button{margin-left:10px;background:#1e2a3d;color:#cfe3ff;border:1px solid #3a4a63;border-radius:6px;padding:3px 10px;cursor:pointer}@media print{.sqbox,.sqban{display:none!important}}
 .num{display:inline-flex;width:40px;height:40px;border-radius:50%;align-items:center;justify-content:center;background:var(--green);color:#002b14;font-weight:900;font-size:22px}
 .num.wait{background:#1f2a3d;color:var(--text2);font-size:18px}
 .mdl{font-weight:800;color:var(--accent)}
@@ -282,6 +283,10 @@ Object.assign(T.ko,{ovCub:'⛔ PO 충족 · 추가 생산 금지',ovSobre:'⚠ �
 var lang = 'es';
 try { lang = localStorage.getItem('pisoLang') || 'es'; } catch (e) {}
 if (!T[lang]) lang = 'es';
+// [2026-12-03] Cambio de secuencia (▲▼) sin cargar el Excel del PO Balance
+Object.assign(T.es, { sqSubir:'Subir en la secuencia', sqBajar:'Bajar en la secuencia', sqConf:'¿Cambiar la secuencia?', sqPor:'Secuencia cambiada a mano por', sqEsp:'esperando que el BOM Simulator recalcule el material', sqRest:'↺ Orden del Excel', sqRestConf:'¿Regresar a la secuencia del Excel del plan?', sqErr:'No se pudo guardar la secuencia' });
+Object.assign(T.en, { sqSubir:'Move up in sequence', sqBajar:'Move down in sequence', sqConf:'Change the sequence?', sqPor:'Sequence changed manually by', sqEsp:'waiting for the BOM Simulator to recalculate material', sqRest:'↺ Excel order', sqRestConf:'Go back to the plan Excel sequence?', sqErr:'Could not save the sequence' });
+Object.assign(T.ko, { sqSubir:'순서 위로', sqBajar:'순서 아래로', sqConf:'순서를 변경하시겠습니까?', sqPor:'수동으로 순서 변경:', sqEsp:'BOM 시뮬레이터가 자재를 다시 계산하는 중', sqRest:'↺ 엑셀 순서', sqRestConf:'계획 엑셀 순서로 되돌리시겠습니까?', sqErr:'순서를 저장할 수 없습니다' });
 function t(k){ return T[lang][k]; }
 // ===== AVISO: ¿lo que se ve es el Excel más reciente? =====
 var cargaInfo = null;
@@ -541,6 +546,7 @@ function arrancar(){
     resolverEnLinea();
     pintar();
   }, function(e){ console.warn('No se pudo leer la confirmación de línea:', e); });
+  db.collection('bom_simulator_p4').doc('prioridad_assy').onSnapshot(function(d){ prioMan = d.exists ? d.data() : null; pintar(); }, function(){});   // [2026-12-03] ▲▼ secuencia
   leerProducido();
   leerEnLinea();
   // [2026-11-28] Estado de los componentes pendientes (Top/Bot/Bundle)
@@ -596,6 +602,38 @@ window.togglePO = togglePO;
 var enLinea = null; // { sm, ts, conf, por }
 var palletEnLinea = null;   // inferido del último pallet
 var autoEstado = null;      // latido del BOM Simulator: { ts, estado: OK|AUTOCHEQUEO|ERROR, alertas }
+var prioMan = null;         // [2026-12-03] secuencia cambiada a mano (doc prioridad_assy)
+function prioManVigente(){ return (prioMan && plan && prioMan.planCargadoEn && prioMan.planCargadoEn === plan.planCargadoEn) ? prioMan : null; }
+function ordenarPorSecuencia(lista){
+  var pm = prioManVigente(); if (!pm || pm.restaurar || !Array.isArray(pm.orden) || !pm.orden.length) return lista;
+  var pos = function(f){ var i = pm.orden.indexOf(f.m.sm); return i < 0 ? 9999 : i; };
+  return lista.map(function(f, i){ return { f: f, i: i }; }).sort(function(a, b){ return (pos(a.f) - pos(b.f)) || (a.i - b.i); }).map(function(x){ return x.f; });
+}
+function moverSecuencia(sm, dir){
+  var u = window._ultimo; if (!u || !plan) return;
+  var grupo = u.run.some(function(f){ return f.m.sm === sm; }) ? u.run : u.wait;
+  var gs = grupo.map(function(f){ return f.m.sm; }), i = gs.indexOf(sm), j = i + dir;
+  if (i < 0 || j < 0 || j >= gs.length) return;
+  var seq = u.run.map(function(f){ return f.m.sm; }).concat(u.wait.map(function(f){ return f.m.sm; }));
+  (plan.modelos || []).slice().sort(function(a, b){ return (a.prioridad || 999) - (b.prioridad || 999); }).forEach(function(m){ if (seq.indexOf(m.sm) < 0) seq.push(m.sm); });
+  var a = seq.indexOf(gs[i]), b = seq.indexOf(gs[j]); var tmp = seq[a]; seq[a] = seq[b]; seq[b] = tmp;
+  if (!confirm(t('sqConf') + '\n\n' + gs[i] + (dir < 0 ? '  ▲  ' : '  ▼  ') + gs[j])) return;
+  var pm = prioManVigente(), excel = (pm && pm.excel) ? pm.excel : null;
+  if (!excel) { excel = {}; (plan.modelos || []).forEach(function(m){ excel[m.sm] = m.prioridad || 999; }); }
+  var usr = (firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.email) || 'piso';
+  db.collection('bom_simulator_p4').doc('prioridad_assy').set({ orden: seq, excel: excel, planCargadoEn: plan.planCargadoEn || '', ts: Date.now(), por: usr, restaurar: false })
+    .catch(function(e){ alert(t('sqErr') + ': ' + (e && e.message || e)); });
+}
+function restaurarSecuencia(){
+  var pm = prioManVigente(); if (!pm || !confirm(t('sqRestConf'))) return;
+  var usr = (firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.email) || 'piso';
+  db.collection('bom_simulator_p4').doc('prioridad_assy').set({ orden: [], excel: pm.excel || {}, planCargadoEn: pm.planCargadoEn, ts: Date.now(), por: usr, restaurar: true })
+    .catch(function(e){ alert(t('sqErr') + ': ' + (e && e.message || e)); });
+}
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('.sqb') : null; if (!b || b.disabled) return;
+  ev.preventDefault(); ev.stopPropagation(); moverSecuencia(b.getAttribute('data-sm'), Number(b.getAttribute('data-d')));
+});
 var lineaConf = null;       // confirmado por el operador en Salida de Pallet: { sm, ts, por }
 var HORAS_CONF = 12;        // la confirmación del operador vale este número de horas
 // El modelo que corre lo manda SOLO el operador (lo selecciona al iniciar en Salida de Pallet).
@@ -713,6 +751,7 @@ function pintar(){
   var tot = filas.reduce(function(a, f){ a.t += f.m.target || 0; a.p += Math.min(f.prod, f.m.target || 0); return a; }, {t:0, p:0});
 
   var run = filas.filter(function(f){ return f.pend > 0 && f.m.orden; }).sort(function(a,b){ return a.m.orden - b.m.orden; });
+  run = ordenarPorSecuencia(run);   // [2026-12-03] la secuencia cambiada en piso se ve al instante (antes de que el BOM republique)
   // Modelo confirmado por el leader (ASSY1): va primero de "Se pueden correr" al instante, sin esperar la siguiente publicación.
   // Cuando termina su pendiente ya no está en la lista y sigue el orden normal; si el leader confirma otro, pasa ese.
   if (enLinea && enLinea.conf) {
@@ -720,6 +759,7 @@ function pintar(){
     if (iConf > 0) run.unshift(run.splice(iConf, 1)[0]);
   }
   var wait = filas.filter(function(f){ return f.pend > 0 && !f.m.orden; }).sort(function(a,b){ return (a.m.prioridad||999) - (b.m.prioridad||999); });
+  wait = ordenarPorSecuencia(wait);
   // Renumerar en vivo: 1, 2, 3… sin huecos (los completados ya no cuentan)
   run.forEach(function(f, i){ f.m = Object.assign({}, f.m, { orden: i + 1 }); });
   var doneTodos = filas.filter(function(f){ return f.pend === 0; });
@@ -902,6 +942,8 @@ function pintar(){
       var faltan = ['Strip','Top','Bot','Bundle'].filter(function(k){ return m.materiales && matEst(m, k, f.pend) === false; });
       est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank" rel="opener">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
     }
+    var grp = tipo === 'run' ? run : wait, gi = grp.indexOf(f), smA = esc(m.sm || '');
+    num += '<span class="sqbox"><button class="sqb" title="' + esc(t('sqSubir')) + '" data-sm="' + smA + '" data-d="-1"' + (gi <= 0 ? ' disabled' : '') + '>▲</button><button class="sqb" title="' + esc(t('sqBajar')) + '" data-sm="' + smA + '" data-d="1"' + (gi < 0 || gi >= grp.length - 1 ? ' disabled' : '') + '>▼</button></span>';
     var corre = corriendoSM === m.sm;
     return '<tr data-vk="' + esc(String(m.sm || '').trim().toUpperCase()) + '"' + (function(cl){ return cl ? ' class="' + cl.trim() + '"' : ''; })((corre ? 'run-now' : '') + irCls(m.sm)) + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + ovTag(f) +
       (corre ? '<span class="runtag">▶ ' + etiquetaRun + '</span>' : '') + '</td>' +
@@ -911,7 +953,13 @@ function pintar(){
       poCells(f) + '<td>' + chips(m, f.pend) + '</td><td>' + est + '</td></tr>';
   };
 
-  html += '<div class="tblwrap tblmain" id="tblMain"><table class="tbl"><thead><tr><th style="width:60px">' + t('orden') + '</th><th>' + t('modelo') + '</th><th>' + t('envio') + '</th><th class="r hide-sm">' + t('target') + '</th><th class="r">' + t('prod') +
+  var pmV = prioManVigente();
+  if (pmV && !pmV.restaurar && pmV.orden && pmV.orden.length) {
+    var pubMs = plan.publicadoEn ? Date.parse(plan.publicadoEn) : 0, tsM = new Date(Number(pmV.ts) || 0);
+    html += '<div class="sqban">✋ ' + t('sqPor') + ' <b>' + esc(pmV.por || '—') + '</b> · ' + tsM.toLocaleString(t('loc'), {weekday:'short', hour:'numeric', minute:'2-digit'}) +
+            ((Number(pmV.ts) || 0) > pubMs ? ' · ⏳ ' + t('sqEsp') : '') + '<button onclick="restaurarSecuencia()">' + t('sqRest') + '</button></div>';
+  }
+  html += '<div class="tblwrap tblmain" id="tblMain"><table class="tbl"><thead><tr><th style="width:96px">' + t('orden') + '</th><th>' + t('modelo') + '</th><th>' + t('envio') + '</th><th class="r hide-sm">' + t('target') + '</th><th class="r">' + t('prod') +
           '</th><th class="r">' + t('pend') + '</th><th class="hide-sm">' + t('avance') + '</th><th class="r">' + t('poTot') + '</th><th class="r" style="color:#7dd3fc">' + t('poBal') + '</th><th class="r" style="color:var(--green)">' + t('poFinal') + '</th><th>' + t('material') + '</th><th>' + t('estado') + '</th></tr></thead><tbody>';
   if (run.length) html += '<tr class="sep"><td colspan="12">⚡ ' + t('run') + '</td></tr>' + run.map(function(f){ return fila(f, 'run'); }).join('');
   if (wait.length) html += '<tr class="sep"><td colspan="12">⏳ ' + t('wait') + '</td></tr>' + wait.map(function(f){ return fila(f, 'wait'); }).join('');

@@ -491,6 +491,7 @@ function tickPisoAuto() {
   escucharAjustesMaquinas();
   escucharAjustesBundle();
   escucharLineaConf();
+  escucharPrioridadAssy();
   window._pisoAutoTick2 = (window._pisoAutoTick2 || 0) + 1;
   if (window._pisoAutoTick2 % 5 !== 0) { latidoPisoAuto(); return; }
   const p = (typeof sincronizarProducidoDesdeMES === 'function') ? sincronizarProducidoDesdeMES(true) : null;
@@ -558,6 +559,58 @@ function escucharLineaConf() {
       tmr = setTimeout(() => { publicarPlanPiso(true).catch(() => {}); }, 4000);
     }, () => { window._escuchaLineaConf = false; });
   } catch (e) { window._escuchaLineaConf = false; }
+}
+// ===== [2026-12-03] Secuencia manual de ASSY1 desde piso.html (▲▼), sin volver a cargar el Excel del PO Balance =====
+// Doc bom_simulator_p4/prioridad_assy: { orden:[sm...], excel:{sm:prio}, planCargadoEn, ts, por, restaurar }
+// Solo vale para el plan cargado (mismo planCargadoEn). Al cargar un Excel nuevo deja de aplicar solo.
+window._prioAssyDoc = null; window._prioAssyLista = false;
+function prioAssyVigente() {
+  const d = window._prioAssyDoc;
+  if (!d || !d.planCargadoEn || d.planCargadoEn !== (window.simPlanCargadoEn || '')) return null;
+  return d;
+}
+function aplicarPrioridadAssyLocal() {
+  const d = prioAssyVigente(); if (!d) return false;
+  let ult = 0; try { ult = Number(localStorage.getItem('prioAssyAplicada_p4') || 0); } catch (e) {}
+  if (ult >= (Number(d.ts) || 0)) return false;
+  const prev = window.simPrioridadPorModelo || {};
+  if (d.restaurar) {
+    if (d.excel) Object.keys(d.excel).forEach(sm => { prev[sm] = Number(d.excel[sm]) || 999; });
+  } else if (Array.isArray(d.orden) && d.orden.length) {
+    const todos = Object.keys(prev).concat(multiModelosActivos || []).filter((v, i, a) => v && a.indexOf(v) === i);
+    const resto = todos.filter(sm => d.orden.indexOf(sm) < 0).sort((a, b) => (prev[a] || 999) - (prev[b] || 999));
+    d.orden.forEach((sm, i) => { prev[sm] = i + 1; });
+    resto.forEach((sm, i) => { if ((prev[sm] || 999) !== 999) prev[sm] = d.orden.length + i + 1; });
+  }
+  window.simPrioridadPorModelo = prev;
+  try { localStorage.setItem('prioAssyAplicada_p4', String(Number(d.ts) || 0)); } catch (e) {}
+  try { guardarPlanCompleto(); } catch (e) {}
+  try { if (typeof renderMultiModelos === 'function') renderMultiModelos(); } catch (e) {}
+  return true;
+}
+function escucharPrioridadAssy() {
+  try {
+    if (window._escuchaPrioAssy || typeof db === 'undefined' || !db) return;
+    window._escuchaPrioAssy = true;
+    let primera = true, tmr = null;
+    db.collection('bom_simulator_p4').doc('prioridad_assy').onSnapshot(snap => {
+      window._prioAssyDoc = snap.exists ? snap.data() : null; window._prioAssyLista = true;
+      if (primera) { primera = false; return; }
+      if (snap.metadata.hasPendingWrites) return;
+      if (!window._pisoAutoOn || !adminAuthed || modoSoloSimulador) return;
+      clearTimeout(tmr);
+      tmr = setTimeout(() => { publicarPlanPiso(true).catch(() => {}); }, 4000);
+    }, () => { window._escuchaPrioAssy = false; });
+  } catch (e) { window._escuchaPrioAssy = false; }
+}
+async function prioridadAssyAlPublicar() {
+  try {
+    escucharPrioridadAssy();
+    if (!window._prioAssyLista) { const d = await db.collection('bom_simulator_p4').doc('prioridad_assy').get(); window._prioAssyDoc = d.exists ? d.data() : null; }
+  } catch (e) { console.warn('[prioridad_assy]', e); }
+  try { aplicarPrioridadAssyLocal(); } catch (e) { console.warn('[prioridad_assy] aplicar', e); }
+  const v = prioAssyVigente();
+  return (v && !v.restaurar && Array.isArray(v.orden) && v.orden.length) ? v : null;
 }
 async function modeloConfirmadoAsy1() {
   try {
@@ -8256,6 +8309,7 @@ async function publicarPlanPiso(auto) {
     }
     await cargarMasterFirestore();
     try { await cargarMasterBundleFirestore(); } catch (e) {}   // cambios de línea hechos desde el piso de Bundle (↔ Mover)
+    const prioMan = await prioridadAssyAlPublicar();   // [2026-12-03] secuencia cambiada a mano en piso.html (▲▼)
     if (!auto) pubEstado('⏳ Publicando... (2/4) calculando el plan.', 'run');
     const produccionReal = { ...(window.simProducidoManualPorModelo || {}) };
     const prio = (sm) => (window.simPrioridadPorModelo && window.simPrioridadPorModelo[sm]) || 999;
@@ -8315,7 +8369,9 @@ async function publicarPlanPiso(auto) {
     // Primero los modelos con material completo para todo su pendiente, luego los parciales;
     // dentro de cada grupo, de más a menos pzas listas (mismo criterio que el ⚡ Listo).
     const completo = (m) => (m.cap >= m.pendiente ? 1 : 0);
-    salida.filter(m => m.listo).sort((a, b) => (b.confirmado ? 1 : 0) - (a.confirmado ? 1 : 0) || completo(b) - completo(a) || b.cap - a.cap).forEach((m, i) => { m.orden = i + 1; });
+    // [2026-12-03] Si la secuencia se cambió a mano en piso.html (▲▼), manda esa secuencia (después del modelo confirmado por el leader)
+    const posMan = (sm) => { if (!prioMan) return 0; const i = prioMan.orden.indexOf(sm); return i < 0 ? 9999 : i; };
+    salida.filter(m => m.listo).sort((a, b) => (b.confirmado ? 1 : 0) - (a.confirmado ? 1 : 0) || (posMan(a.sm) - posMan(b.sm)) || completo(b) - completo(a) || b.cap - a.cap).forEach((m, i) => { m.orden = i + 1; });
 
     const u = (firebase.auth && firebase.auth().currentUser) ? firebase.auth().currentUser.email : 'admin';
     // Registro de auditoría: de dónde salieron los datos y qué cambió contra la publicación anterior
@@ -8340,6 +8396,7 @@ async function publicarPlanPiso(auto) {
     await db.collection('bom_simulator_p4').doc('plan_piso').set({
       fuente: fuente, historial: historial,
       publicadoEn: new Date().toISOString(), publicadoPor: u, ver: verPub, modelos: salida, auto: auto,
+      secuenciaManual: prioMan ? { ts: prioMan.ts || 0, por: prioMan.por || '' } : null,
       planCargadoEn: window.simPlanCargadoEn || null, planArchivo: window.simPlanArchivo || null, produccionDesde: window.simProduccionDesde || null,
       capacidadDia: (typeof CAPACIDAD_DIARIA_ASSY1 !== 'undefined') ? CAPACIDAD_DIARIA_ASSY1 : 13000,
       capacidadSabado: Math.round(((typeof CAPACIDAD_DIARIA_ASSY1 !== 'undefined') ? CAPACIDAD_DIARIA_ASSY1 : 13000) * factorDiaCal(new Date(2026, 9, 10))),

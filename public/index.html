@@ -2626,6 +2626,30 @@ function keyInvPool(pn, desc) {
   if (p.indexOf('GH64') === 0 || p.indexOf('GH68') === 0) return p + '||*';
   return p + '||' + (desc || '').trim().toUpperCase();
 }
+// [2026-12-05] Inv. Actual del Consolidado = inventario TOTAL del IMS. Si la cascada por prioridad le dejó menos
+// al modelo con faltante, se explica abajo (ej. "Disponible para CHA: 1,020 · 1,980 usado por VZW"). Solo cambia lo que se ve, no el cálculo.
+function consInfoInv(pn, desc, invDisp, smDisp) {
+  var disp = Number(invDisp) || 0, k = keyInvPool(pn, desc);
+  var filasB = (typeof BOM !== 'undefined' && BOM ? BOM : []).filter(function (r) { return r.pn && keyInvPool(r.pn, r.desc) === k; });
+  var fis = filasB.length ? Math.max.apply(null, filasB.map(function (r) { return Number(r.inv) || 0; })) : disp;
+  if (!(fis > disp) || !smDisp) return { fis: Math.max(fis, disp), txt: '' };
+  var pr = window.simPrioridadPorModelo || {}, pD = pr[smDisp] || 999, vistos = {};
+  var otros = filasB.map(function (r) { return r.sm; }).filter(function (sm) {
+    if (!sm || sm === smDisp || vistos[sm]) return false; vistos[sm] = 1;
+    return (simTargetsPorModelo[sm] || 0) > 0 && (pr[sm] || 999) <= pD;
+  });
+  var f = function (v) { return Number(v).toLocaleString('en-US'); }, l = (typeof autoChkLang === 'function') ? autoChkLang() : 'es';
+  var quien = otros.length ? otros.join(', ') : ({ es: 'modelos de mayor prioridad', en: 'higher-priority models', ko: '우선순위가 높은 모델' }[l] || 'modelos de mayor prioridad');
+  var txt = l === 'en' ? 'Available for ' + smDisp + ': ' + f(disp) + ' · ' + f(fis - disp) + ' used by ' + quien
+          : l === 'ko' ? smDisp + ' 사용 가능: ' + f(disp) + ' · ' + quien + ' 사용: ' + f(fis - disp)
+          : 'Disponible para ' + smDisp + ': ' + f(disp) + ' · ' + f(fis - disp) + ' usado por ' + quien;
+  return { fis: fis, txt: txt };
+}
+function consTdInv(info) {
+  var v = info.fis;
+  return '<td style="text-align:right;color:' + (v > 0 ? 'var(--text)' : 'var(--red)') + ';font-weight:600">' + (v > 0 ? v.toLocaleString('en-US') : '0') +
+    (info.txt ? '<div style="font-size:9px;font-weight:400;color:var(--amber);margin-top:2px;line-height:1.3;white-space:normal">' + info.txt + '</div>' : '') + '</td>';
+}
 // CONSOLIDADO
 function renderCons() {
   document.getElementById('consTitle').textContent = `Consolidado Pedidos — ${document.getElementById('semanaRef').value}`;
@@ -3097,6 +3121,7 @@ function renderCons() {
       grupos[key].modelos.push({ sm: r._sm, target: r.target, falta: r.falta, aPedir: r.aPedir });
       // Mostrar el inventario más representativo (el del header/pool, que es el mismo para todos los modelos)
       grupos[key].invMuestra = r.inv;
+      grupos[key].smMuestra = r._sm;   // [2026-12-05] modelo al que corresponde el disponible mostrado
     });
     // Pasada de la capa TOTAL: solo se guardan los grupos, no se pinta nada.
     if (capt) { capt[pl.key] = grupos; return; }
@@ -3128,6 +3153,7 @@ function renderCons() {
         const prios = Object.keys(mT).concat(Object.keys(mU)).map(x => (window.simPrioridadPorModelo && window.simPrioridadPorModelo[x]) || 999);
         return { _prio: prios.length ? Math.min.apply(null, prios) : 999, pn: base.pn, desc: base.desc, esBundle: base.esBundle, esRanu,
                  inv: gU ? gU.invMuestra : gTT.invMuestra,
+                 invInfo: consInfoInv(base.pn, base.desc, gU ? gU.invMuestra : gTT.invMuestra, gU ? gU.smMuestra : gTT.smMuestra),
                  fU, fA, pYA: (!esHdr && fU > 0) ? calcularAPedir(fU) : 0, pAnt: (!esHdr && fA > 0) ? calcularAPedir(fA) : 0,
                  txtU: txtU.join(' · '), txtA: txtA.join(' · '),
                  infoBundle: esHdr };
@@ -3168,7 +3194,7 @@ function renderCons() {
         return `<tr style="${i%2?'background:rgba(255,255,255,.02)':''}">
         <td class="pn-cell" style="color:${colP};font-size:12px">${f.pn}</td>
         <td style="font-size:12px">${f.desc}${f.txtU?`<div style="font-size:9px;color:var(--text2);margin-top:2px">${capT('urg')}:<br>${f.txtU.split(' · ').join('<br>')}</div>`:''}${f.txtA?`<div style="font-size:9px;color:var(--amber);margin-top:1px">${capT('antc')}:<br>${f.txtA.split(' · ').join('<br>')}</div>`:''}</td>
-        ${tdN(f.inv>0?f.inv.toLocaleString('en-US'):'0', f.inv>0?'var(--text)':'var(--red)')}
+        ${consTdInv(f.invInfo || { fis: f.inv, txt: '' })}
         ${f.fU>0 ? tdN('-'+f.fU.toLocaleString('en-US'),'var(--red)') : tdN(cubierto?capT('cub'):'OK','var(--green)')}
         ${f.fA>0 ? tdN('-'+f.fA.toLocaleString('en-US'),'var(--amber)') : tdN('—','var(--text2)')}
         ${tdN(f.pYA>0?f.pYA.toLocaleString('en-US'):'—', f.pYA>0?'var(--amber)':'var(--text2)', true)}
@@ -3224,7 +3250,7 @@ function renderCons() {
       return `<tr style="${i%2?'background:rgba(255,255,255,.02)':''}">
       <td class="pn-cell" style="color:${color||pl.tc};font-size:12px">${g.pn}</td>
       <td style="font-size:12px">${g.desc}${esRanuradoInfo?'<div style="font-size:9px;color:var(--text2);margin-top:1px">(no se compra aparte — su faltante se cubre con Virgen)</div>':''}<div style="font-size:9px;color:var(--text2);margin-top:2px">${modelosTexto}</div></td>
-      <td style="text-align:right;color:${g.invMuestra>0?'var(--text)':'var(--red)'}">${g.invMuestra>0?g.invMuestra.toLocaleString('en-US'):'0'}</td>
+      ${consTdInv(consInfoInv(g.pn, g.desc, g.invMuestra, g.smMuestra))}
       <td style="text-align:right;color:${g.faltaMostrada>0?'var(--red)':'var(--green)'};font-weight:600">${g.faltaMostrada>0?'-'+g.faltaMostrada.toLocaleString('en-US'):'OK'}</td>
       <td style="text-align:right;color:${aPedirConsolidado>0?'var(--amber)':'var(--text)'};font-weight:700" title="Faltante real sumado entre todos los modelos que comparten esta variante, +10% aplicado una sola vez al final">${esRanuradoInfo?'N/R':(aPedirConsolidado>0?aPedirConsolidado.toLocaleString('en-US'):'—')}</td>
     </tr>`;
@@ -3868,6 +3894,7 @@ function exportarExcel(opts) {
         if (r.falta > 0) grupos[key].faltaMostrada += r.falta;
         grupos[key].modelos.push({ sm, falta:r.falta });
         grupos[key].inv = r.inv; // mismo inventario para todos los modelos de esta variante
+        grupos[key].smInv = sm;   // [2026-12-05]
       });
     });
     return ordenGrupos.map(key => {
@@ -3876,7 +3903,8 @@ function exportarExcel(opts) {
       const esRanuradoInfo = (d.includes('CHIP BOARD BOTTOM') || d.includes('CHIP BOARD TOP')) && d.includes('RANURADO');
       const aPedir = esRanuradoInfo ? 0 : (g.faltaAcumulada > 0 ? calcularAPedir(g.faltaAcumulada) : 0);
       const modelosTexto = g.modelos.map(m => `${m.sm}: ${m.falta>0?'-'+m.falta.toLocaleString('en-US'):'OK'}`).join('\n');
-      return { pn:g.pn, desc:g.desc, inv:g.inv, falta:g.faltaMostrada, aPedir, isBundle:g.isBundle, esRanuradoInfo, modelosTexto };
+      const invInfo = consInfoInv(g.pn, g.desc, g.inv, g.smInv);
+      return { pn:g.pn, desc:g.desc, inv:invInfo.fis, falta:g.faltaMostrada, aPedir, isBundle:g.isBundle, esRanuradoInfo, modelosTexto: modelosTexto + (invInfo.txt ? '\n' + invInfo.txt : '') };
     }).filter(r => !r.esRanuradoInfo && (r.falta > 0 || r.aPedir > 0));
   };
 
@@ -3918,8 +3946,8 @@ function exportarExcel(opts) {
           n(noX++,false,null,bg,'center'),
           c(row.pn,true,row.esBundle?'FFFFFF':'1A4F9C',row.esBundle?BUNDLE_BG:bg),
           c(row.desc,false,null,bg),
-          c(txt,false,'555555',bg,'left',8,true),
-          n(row.inv,false,null,bg),
+          c([txt, (row.invInfo && row.invInfo.txt) || ''].filter(Boolean).join('\n'),false,'555555',bg,'left',8,true),
+          n(row.invInfo ? row.invInfo.fis : row.inv,false,null,bg),
           row.fU>0 ? n(row.fU,false,'CC0000',bg) : c(capT('cub'),false,'1A6B3C',bg,'right'),
           n(row.fA,false,row.fA>0?ANT_FG:'999999',bg),
           n(row.pYA,true,row.pYA>0?URG_FG:'999999',row.pYA>0?URG_BG:bg),

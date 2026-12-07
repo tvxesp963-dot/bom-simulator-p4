@@ -7919,8 +7919,12 @@ async function calcularColasMedioProceso(conTargetOrdenado, produccionReal) {
       const falta = necesita - tomarDe(poolR, ranur, necesita);   // el ranurado ya hecho cubre primero
       if (falta <= 0) return;
       const conV = tomarDe(poolV, virgen, falta);                   // lo que se puede ranurar con el Virgen disponible
-      const k = maq + '|' + claveCD(ranur);
-      const it = vcItems[k] || (vcItems[k] = { maq, tipo: 'VC', pn: String(ranur.pn).toUpperCase(), desc: ranur.desc || ('Chip Board ' + (pos === 'TOP' ? 'Top' : 'Bottom') + ' (Ranurado)'), modelos: [], pendiente: 0, conVirgen: 0, vk: pos === 'TOP' ? 'CB_TOP_V' : 'CB_BOT_V', vpn: String(virgen.pn).toUpperCase(), porDia: [], dia0: 999 });
+      // [2026-12-07] "↔ Mover" de piso-medio: el ranurado Top/Bottom puede pasarse a la otra VC (ajuste "VC:<PN>|TOP/BOTTOM")
+      const ajVC = (window.simMaquinasElegiblesPorCodigo || {})['VC:' + String(ranur.pn || '').trim().toUpperCase() + '|' + pos];
+      const otraVC = maq === 'VC1' ? 'VC2' : 'VC1';
+      const maqD = (ajVC && ajVC[otraVC] === true && ajVC[maq] !== true) ? otraVC : maq;
+      const k = maqD + '|' + claveCD(ranur);
+      const it = vcItems[k] || (vcItems[k] = { maq: maqD, tipo: 'VC', pn: String(ranur.pn).toUpperCase(), desc: ranur.desc || ('Chip Board ' + (pos === 'TOP' ? 'Top' : 'Bottom') + ' (Ranurado)'), modelos: [], pendiente: 0, conVirgen: 0, vk: pos === 'TOP' ? 'CB_TOP_V' : 'CB_BOT_V', vpn: String(virgen.pn).toUpperCase(), porDia: [], dia0: 999 });
       if (it.modelos.indexOf(sm) < 0) it.modelos.push(sm);
       it.pendiente += falta; it.conVirgen += conV;
     });

@@ -17,20 +17,20 @@
       sea: '1) Listado SEA (opcional, solo para precio sugerido)', seaBtn: '📎 Cargar listado SEA', seaOk: 'Listado SEA cargado: {n} números de parte',
       descBtn: '📥 Descargar plantilla', cargBtn: '📤 Cargar plantilla llena', leyendo: '⏳ Leyendo IMS P4 y P3...', listo: '✓ Plantilla descargada: {n} renglones',
       prev: 'Vista previa', cambia: 'Cambian', igual: 'Sin cambio', noEx: 'No existe en el IMS', noPn: 'PN no cuadra', inval: 'Precio inválido', aplicar: '✓ Aplicar {n} precios', cancelar: 'Cancelar',
-      aplicando: '⏳ Guardando precios...', hecho: '✓ {n} precios guardados en el IMS', err: '❌ Error', sinCols: 'El archivo no es la plantilla (faltan columnas ID, Planta, PN o PRECIO NUEVO).', nada: 'No hay precios nuevos para aplicar.',
-      conf: '¿Guardar {n} precios en el IMS P4/P3?', planta: 'Planta', pn: 'PN', descr: 'Descripción', antes: 'Precio actual', nuevo: 'Precio nuevo', estado: 'Estado', mas: '... y {n} más', soloAdmin: 'Solo el administrador puede cambiar precios.' },
+      aplicando: '⏳ Guardando precios...', hecho: '✓ {n} precios guardados en el IMS · P4: {p4} · P3: {p3}', err: '❌ Error', sinCols: 'El archivo no es la plantilla (faltan columnas ID, Planta, PN o PRECIO NUEVO).', nada: 'No hay precios nuevos para aplicar.',
+      conf: '¿Guardar {n} precios en el IMS?\n\nIMS P4: {p4}\nIMS P3: {p3}', planta: 'Planta', pn: 'PN', descr: 'Descripción', antes: 'Precio actual', nuevo: 'Precio nuevo', estado: 'Estado', mas: '... y {n} más', soloAdmin: 'Solo el administrador puede cambiar precios.' },
     en: { tit: '💲 IMS prices (P4 & P3)', desc: 'Download the template with the exact IMS P4 and P3 rows, fill NEW PRICE only where you want to change it and upload it here. Empty cells are not modified.',
       sea: '1) SEA list (optional, only for suggested price)', seaBtn: '📎 Load SEA list', seaOk: 'SEA list loaded: {n} part numbers',
       descBtn: '📥 Download template', cargBtn: '📤 Upload filled template', leyendo: '⏳ Reading IMS P4 and P3...', listo: '✓ Template downloaded: {n} rows',
       prev: 'Preview', cambia: 'Changing', igual: 'No change', noEx: 'Not in IMS', noPn: 'PN mismatch', inval: 'Invalid price', aplicar: '✓ Apply {n} prices', cancelar: 'Cancel',
-      aplicando: '⏳ Saving prices...', hecho: '✓ {n} prices saved in IMS', err: '❌ Error', sinCols: 'The file is not the template (missing ID, Planta, PN or PRECIO NUEVO columns).', nada: 'No new prices to apply.',
-      conf: 'Save {n} prices to IMS P4/P3?', planta: 'Plant', pn: 'PN', descr: 'Description', antes: 'Current price', nuevo: 'New price', estado: 'Status', mas: '... and {n} more', soloAdmin: 'Only the administrator can change prices.' },
+      aplicando: '⏳ Saving prices...', hecho: '✓ {n} prices saved in IMS · P4: {p4} · P3: {p3}', err: '❌ Error', sinCols: 'The file is not the template (missing ID, Planta, PN or PRECIO NUEVO columns).', nada: 'No new prices to apply.',
+      conf: 'Save {n} prices to IMS?\n\nIMS P4: {p4}\nIMS P3: {p3}', planta: 'Plant', pn: 'PN', descr: 'Description', antes: 'Current price', nuevo: 'New price', estado: 'Status', mas: '... and {n} more', soloAdmin: 'Only the administrator can change prices.' },
     ko: { tit: '💲 IMS 단가 (P4 및 P3)', desc: 'IMS P4/P3의 정확한 행이 담긴 템플릿을 다운로드하고, 변경할 곳에만 PRECIO NUEVO(새 단가)를 입력한 뒤 여기에 업로드하세요. 빈 칸은 변경되지 않습니다.',
       sea: '1) SEA 목록 (선택, 추천 단가용)', seaBtn: '📎 SEA 목록 불러오기', seaOk: 'SEA 목록 로드: 품번 {n}개',
       descBtn: '📥 템플릿 다운로드', cargBtn: '📤 작성한 템플릿 업로드', leyendo: '⏳ IMS P4 및 P3 읽는 중...', listo: '✓ 템플릿 다운로드: {n}행',
       prev: '미리보기', cambia: '변경', igual: '변경 없음', noEx: 'IMS에 없음', noPn: '품번 불일치', inval: '잘못된 단가', aplicar: '✓ 단가 {n}개 적용', cancelar: '취소',
-      aplicando: '⏳ 단가 저장 중...', hecho: '✓ IMS에 단가 {n}개 저장됨', err: '❌ 오류', sinCols: '템플릿 파일이 아닙니다 (ID, Planta, PN, PRECIO NUEVO 열 없음).', nada: '적용할 새 단가가 없습니다.',
-      conf: 'IMS P4/P3에 단가 {n}개를 저장하시겠습니까?', planta: '공장', pn: '품번', descr: '설명', antes: '현재 단가', nuevo: '새 단가', estado: '상태', mas: '... 외 {n}개', soloAdmin: '관리자만 단가를 변경할 수 있습니다.' }
+      aplicando: '⏳ 단가 저장 중...', hecho: '✓ IMS에 단가 {n}개 저장됨 · P4: {p4} · P3: {p3}', err: '❌ 오류', sinCols: '템플릿 파일이 아닙니다 (ID, Planta, PN, PRECIO NUEVO 열 없음).', nada: '적용할 새 단가가 없습니다.',
+      conf: 'IMS에 단가 {n}개를 저장하시겠습니까?\n\nIMS P4: {p4}\nIMS P3: {p3}', planta: '공장', pn: '품번', descr: '설명', antes: '현재 단가', nuevo: '새 단가', estado: '상태', mas: '... 외 {n}개', soloAdmin: '관리자만 단가를 변경할 수 있습니다.' }
   };
   function t(k, v) { var s = (TX[lang] && TX[lang][k]) || TX.es[k] || k; if (v) Object.keys(v).forEach(function (x) { s = s.replace('{' + x + '}', v[x]); }); return s; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -190,22 +190,24 @@
 
   async function aplicar() {
     if (!adminOk() || !pendiente || !pendiente.length) return;
-    if (!confirm(t('conf', { n: pendiente.length.toLocaleString('en-US') }))) return;
+    var cP4 = pendiente.filter(function (x) { return x.planta === 'P4'; }).length, cP3 = pendiente.filter(function (x) { return x.planta === 'P3'; }).length;
+    if (!confirm(t('conf', { n: pendiente.length.toLocaleString('en-US'), p4: cP4.toLocaleString('en-US'), p3: cP3.toLocaleString('en-US') }))) return;
     var btn = document.getElementById('pimsAplicar'); if (btn) btn.disabled = true;
     try {
       estado(t('aplicando'), 'run');
       var u = (firebase.auth && firebase.auth().currentUser) ? firebase.auth().currentUser.email : 'admin', ts = new Date().toISOString();
-      var batch = db.batch(), n = 0, total = 0;
+      var batch = db.batch(), n = 0, total = 0, gP4 = 0, gP3 = 0;
       for (var i = 0; i < pendiente.length; i++) {
         var c = pendiente[i];
         batch.update(db.collection(COLS[c.planta]).doc(c.id), { precio: c.nuevo, precioActualizado: ts, precioPor: u });
-        n++; total++;
+        n++; total++; if (c.planta === 'P3') gP3++; else gP4++;
         if (n === 400) { await batch.commit(); batch = db.batch(); n = 0; }
       }
       if (n) await batch.commit();
       pendiente = null;
       document.getElementById('pimsPrev').innerHTML = '';
-      estado(t('hecho', { n: total.toLocaleString('en-US') }), 'ok');
+      estado(t('hecho', { n: total.toLocaleString('en-US'), p4: gP4.toLocaleString('en-US'), p3: gP3.toLocaleString('en-US') }), 'ok');
+      alert(t('hecho', { n: total.toLocaleString('en-US'), p4: gP4.toLocaleString('en-US'), p3: gP3.toLocaleString('en-US') }));
     } catch (err) { estado(t('err') + ': ' + err.message, 'err'); if (btn) btn.disabled = false; }
   }
 

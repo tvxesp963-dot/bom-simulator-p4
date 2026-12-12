@@ -50,7 +50,9 @@
       alertPulp: function (w, n) { return 'Pulp Tray: pedir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza para los Bottom que se hacen en máquina).'; },
       imsEdad: function (m) { return 'Inventario IMS actualizado hace ' + m + ' min'; }, imsNunca: 'Inventario IMS sin sincronizar: presiona "Sync IMS" arriba y luego Recalcular',
       secPO: 'PO Balance de la semana (entra al flujo actual)',
-      oCols: ['#', 'Familia / Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Remanente', 'Esta semana (target)', 'Semana siguiente', 'Impresión P1 (2 semanas)', 'PO Balance total'],
+      oCols: ['#', 'Familia / Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Pendiente plan anterior', 'Remanente', 'Esta semana (target)', 'Semana siguiente', 'Impresión P1 (2 semanas)', 'PO Balance total'],
+      enPiso: 'En piso', embarcado: 'Embarcado', emb: 'Emb.',
+      pendTit: 'Plan cargado hoy en el Simulador: target − producido (ShipQR). Si Dallas todavía lo necesita, ya viene incluido en "Esta semana".',
       variantes: function (n) { return n + ' variante' + (n === 1 ? '' : 's'); },
       secP1: 'Planta 1: impresión y corte por familia (mínimo 2 semanas)', resP1: function (n, q) { return n + ' materiales · ' + q + ' pzas a pedir a P1'; },
       p1Nota: 'Mismo cálculo del Consolidado Pedidos (IMS P4 + IMS P3, código + descripción, Chip Board Virgen + Ranurado juntos, pools compartidos) con las cantidades de este plan: semana del plan + la siguiente. Agrupado por familia para imprimir en una sola corrida. "A pedir" lleva el mismo margen del Consolidado.',
@@ -100,7 +102,9 @@
       alertPulp: function (w, n) { return 'Pulp Tray: order ' + n + ' pcs for week ' + w + ' (stock no longer covers the Bottoms made on machine).'; },
       imsEdad: function (m) { return 'IMS inventory updated ' + m + ' min ago'; }, imsNunca: 'IMS inventory not synced: press "Sync IMS" above, then Recalculate',
       secPO: 'PO Balance of the week (goes into the current flow)',
-      oCols: ['#', 'Family / Top Model', 'Code(s)', 'Most urgent Dallas week', 'Carry-over', 'This week (target)', 'Next week', 'P1 printing (2 weeks)', 'Total PO Balance'],
+      oCols: ['#', 'Family / Top Model', 'Code(s)', 'Most urgent Dallas week', 'Pending previous plan', 'Carry-over', 'This week (target)', 'Next week', 'P1 printing (2 weeks)', 'Total PO Balance'],
+      enPiso: 'On floor', embarcado: 'Shipped', emb: 'Shp.',
+      pendTit: 'Plan loaded today in the Simulator: target − produced (ShipQR). If Dallas still needs it, it is already included in "This week".',
       variantes: function (n) { return n + ' variant' + (n === 1 ? '' : 's'); },
       secP1: 'Plant 1: printing and cutting by family (at least 2 weeks)', resP1: function (n, q) { return n + ' materials · ' + q + ' pcs to order from P1'; },
       p1Nota: 'Same calculation as Consolidado Pedidos (IMS P4 + IMS P3, code + description, Chip Board Virgin + Grooved together, shared pools) with this plan quantities: plan week + next. Grouped by family to print in one run. "To order" has the same Consolidado margin.',
@@ -150,7 +154,9 @@
       alertPulp: function (w, n) { return 'Pulp Tray: ' + w + ' 주차용으로 ' + n + '개 발주 필요 (설비 생산 Bottom용 재고 부족).'; },
       imsEdad: function (m) { return 'IMS 재고 ' + m + '분 전 업데이트'; }, imsNunca: 'IMS 재고 동기화 안 됨: 위의 "Sync IMS"를 누른 후 다시 계산하세요',
       secPO: '이번 주 PO Balance (기존 흐름으로 들어감)',
-      oCols: ['#', '패밀리 / Top Model', '코드', '가장 급한 달라스 주차', '이월', '이번 주 (목표)', '다음 주', 'P1 인쇄 (2주)', 'PO Balance 합계'],
+      oCols: ['#', '패밀리 / Top Model', '코드', '가장 급한 달라스 주차', '이전 계획 미완료', '이월', '이번 주 (목표)', '다음 주', 'P1 인쇄 (2주)', 'PO Balance 합계'],
+      enPiso: '현장', embarcado: '출하', emb: '출하',
+      pendTit: '현재 시뮬레이터에 로드된 계획: 목표 − 생산(ShipQR). 달라스가 아직 필요하면 "이번 주"에 이미 포함되어 있습니다.',
       variantes: function (n) { return n + '개 모델'; },
       secP1: '1공장: 패밀리별 인쇄 및 재단 (최소 2주)', resP1: function (n, q) { return '자재 ' + n + '종 · P1 발주 ' + q + '개'; },
       p1Nota: 'Consolidado Pedidos와 동일한 계산 (IMS P4 + IMS P3, 코드 + 설명, Chip Board 버진 + 홈가공 합산, 공용 풀)을 이 계획 수량(계획 주차 + 다음 주)으로 실행. 패밀리별로 묶어 한 번에 인쇄. "발주"는 Consolidado와 같은 여유율 포함.',
@@ -486,39 +492,55 @@
   }
 
   // ============================ SHIPQR (envío de la semana) ============================
+  // ShipQR (misma regla del Simulador): cuenta TODA tarima sin embarcar (en piso, de cualquier fecha)
+  // + las embarcadas creadas desde el corte (lo que salió en el envío de la semana). Sin REMPLAZO, solo GH90.
   async function leerEnvio(ms, forzar) {
     var key = String(ms);
     if (!forzar && S._cs && S._cs.key === key && (Date.now() - S._cs.t) < 10 * 60000) return S._cs.d;
-    var por = { pn: {}, modelo: {} };
-    var tomar = function (d) {
+    var por = { piso: { pn: {}, modelo: {} }, emb: { pn: {}, modelo: {} } }, vistos = {};
+    var tomar = function (id, d) {
+      if (vistos[id]) return; vistos[id] = true;
       if (d.motivo === 'REMPLAZO') return;
       var pn = norm(d.part_number); if (pn.indexOf('GH90') !== 0) return;
       var cr = (d.created_at && d.created_at.seconds) ? d.created_at.seconds * 1000 : 0;
-      if (cr < ms) return;
-      var q = Number(d.quantity) || 0;
-      por.pn[pn] = (por.pn[pn] || 0) + q;
-      var m = norm(d.modelo); if (m) { por.modelo[m] = por.modelo[m] || {}; por.modelo[m][pn] = (por.modelo[m][pn] || 0) + q; }
+      var enPiso = d.status !== 'SHIPPED';
+      if (!enPiso && cr < ms) return;            // embarcada antes del corte: ya estaba en el SEA OH de Dallas
+      var q = Number(d.quantity) || 0, b = enPiso ? por.piso : por.emb;
+      b.pn[pn] = (b.pn[pn] || 0) + q;
+      var m = norm(d.modelo); if (m) { b.modelo[m] = b.modelo[m] || {}; b.modelo[m][pn] = (b.modelo[m][pn] || 0) + q; }
     };
-    var snap;
     try {
-      // Solo pallets desde la fecha (índice simple de un campo, no necesita índice compuesto) → pocas lecturas
-      snap = await db.collection('shipqr_pallets').where('created_at', '>=', firebase.firestore.Timestamp.fromMillis(ms)).get();
+      // Dos lecturas chicas: creadas desde el corte + las que siguen sin embarcar (índices simples de un campo)
+      var ts = firebase.firestore.Timestamp.fromMillis(ms);
+      var r = await Promise.all([
+        db.collection('shipqr_pallets').where('created_at', '>=', ts).get(),
+        db.collection('shipqr_pallets').where('status', '!=', 'SHIPPED').get()
+      ]);
+      r.forEach(function (snap) { snap.forEach(function (doc) { tomar(doc.id, doc.data()); }); });
     } catch (e) {
-      snap = await db.collection('shipqr_pallets').get(); // respaldo (mismo que usa Pulp Tray)
+      var all = await db.collection('shipqr_pallets').get(); // respaldo: lectura completa
+      all.forEach(function (doc) { tomar(doc.id, doc.data()); });
     }
-    snap.forEach(function (doc) { tomar(doc.data()); });
     S._cs = { key: key, t: Date.now(), d: por };
     return por;
   }
-  // Envío por código del Forecast; si un pallet trae un N° de parte que no viene en el Forecast pero su modelo sí, se suma al primer código de ese modelo
-  function envioPorCodigo(fc, por) {
+  // Por código del Forecast; si un pallet trae un N° de parte que no viene en el Forecast pero su modelo sí, se suma al primer código de ese modelo
+  function mapearCodigo(fc, b) {
     var out = {}, codes = {}, porModel = {};
     fc.filas.forEach(function (f) { codes[f.code] = true; if (f.model && !porModel[f.model]) porModel[f.model] = f.code; });
-    Object.keys(por.pn || {}).forEach(function (pn) { if (codes[pn]) out[pn] = (out[pn] || 0) + por.pn[pn]; });
-    Object.keys(por.modelo || {}).forEach(function (m) {
+    Object.keys((b && b.pn) || {}).forEach(function (pn) { if (codes[pn]) out[pn] = (out[pn] || 0) + b.pn[pn]; });
+    Object.keys((b && b.modelo) || {}).forEach(function (m) {
       var dest = porModel[m]; if (!dest) return;
-      Object.keys(por.modelo[m]).forEach(function (pn) { if (!codes[pn]) out[dest] = (out[dest] || 0) + por.modelo[m][pn]; });
+      Object.keys(b.modelo[m]).forEach(function (pn) { if (!codes[pn]) out[dest] = (out[dest] || 0) + b.modelo[m][pn]; });
     });
+    return out;
+  }
+  function envioPorCodigo(fc, por) {
+    por = por || {};
+    var piso = mapearCodigo(fc, por.piso), emb = mapearCodigo(fc, por.emb), out = {};
+    S.shipDet = { piso: piso, emb: emb };
+    Object.keys(piso).forEach(function (c) { out[c] = (out[c] || 0) + piso[c]; });
+    Object.keys(emb).forEach(function (c) { out[c] = (out[c] || 0) + emb[c]; });
     return out;
   }
 
@@ -727,6 +749,13 @@
     for (var i = 1; i < p.length; i += 2) { var id = p[i], x = SECT[id] || { t: id, r: '' }; out += det(id, x.t, x.r) + (p[i + 1] || '') + FIN; }
     return out;
   }
+  function celdaPend(g) { return '<td style="' + TD + (g.pend ? ';color:#a85f00;font-weight:600' : ';color:var(--text2)') + '" title="' + esc(t('pendTit')) + '">' + fmt(g.pend) + '</td>'; }
+  function celdaEnvio(it) {
+    var D = S.shipDet || { piso: {}, emb: {} }, p = D.piso[it.code] || 0, e = D.emb[it.code] || 0;
+    if (!it.envio) return '<td style="' + TD + ';color:var(--text2)">0</td>';
+    return '<td style="' + TD + '" title="' + esc(t('enPiso')) + ': ' + fmt(p) + ' · ' + esc(t('embarcado')) + ': ' + fmt(e) + '">' + fmt(it.envio) +
+      '<div style="font-size:10px;color:var(--text2)">' + (p ? esc(t('enPiso')) + ' ' + fmt(p) : '') + (p && e ? ' · ' : '') + (e ? esc(t('emb')) + ' ' + fmt(e) : '') + '</div></td>';
+  }
   function wl(R, i) { return i >= 0 && i < R.semanas.length ? 'W' + R.semanas[i] : '—'; }
 
   function pintar() {
@@ -756,7 +785,8 @@
 
     // ---------- Forecast y cobertura ----------
     h += SEC('fc', '📋 ' + t('secFc'));
-    SECT.fc.r = esc(t('resFc')(R.items.length, fmt(R.items.reduce(function (a, it) { return a + it.faltaT; }, 0)), fmt(R.totRem)));
+    var Dt = S.shipDet || { piso: {}, emb: {} }, sp = 0, se = 0; Object.keys(Dt.piso).forEach(function (k) { sp += Dt.piso[k]; }); Object.keys(Dt.emb).forEach(function (k) { se += Dt.emb[k]; });
+    SECT.fc.r = esc(t('resFc')(R.items.length, fmt(R.items.reduce(function (a, it) { return a + it.faltaT; }, 0)), fmt(R.totRem))) + ' · ShipQR: ' + esc(t('enPiso')) + ' <b>' + fmt(sp) + '</b> · ' + esc(t('embarcado')) + ' <b>' + fmt(se) + '</b>';
     h += '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin-bottom:.4rem">' +
       [[C_OK, t('leyCub')], [C_PA, t('leyPar')], [C_NO, t('leyNo')]].map(function (x) { return '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;background:' + x[0] + '"></span>' + esc(x[1]) + '</span>'; }).join('') +
       '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;border:2px solid #c62828"></span>' + esc(t('leyRem')) + '</span><span>' + esc(t('leyCambio')) + '</span></div>';
@@ -780,7 +810,7 @@
       var pq = PM ? PM.m[it.code] : null, sube = 0, baja = 0;
       h += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.code) + '</td><td style="' + TD + ';text-align:left">' + esc(it.model) + '</td>' +
         '<td style="' + TD + ';text-align:left;color:var(--text2);max-width:220px;overflow:hidden;text-overflow:ellipsis" title="' + esc(it.desc) + '">' + esc(it.desc) + '</td>' +
-        '<td style="' + TD + '">' + fmt(it.oh) + '</td><td style="' + TD + '">' + fmt(it.envio) + '</td><td style="' + TD + ';font-weight:700">' + fmt(it.cubierto) + '</td>';
+        '<td style="' + TD + '">' + fmt(it.oh) + '</td>' + celdaEnvio(it) + '<td style="' + TD + ';font-weight:700">' + fmt(it.cubierto) + '</td>';
       it.q.forEach(function (v, i) {
         tot.q[i] += v;
         var f = it.falta[i], bg = '', extra = '', borde = '';
@@ -894,34 +924,41 @@
     SECT.po.r = '<span style="color:#1565c0;font-weight:700">' + esc(t('resPO')(PO.lista.length, fmt(PO.lista.reduce(function (a, g) { return a + g.sem; }, 0)))) + '</span>';
     if (!PO.lista.length) h += '<div style="color:var(--text2)">' + esc(t('nadaPO')) + '</div>';
     else {
-      var tt = { rem: 0, sem: 0, sig: 0, p1: 0, total: 0 };
+      var tt = { rem: 0, sem: 0, sig: 0, p1: 0, total: 0, pend: 0 };
+      // Pendiente del plan que hoy está cargado en el Simulador (target − producido de ShipQR, misma lectura del Simulador)
+      var pendAnt = function (sm) {
+        var tg = (typeof simTargetsPorModelo !== 'undefined' && simTargetsPorModelo[sm]) || 0; if (!tg) return 0;
+        var c = window._cacheShipqr && window._cacheShipqr.d && window._cacheShipqr.d[sm];
+        var pr = c ? (Number(c.total) || 0) : ((window.simProducidoManualPorModelo && Number(window.simProducidoManualPorModelo[sm])) || 0);
+        return Math.max(0, tg - pr);
+      };
       // Filas: cada familia con sus variantes de esta semana y, al final de la familia, las que solo entran la semana siguiente (para que P1 las imprima juntas)
       var ordenF = [], porF = {};
       PO.lista.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
       PO.soloSig.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
-      var filasPO = []; ordenF.forEach(function (f) { porF[f].forEach(function (g) { filasPO.push(g); }); });
-      var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
+      var filasPO = []; ordenF.forEach(function (f) { porF[f].forEach(function (g) { g.pend = pendAnt(g.sm); filasPO.push(g); }); });
+      var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.pend = (f.pend || 0) + g.pend; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
       h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
-        oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
+        oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '"' + (i === 4 ? ' title="' + esc(t('pendTit')) + '"' : '') + '>' + esc(x) + (i === 4 ? ' ⓘ' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
       var famAnt = null, num = 0;
       filasPO.forEach(function (g) {
         var esSig = g.sem === 0;
         if (g.fam !== famAnt) {
           famAnt = g.fam; var F = sumaFam[g.fam];
           h += '<tr style="background:rgba(21,101,192,.08);font-weight:700;color:#1565c0"><td style="' + TD + '"></td><td style="' + TD + ';text-align:left" colspan="2">▾ ' + esc(g.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td>' +
-            '<td style="' + TD + ';text-align:left">' + wl(R, F.prim) + '</td><td style="' + TD + '">' + fmt(F.rem) + '</td><td style="' + TD + '">' + fmt(F.sem) + '</td><td style="' + TD + '">' + fmt(F.sig) + '</td><td style="' + TD + '">' + fmt(F.p1) + '</td><td style="' + TD + '">' + fmt(F.total) + '</td></tr>';
+            '<td style="' + TD + ';text-align:left">' + wl(R, F.prim) + '</td><td style="' + TD + '">' + fmt(F.pend) + '</td><td style="' + TD + '">' + fmt(F.rem) + '</td><td style="' + TD + '">' + fmt(F.sem) + '</td><td style="' + TD + '">' + fmt(F.sig) + '</td><td style="' + TD + '">' + fmt(F.p1) + '</td><td style="' + TD + '">' + fmt(F.total) + '</td></tr>';
         }
-        tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.p1 += g.p1; tt.total += g.total;
+        tt.pend += g.pend; tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.p1 += g.p1; tt.total += g.total;
         if (esSig) {
-          h += '<tr style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left;padding-left:18px">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td><td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+          h += '<tr style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left;padding-left:18px">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td>' + celdaPend(g) + '<td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
           return;
         }
         num++;
         h += '<tr><td style="' + TD + '">' + num + '</td><td style="' + TD + ';text-align:left;font-weight:600;padding-left:18px' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
-          '<td style="' + TD + ';text-align:left">' + wl(R, g.primero) + '</td><td style="' + TD + (g.rem ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(g.rem) + '</td>' +
+          '<td style="' + TD + ';text-align:left">' + wl(R, g.primero) + '</td>' + celdaPend(g) + '<td style="' + TD + (g.rem ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(g.rem) + '</td>' +
           '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
       });
-      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.p1) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
+      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#a85f00">' + fmt(tt.pend) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.p1) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
       h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcelPO()">' + esc(t('excelPO')) + '</button><button class="btn btn-secondary btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }

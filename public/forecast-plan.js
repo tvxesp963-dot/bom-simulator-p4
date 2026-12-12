@@ -27,6 +27,7 @@
       assy: 'ASSY pzas/día', dias: 'Días/semana', rig: 'Rígidas', maqs: 'máquinas', pzsDia: 'pzas/día c/u', zk: 'Zhongke', zkDia: 'pzas/día c/u',
       zkTop: 'Top', zkTopBot: 'Top y Bot', zk1Nota: 'ZK1 hace Top de los modelos marcados con Zhongke en el master de máquinas.',
       capSem: 'Capacidad semana', juegos: 'juegos',
+      secCfg: 'Semana y capacidades', nAlertas: function (n) { return n + ' alerta' + (n === 1 ? '' : 's'); }, resFc: function (n, f, r) { return n + ' códigos · falta ' + f + ' pzas · remanente ' + r; }, resSub: function (n) { return n + ' modelos con inventario revisado'; }, resPlan: function (a, c) { return 'Semana del plan: ASSY ' + a + ' / ' + c; }, resTarde: function (n) { return n + ' semanas con atraso'; }, resPO: function (n, q) { return n + ' modelos · ' + q + ' pzas'; },
       secCambios: 'Cambios contra el Forecast anterior', primero: 'ℹ Este es el primer Forecast guardado: desde la siguiente carga verás qué sube, baja, es nuevo o desaparece.',
       comp: 'Comparando contra', regla: 'Significativo = cambia 20% o más y al menos 1,000 pzas.', sinSig: '✓ Sin cambios significativos', sig: function (n) { return '⚠ ' + n + ' cambios significativos'; },
       sube: '▲ Sube', baja: '▼ Baja', nuevo: '★ Nuevo', desap: '✕ Desaparece', igual: '= Igual', todas: 'Todas', menores: function (n) { return 'Ver cambios menores (' + n + ')'; },
@@ -57,6 +58,7 @@
       sinDatos: 'El Forecast no trae códigos GH90 con cantidad.', leyendo: '⏳ Leyendo ShipQR y calculando...', error: 'No se pudo calcular: ',
       vacio: 'Carga el Excel del Forecast para empezar.', shipErr: '⚠ No se pudo leer ShipQR: se calculó SIN restar el envío.',
       omitidos: function (n) { return n + ' renglones que no son de producción (Pad Sheet, manuales) se omitieron — ver'; },
+      dormidos: function (n) { return '💤 En segundo plano: ' + n + ' renglones que por ahora no se planean (solo Unit Box) — se guardan, ver'; },
       noBom: function (s) { return '⚠ No están en el BOM cargado (se mandan con su Top Model; revisa el aviso del Simulador): ' + s; },
       nadaPO: 'No hay nada que producir en la semana del plan.', histErr: '⚠ No se pudo leer/guardar el historial: ', cargandoH: '⏳ Buscando Forecast guardados…'
     },
@@ -70,6 +72,7 @@
       assy: 'ASSY pcs/day', dias: 'Days/week', rig: 'Rigid', maqs: 'machines', pzsDia: 'pcs/day each', zk: 'Zhongke', zkDia: 'pcs/day each',
       zkTop: 'Top', zkTopBot: 'Top and Bot', zk1Nota: 'ZK1 makes Top for the models marked Zhongke in the machine master.',
       capSem: 'Week capacity', juegos: 'sets',
+      secCfg: 'Week and capacities', nAlertas: function (n) { return n + ' alert' + (n === 1 ? '' : 's'); }, resFc: function (n, f, r) { return n + ' codes · short ' + f + ' pcs · carry-over ' + r; }, resSub: function (n) { return n + ' models with stock checked'; }, resPlan: function (a, c) { return 'Plan week: ASSY ' + a + ' / ' + c; }, resTarde: function (n) { return n + ' late weeks'; }, resPO: function (n, q) { return n + ' models · ' + q + ' pcs'; },
       secCambios: 'Changes vs the previous Forecast', primero: 'ℹ This is the first saved Forecast: from the next load you will see what goes up, down, is new or disappears.',
       comp: 'Comparing against', regla: 'Significant = changes 20% or more and at least 1,000 pcs.', sinSig: '✓ No significant changes', sig: function (n) { return '⚠ ' + n + ' significant changes'; },
       sube: '▲ Up', baja: '▼ Down', nuevo: '★ New', desap: '✕ Gone', igual: '= Same', todas: 'All', menores: function (n) { return 'View minor changes (' + n + ')'; },
@@ -100,6 +103,7 @@
       sinDatos: 'The Forecast has no GH90 codes with quantity.', leyendo: '⏳ Reading ShipQR and calculating...', error: 'Could not calculate: ',
       vacio: 'Load the Forecast Excel to start.', shipErr: '⚠ Could not read ShipQR: calculated WITHOUT subtracting the shipment.',
       omitidos: function (n) { return n + ' non-production rows (Pad Sheet, manuals) were skipped — view'; },
+      dormidos: function (n) { return '💤 On hold: ' + n + ' rows not planned for now (Unit Box only) — saved, view'; },
       noBom: function (s) { return '⚠ Not in the loaded BOM (sent with their Top Model; check the Simulator notice): ' + s; },
       nadaPO: 'Nothing to produce in the plan week.', histErr: '⚠ Could not read/save the history: ', cargandoH: '⏳ Looking for saved Forecasts…'
     },
@@ -113,6 +117,7 @@
       assy: 'ASSY 개/일', dias: '주당 일수', rig: '리지드', maqs: '대', pzsDia: '대당 개/일', zk: 'Zhongke', zkDia: '대당 개/일',
       zkTop: 'Top', zkTopBot: 'Top 및 Bot', zk1Nota: 'ZK1은 설비 마스터에서 Zhongke로 표시된 모델의 Top을 생산합니다.',
       capSem: '주간 능력', juegos: '세트',
+      secCfg: '주차 및 생산능력', nAlertas: function (n) { return '경고 ' + n + '건'; }, resFc: function (n, f, r) { return n + '개 코드 · 부족 ' + f + '개 · 이월 ' + r; }, resSub: function (n) { return '재고 확인 모델 ' + n + '개'; }, resPlan: function (a, c) { return '계획 주차: ASSY ' + a + ' / ' + c; }, resTarde: function (n) { return '지연 주차 ' + n + '개'; }, resPO: function (n, q) { return n + '개 모델 · ' + q + '개'; },
       secCambios: '이전 Forecast 대비 변경', primero: 'ℹ 처음 저장된 Forecast입니다. 다음 업로드부터 증가, 감소, 신규, 삭제를 볼 수 있습니다.',
       comp: '비교 대상', regla: '주요 변경 = 20% 이상 그리고 1,000개 이상 변경.', sinSig: '✓ 주요 변경 없음', sig: function (n) { return '⚠ 주요 변경 ' + n + '건'; },
       sube: '▲ 증가', baja: '▼ 감소', nuevo: '★ 신규', desap: '✕ 삭제', igual: '= 동일', todas: '전체', menores: function (n) { return '작은 변경 보기 (' + n + ')'; },
@@ -143,6 +148,7 @@
       sinDatos: 'Forecast에 수량이 있는 GH90 코드가 없습니다.', leyendo: '⏳ ShipQR 읽고 계산 중...', error: '계산할 수 없습니다: ',
       vacio: 'Forecast 엑셀을 불러와 시작하세요.', shipErr: '⚠ ShipQR를 읽지 못해 출하를 빼지 않고 계산했습니다.',
       omitidos: function (n) { return '생산 대상이 아닌 행 ' + n + '개(Pad Sheet, 매뉴얼)를 제외했습니다 — 보기'; },
+      dormidos: function (n) { return '💤 보류: 현재 계획하지 않는 행 ' + n + '개 (Unit Box만 계획) — 저장됨, 보기'; },
       noBom: function (s) { return '⚠ 현재 BOM에 없음 (Top Model로 전달됨; 시뮬레이터 안내 확인): ' + s; },
       nadaPO: '계획 주차에 생산할 것이 없습니다.', histErr: '⚠ 이력을 읽거나 저장할 수 없습니다: ', cargandoH: '⏳ 저장된 Forecast 찾는 중…'
     }
@@ -232,21 +238,22 @@
     }
     if (!cols.length) return null;
     var num = function (x) { var n = Number(x); return (isFinite(n) && n > 0) ? n : 0; };
-    var filas = [], omitidos = [];
+    var filas = [], omitidos = [], dormidos = [];
     for (var r = h + 1; r < aoa.length; r++) {
       var row = aoa[r]; if (!row) continue;
       var code = norm(row[cCode]); if (!code) continue;
       var desc = cDesc >= 0 ? String(row[cDesc] == null ? '' : row[cDesc]).trim() : '';
       if (!/^GH\d\d-/.test(code)) continue;
-      if (code.indexOf('GH90-') !== 0 || norm(desc).indexOf('MANUAL') >= 0) { omitidos.push({ code: code, desc: desc }); continue; }
       var q = cols.map(function (cc) { return num(row[cc]); });
       var oh = cOH >= 0 ? num(row[cOH]) : 0, po = cPO >= 0 ? num(row[cPO]) : 0;
       var model = cModel >= 0 ? norm(row[cModel]) : '';
+      // Por ahora SOLO se planean los Unit Box (GH90 "UNIT BOX"); lo demás queda dormido: se guarda y se muestra, pero no se planea
+      if (code.indexOf('GH90-') !== 0 || norm(desc).indexOf('UNIT BOX') < 0) { dormidos.push({ code: code, model: model, desc: desc, oh: oh, po: po, q: q }); continue; }
       var ex = null; for (var k = 0; k < filas.length; k++) if (filas[k].code === code) ex = filas[k];
       if (ex) { q.forEach(function (n, j) { ex.q[j] += n; }); ex.oh += oh; ex.po += po; }
       else filas.push({ code: code, model: model, desc: desc, oh: oh, po: po, q: q });
     }
-    return { semanas: semanas, filas: filas, omitidos: omitidos };
+    return { semanas: semanas, filas: filas, omitidos: omitidos, dormidos: dormidos };
   }
 
   // ============================ MODELO DEL BOM ============================
@@ -450,7 +457,8 @@
       if (l.some(function (x) { return x.firma === fm; })) return;
       var u = (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser.email : '';
       return db.collection(COL_HIST).add({ nombre: S.nombre, ms: Date.now(), cargadoEn: new Date().toISOString(), por: u, firma: fm,
-        semanas: S.fc.semanas, filas: S.fc.filas.map(function (f) { return { code: f.code, model: f.model, desc: f.desc, oh: f.oh, po: f.po, q: f.q }; }) })
+        semanas: S.fc.semanas, filas: S.fc.filas.map(function (f) { return { code: f.code, model: f.model, desc: f.desc, oh: f.oh, po: f.po, q: f.q }; }),
+        dormidos: (S.fc.dormidos || []).map(function (f) { return { code: f.code, model: f.model, desc: f.desc, oh: f.oh, po: f.po, q: f.q }; }) })
         .then(function () { return leerHist(); });
     });
   }
@@ -525,7 +533,8 @@
       H.cargando = false;
       if (!S.fc && l && l.length) {
         var u = l[0];
-        S.fc = { semanas: u.semanas || [], filas: (u.filas || []).map(function (f) { return { code: f.code, model: f.model || '', desc: f.desc || '', oh: Number(f.oh) || 0, po: Number(f.po) || 0, q: (f.q || []).map(Number) }; }), omitidos: [] };
+        S.fc = { semanas: u.semanas || [], filas: (u.filas || []).map(function (f) { return { code: f.code, model: f.model || '', desc: f.desc || '', oh: Number(f.oh) || 0, po: Number(f.po) || 0, q: (f.q || []).map(Number) }; }), omitidos: [],
+          dormidos: (u.dormidos || []).map(function (f) { return { code: f.code, model: f.model || '', desc: f.desc || '', oh: Number(f.oh) || 0, po: Number(f.po) || 0, q: (f.q || []).map(Number) }; }) };
         S.nombre = u.nombre || ''; S.cargadoMs = u.ms || 0;
         marco(); correr(false);
       } else pintarCambios();
@@ -572,7 +581,8 @@
       '<button class="btn btn-secondary btn-sm" onclick="fpRecalcular()">' + esc(t('recalc')) + '</button>' +
       '<button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
       '<span id="fpNombre" style="color:var(--text2)">' + nombreTxt() + '</span></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.6rem;margin-bottom:.7rem">' +
+      det('cfg', '⚙ ' + t('secCfg'), '<span id="fpCfgRes"></span>') +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.6rem">' +
       '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('semPlan')) + '</div><select onchange="fpSemana(this.value)" style="' + INP + ';width:100%">' + opcionesSemana() + '</select>' +
       '<div style="color:var(--text2);margin:6px 0 4px">' + esc(t('envioDesde')) + '</div><input type="datetime-local" value="' + fechaHora(dDesde) + '" onchange="fpDesde(this.value)" style="' + INP + '" title="' + esc(t('envioAyuda')) + '">' +
       '<div style="color:var(--text2);margin:6px 0 4px">' + esc(t('adelantar')) + '</div><select onchange="fpCfg(\'adel\',this.value)" style="' + INP + '">' + adelOpts + '</select></div>' +
@@ -581,7 +591,7 @@
       '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('rig')) + '</div>' + num('rigN', cf.rigN, 55) + ' ' + esc(t('maqs')) + ' × ' + num('rigDia', cf.rigDia) + ' ' + esc(t('pzsDia')) +
       '<div id="fpCapRig" style="margin-top:6px;font-weight:700"></div></div>' +
       '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('zk')) + ' · ' + num('zkDia', cf.zkDia) + ' ' + esc(t('zkDia')) + '</div>' + zkHtml +
-      '<div style="font-size:10px;color:var(--text2);margin-top:3px">' + esc(t('zk1Nota')) + '</div><div id="fpCapZk" style="margin-top:4px;font-weight:700"></div></div></div>' +
+      '<div style="font-size:10px;color:var(--text2);margin-top:3px">' + esc(t('zk1Nota')) + '</div><div id="fpCapZk" style="margin-top:4px;font-weight:700"></div></div></div>' + FIN +
       '<div id="fpMsg" style="display:none"></div><div id="fpCambios"></div><div id="fpRes"></div>';
     pintarCap(); pintar(); pintarCambios();
   }
@@ -601,6 +611,8 @@
     if ($('fpCapAssy')) $('fpCapAssy').textContent = cap + ': ' + fmt(c.assySem) + ' ' + t('juegos');
     if ($('fpCapRig')) $('fpCapRig').textContent = cap + ': ' + fmt(c.rigSem);
     if ($('fpCapZk')) $('fpCapZk').textContent = cap + ': ' + fmt(c.zkTopSem + c.zkBothSem);
+    var sat = new Date(S.planSatMs || Date.now());
+    if ($('fpCfgRes')) $('fpCfgRes').textContent = 'W' + isoWeek(masDias(sat, -5)) + ' · ' + t('sale') + ' ' + fechaCorta(sat) + ' · ASSY ' + fmt(c.assySem) + ' · ' + t('rig') + ' ' + fmt(c.rigSem) + ' · Zhongke ' + fmt(c.zkTopSem + c.zkBothSem);
   }
   function msg(txt, tipo) {
     var el = $('fpMsg'); if (!el) return;
@@ -610,6 +622,24 @@
     el.textContent = txt;
   }
   function seccion(txt) { return '<div style="font-size:14px;font-weight:700;margin:1.1rem 0 .45rem">' + esc(txt) + '</div>'; }
+  // ---- Secciones plegables: se recuerda cuáles dejó abiertas (este navegador) ----
+  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, po: true };
+  function abierto(id) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); if (g[id] !== undefined) return !!g[id]; } catch (e) {} return !!ABR_DEF[id]; }
+  function toggle(id, v) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); g[id] = !!v; localStorage.setItem(ABR_KEY, JSON.stringify(g)); } catch (e) {} }
+  function det(id, titulo, resumen) {
+    return '<details' + (abierto(id) ? ' open' : '') + ' ontoggle="fpToggle(\'' + id + '\',this.open)" style="margin:.6rem 0;border:1px solid var(--border);border-radius:10px;background:#fff">' +
+      '<summary style="cursor:pointer;padding:.55rem .8rem;background:var(--bg3);border-radius:10px;list-style-position:inside">' +
+      '<b style="font-size:14px">' + esc(titulo) + '</b> <span style="font-size:12px;color:var(--text2);margin-left:8px">' + (resumen || '') + '</span></summary><div style="padding:.6rem .8rem">';
+  }
+  var FIN = '</div></details>';
+  // Marca de sección dentro de pintar(); al final se arma cada <details> con su título y resumen
+  var SECT = {};
+  function SEC(id, titulo) { SECT[id] = { t: titulo, r: '' }; return '\u0001' + id + '\u0001'; }
+  function armar(h) {
+    var p = h.split('\u0001'), out = p[0];
+    for (var i = 1; i < p.length; i += 2) { var id = p[i], x = SECT[id] || { t: id, r: '' }; out += det(id, x.t, x.r) + (p[i + 1] || '') + FIN; }
+    return out;
+  }
   function wl(R, i) { return i >= 0 && i < R.semanas.length ? 'W' + R.semanas[i] : '—'; }
 
   function pintar() {
@@ -619,7 +649,8 @@
     var prev = prevActual(), PM = mapaPrev(prev);
 
     // ---------- Alertas ----------
-    h += seccion('⚠ ' + t('secAlert'));
+    SECT = {};
+    h += SEC('alert', '⚠ ' + t('secAlert'));
     var al = [];
     if (R.totRem > 0) al.push(t('alertRem')(fmt(R.totRem)));
     var s1 = R.plan.filter(function (s) { return s.stripFalta > 0; })[0], b1 = R.plan.filter(function (s) { return s.bunFalta > 0; })[0];
@@ -630,13 +661,15 @@
     var tarde = R.plan.filter(function (s) { return s.late > 0; });
     tarde.slice(0, 4).forEach(function (s) { al.push(t('alertLate')(wl(R, s.cov), fmt(s.late), s.lim === 'ASSY' ? t('limASSY') : t('limMedio'))); });
     if (tarde.length > 4) al.push(t('masSem')(tarde.length - 4));
+    SECT.alert.r = al.length ? '<span style="color:#c62828;font-weight:700">' + esc(t('nAlertas')(al.length)) + '</span>' : '<span style="color:#0a7d35">' + esc(t('alertOk')) + '</span>';
     h += al.length ? '<div style="padding:.6rem .8rem;border-radius:8px;border:1px solid #c62828;background:rgba(255,68,68,.1);color:#b71c1c;line-height:1.7">' + al.map(esc).join('<br>') + '</div>'
       : '<div style="color:#0a7d35;font-weight:600">' + esc(t('alertOk')) + '</div>';
     var noBom = []; R.items.forEach(function (it) { if (!it.smOk && it.faltaT > 0 && noBom.indexOf(it.model || it.code) < 0) noBom.push(it.model || it.code); });
     if (noBom.length) h += '<div style="margin-top:.4rem;font-size:12px;color:#a85f00">' + esc(t('noBom')(noBom.join(', '))) + '</div>';
 
     // ---------- Forecast y cobertura ----------
-    h += seccion('📋 ' + t('secFc'));
+    h += SEC('fc', '📋 ' + t('secFc'));
+    SECT.fc.r = esc(t('resFc')(R.items.length, fmt(R.items.reduce(function (a, it) { return a + it.faltaT; }, 0)), fmt(R.totRem)));
     h += '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin-bottom:.4rem">' +
       [[C_OK, t('leyCub')], [C_PA, t('leyPar')], [C_NO, t('leyNo')]].map(function (x) { return '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;background:' + x[0] + '"></span>' + esc(x[1]) + '</span>'; }).join('') +
       '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;border:2px solid #c62828"></span>' + esc(t('leyRem')) + '</span><span>' + esc(t('leyCambio')) + '</span></div>';
@@ -673,13 +706,20 @@
     h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="3">' + esc(t('total')) + '</td><td style="' + TD + '">' + fmt(tot.oh) + '</td><td style="' + TD + '">' + fmt(tot.env) + '</td><td style="' + TD + '">' + fmt(tot.cub) + '</td>' +
       tot.q.map(function (v) { return '<td style="' + TD + '">' + fmt(v) + '</td>'; }).join('') + '<td style="' + TD + ';color:#c62828">' + fmt(tot.rem) + '</td><td style="' + TD + ';color:#d84315">' + fmt(tot.falta) + '</td><td style="' + TD + '"></td></tr>';
     h += '</tbody></table></div>';
-    if (S.fc.omitidos && S.fc.omitidos.length) {
-      h += '<details style="margin-top:.4rem;font-size:12px;color:var(--text2)"><summary style="cursor:pointer">' + esc(t('omitidos')(S.fc.omitidos.length)) + '</summary>' +
-        S.fc.omitidos.map(function (x) { return esc(x.code) + ' · ' + esc(x.desc); }).join('<br>') + '</details>';
+    var dm = S.fc.dormidos || [];
+    if (dm.length) {
+      h += '<details style="margin-top:.6rem;padding:.4rem .8rem;border-radius:8px;border:1px dashed var(--border)"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">' + esc(t('dormidos')(dm.length)) + '</summary>' +
+        '<div style="overflow-x:auto;margin-top:.4rem"><table style="border-collapse:collapse;font-size:12px;width:max-content;color:var(--text2)"><thead><tr>' +
+        ['Row Labels', 'Top Model', t('fCols')[2], 'SEA OH'].map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') +
+        R.semanas.map(function (w) { return '<th style="' + TH + '">W' + w + '</th>'; }).join('') + '<th style="' + TH + '">' + esc(t('total')) + '</th></tr></thead><tbody>' +
+        dm.map(function (f) {
+          return '<tr><td style="' + TD + ';text-align:left">' + esc(f.code) + '</td><td style="' + TD + ';text-align:left">' + esc(f.model) + '</td><td style="' + TD + ';text-align:left;max-width:220px;overflow:hidden;text-overflow:ellipsis" title="' + esc(f.desc) + '">' + esc(f.desc) + '</td><td style="' + TD + '">' + fmt(f.oh) + '</td>' +
+            f.q.map(function (v) { return '<td style="' + TD + '">' + (v ? fmt(v) : '0') + '</td>'; }).join('') + '<td style="' + TD + ';font-weight:700">' + fmt(suma(f.q)) + '</td></tr>';
+        }).join('') + '</tbody></table></div></details>';
     }
 
     // ---------- Sub-ítems ya hechos ----------
-    h += seccion('🧩 ' + t('secSub'));
+    h += SEC('sub', '🧩 ' + t('secSub'));
     var ts = window._ultimoSyncIMS, edad = ts ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : -1;
     h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('subNota')) + ' · <span style="color:' + (edad < 0 || edad > 120 ? '#a85f00' : '#0a7d35') + '">' + esc(edad < 0 ? t('imsNunca') : t('imsEdad')(edad)) + '</span></div>';
     var sc = t('sCols'), vistosSm = {}, sat00 = new Date(S.planSatMs);
@@ -701,9 +741,12 @@
         '<td style="' + TD + (hP ? ';color:#a85f00' : ';color:#0a7d35') + '">' + esc(hP || (sb.pulp && sb.pulp.key ? t('alcanza') : '—')) + '</td></tr>';
     });
     h += '</tbody></table></div>';
+    SECT.sub.r = esc(t('resSub')(Object.keys(vistosSm).length));
 
     // ---------- Plan semanal ----------
-    h += seccion('📅 ' + t('secPlan'));
+    h += SEC('plan', '📅 ' + t('secPlan'));
+    var p0 = R.plan[0] || { assy: 0 }, nTarde = R.plan.filter(function (x) { return x.late > 0; }).length;
+    SECT.plan.r = esc(t('resPlan')(fmt(p0.assy), fmt(cap.assySem))) + (nTarde ? ' · <span style="color:#c62828">' + esc(t('resTarde')(nTarde)) + '</span>' : '');
     var pc = t('pCols');
     h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
       pc.map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -726,7 +769,8 @@
     // ---------- PO Balance ----------
     var PO = poBalance(R), oc = t('oCols');
     var lun0 = masDias(sat0, -5);
-    h += seccion('📄 ' + t('secPO') + ' — W' + isoWeek(lun0));
+    h += SEC('po', '📄 ' + t('secPO') + ' — W' + isoWeek(lun0));
+    SECT.po.r = '<span style="color:#1565c0;font-weight:700">' + esc(t('resPO')(PO.lista.length, fmt(PO.lista.reduce(function (a, g) { return a + g.sem; }, 0)))) + '</span>';
     if (!PO.lista.length) h += '<div style="color:var(--text2)">' + esc(t('nadaPO')) + '</div>';
     else {
       var tt = { rem: 0, sem: 0, sig: 0, total: 0 };
@@ -746,7 +790,7 @@
       h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }
-    cont.innerHTML = h;
+    cont.innerHTML = armar(h);
   }
 
   function pintarCambios() {
@@ -773,7 +817,7 @@
         }).join('') + '</tbody></table></div>';
     };
     var hay = sig.length > 0, bc = hay ? '#a85f00' : '#0a7d35';
-    var h = '<div style="margin-bottom:.8rem;padding:.7rem .9rem;border-radius:10px;border:1px solid ' + bc + ';background:' + (hay ? 'rgba(255,186,0,.08)' : 'rgba(0,230,118,.06)') + '">' +
+    var h = det('cambios', '🔄 ' + t('secCambios'), '<span style="color:' + bc + ';font-weight:700">' + esc(hay ? t('sig')(sig.length) : t('sinSig')) + '</span>') + '<div>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-weight:700;font-size:14px;color:' + bc + '">' + esc(t('secCambios')) + ': ' + esc(hay ? t('sig')(sig.length) : t('sinSig')) + '</div>' +
       '<div style="font-size:12px;color:var(--text2)">' + esc(t('comp')) + ': <select onchange="fpComparar(this.value)" style="' + INP + '">' + opts + '</select></div></div>' +
       '<div style="font-size:11px;color:var(--text2);margin:.3rem 0 .5rem">' + esc(t('regla')) + '</div>';
@@ -781,7 +825,7 @@
       return '<div style="min-width:110px;padding:.35rem .7rem;border-radius:8px;background:var(--bg3,#151c2e)"><div style="font-size:11px;color:var(--text2)">' + esc(t(k)) + '</div><div style="font-size:20px;font-weight:700;color:' + col[k] + '">' + cnt[k] + '</div></div>';
     }).join('') + '</div>' + tabla(sig);
     if (men.length) h += '<details style="margin-top:.5rem"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">' + esc(t('menores')(men.length)) + '</summary>' + tabla(men) + '</details>';
-    el.innerHTML = h + '</div>';
+    el.innerHTML = h + '</div>' + FIN;
   }
 
   // ============================ ACCIONES ============================
@@ -930,7 +974,7 @@
 
   window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
   window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
-  window.fpExcel = excel; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };
+  window.fpToggle = toggle; window.fpExcel = excel; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };
   window.__fpCore = { leerForecast: leerForecast, calcular: calcular, poBalance: poBalance, isoWeek: isoWeek, planSatDefault: planSatDefault, lunesDeSemana: lunesDeSemana, envioPorCodigo: envioPorCodigo }; // para pruebas
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ponerPestana); else ponerPestana();
 })();

@@ -1,0 +1,936 @@
+/* ============================================================================
+   PLAN FORECAST — BOM Simulator P4
+   Pestaña nueva "📈 Plan Forecast". Arma el PRIMER PASO del plan de producción desde el Forecast de Dallas
+   (en vez del Excel de PO Balance). Todo lo que sigue (Simulador, Consolidado, plan por día, pisos, P1) no cambia.
+   1) Lee el Forecast (hoja con "Row Labels", Top Model, SEA OH y semanas).
+   2) Cubre cada código con SEA OH (Dallas) + lo que salió/está saliendo en ShipQR desde el corte.
+   3) Lo que no se cubre (incluye el REMANENTE de semanas anteriores) se reparte por semana a la capacidad
+      instalada: ASSY manda; medio proceso = Zhongke primero y las rígidas cubren lo que falte (Top y Bot).
+   4) Genera el PO Balance de la semana y lo carga al Simulador con el mismo lector de siempre (cargarPlanMultiExcel).
+   - Guarda cada Forecast nuevo en Firestore (forecast_plan_hist) para comparar sube / baja / nuevo / desaparece.
+   - Lecturas de Firestore: historial (máx. 10 docs) y ShipQR solo desde la fecha del corte (con caché 10 min).
+   ES / EN / KO (comparte el idioma del Autochequeo).
+   ============================================================================ */
+(function () {
+  'use strict';
+  if (window.__fpCargado) return;
+  window.__fpCargado = true;
+
+  var T = {
+    es: {
+      btn: '📈 Plan Forecast', titulo: '📈 Plan de producción según Forecast de Dallas',
+      pasos: '1) Carga el Forecast  →  2) Revisa hasta dónde cubre SEA OH + envío  →  3) Revisa el plan a capacidad  →  4) "Iniciar plan" carga el PO Balance al Simulador (lo demás sigue igual).',
+      cargar: '📂 Cargar Forecast (Excel)', recalc: '🔄 Recalcular (ShipQR al momento)', excel: '⬇ Excel', iniciar: '▶ Iniciar plan con este PO Balance',
+      archivo: 'Forecast', guardadoPor: 'cargado', envioDesde: 'Envío ShipQR contado desde', envioAyuda: 'Todo pallet de ShipQR creado desde esta fecha y hora (embarcado o no) se suma al SEA OH. Por defecto: el corte del sábado 1:00 pm de hace dos envíos.',
+      semPlan: 'Semana de producción del plan', sale: 'sale', cubre: 'cubre',
+      adelantar: 'Adelantar hasta', sinLimite: 'sin límite', semanas: function (n) { return n + ' semana' + (n === 1 ? '' : 's'); },
+      assy: 'ASSY pzas/día', dias: 'Días/semana', rig: 'Rígidas', maqs: 'máquinas', pzsDia: 'pzas/día c/u', zk: 'Zhongke', zkDia: 'pzas/día c/u',
+      zkTop: 'Top', zkTopBot: 'Top y Bot', zk1Nota: 'ZK1 hace Top de los modelos marcados con Zhongke en el master de máquinas.',
+      capSem: 'Capacidad semana', juegos: 'juegos',
+      secCambios: 'Cambios contra el Forecast anterior', primero: 'ℹ Este es el primer Forecast guardado: desde la siguiente carga verás qué sube, baja, es nuevo o desaparece.',
+      comp: 'Comparando contra', regla: 'Significativo = cambia 20% o más y al menos 1,000 pzas.', sinSig: '✓ Sin cambios significativos', sig: function (n) { return '⚠ ' + n + ' cambios significativos'; },
+      sube: '▲ Sube', baja: '▼ Baja', nuevo: '★ Nuevo', desap: '✕ Desaparece', igual: '= Igual', todas: 'Todas', menores: function (n) { return 'Ver cambios menores (' + n + ')'; },
+      cCols: ['Cambio', 'Código', 'Modelo', 'Semana', 'Antes', 'Ahora', 'Dif.'],
+      secFc: 'Forecast y cobertura (SEA OH + envío ShipQR)',
+      fCols: ['Row Labels', 'Top Model', 'Descripción', 'SEA OH', '(+) Envío', '= Cubierto'], fRem: 'Remanente', fFalta: 'Falta total', fCambio: 'Cambio', total: 'Total',
+      leyCub: 'Cubierto', leyPar: 'Cubre una parte', leyNo: 'No cubierto (se produce)', leyRem: 'Remanente: ya debió llegar', leyCambio: '▲▼ = cambió vs Forecast anterior (pasa el mouse para ver el antes)',
+      faltaX: function (n) { return 'falta ' + n; }, antes: 'Antes', estePlan: '← este plan',
+      secAlert: 'Alertas', alertOk: '✓ Con esta capacidad se cubre todo el Forecast a tiempo.',
+      alertRem: function (n) { return 'Remanente de semanas anteriores: ' + n + ' pzas (entra primero en el plan).'; },
+      alertLate: function (w, n, lim) { return w + ': no llegan a tiempo ' + n + ' pzas · limita ' + lim; },
+      secPlan: 'Plan semanal a capacidad instalada',
+      pCols: ['Producción', 'Sale', 'Cubre', 'Remanente', 'Pide Dallas', 'ASSY', 'Adelantado', 'Top de inventario', 'Bot de inventario', 'Top ZK', 'Bot ZK', 'Top rígidas', 'Bot rígidas', 'Rígidas usadas', 'Strip que hace P1', 'Bundle que hace P3', 'Pulp Tray a pedir', 'No llega a tiempo'],
+      masSem: function (n) { return '…y ' + n + ' semanas más con atraso (ver Plan semanal).'; },
+      secSub: 'Sub-ítems del pre-kit ya hechos (IMS)', subNota: 'Se gastan primero, en el orden del plan. Un mismo N° de parte que usan varios modelos se cuenta una sola vez. Bundle en P3 es solo informativo (lo disponible para ASSY es el de P4 / ShipQR).',
+      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'Bundle en P3', 'Pulp Tray', 'Strip: P1 debe producir desde', 'Bundle: P3 debe producir desde', 'Pulp Tray: pedir desde'],
+      dudoso: function (x) { return x === 'varios' ? '⚠ varias piezas en el BOM (no se descuenta)' : '— no está en el BOM'; }, alcanza: 'alcanza todo el horizonte',
+      alertStrip: function (w, n) { return 'Strip: P1 debe producir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza).'; },
+      alertBun: function (w, n) { return 'Bundle: P3 debe producir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza).'; },
+      alertPulp: function (w, n) { return 'Pulp Tray: pedir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza para los Bottom que se hacen en máquina).'; },
+      imsEdad: function (m) { return 'Inventario IMS actualizado hace ' + m + ' min'; }, imsNunca: 'Inventario IMS sin sincronizar: presiona "Sync IMS" arriba y luego Recalcular',
+      secPO: 'PO Balance de la semana (entra al flujo actual)',
+      oCols: ['#', 'Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Remanente', 'Esta semana (target)', 'Semana siguiente (P1)', 'PO Balance total'],
+      totalSem: 'Total', limASSY: 'ASSY', limMedio: 'medio proceso',
+      confirmar: function (n, w) { return '▶ INICIAR PLAN DESDE FORECAST\n\nSe cargarán ' + n + ' modelo(s) para la semana ' + w + ' como si fuera el Excel de PO Balance.\nEsto REEMPLAZA el plan actual del Simulador (igual que cargar un Excel nuevo).\n"Producción cuenta desde" queda en este momento.\n\n¿Continuar?'; },
+      cargado: '✅ Plan cargado al Simulador. Revisa la pestaña Simulador y publica al piso cuando estés listo.',
+      sinBom: 'Primero carga un BOM en el simulador.', formato: 'No encontré el formato del Forecast (renglón con "Row Labels", "SEA OH" y semanas).',
+      sinDatos: 'El Forecast no trae códigos GH90 con cantidad.', leyendo: '⏳ Leyendo ShipQR y calculando...', error: 'No se pudo calcular: ',
+      vacio: 'Carga el Excel del Forecast para empezar.', shipErr: '⚠ No se pudo leer ShipQR: se calculó SIN restar el envío.',
+      omitidos: function (n) { return n + ' renglones que no son de producción (Pad Sheet, manuales) se omitieron — ver'; },
+      noBom: function (s) { return '⚠ No están en el BOM cargado (se mandan con su Top Model; revisa el aviso del Simulador): ' + s; },
+      nadaPO: 'No hay nada que producir en la semana del plan.', histErr: '⚠ No se pudo leer/guardar el historial: ', cargandoH: '⏳ Buscando Forecast guardados…'
+    },
+    en: {
+      btn: '📈 Forecast Plan', titulo: '📈 Production plan from the Dallas Forecast',
+      pasos: '1) Load the Forecast  →  2) Check how far SEA OH + shipment covers  →  3) Check the plan at capacity  →  4) "Start plan" loads the PO Balance into the Simulator (everything else stays the same).',
+      cargar: '📂 Load Forecast (Excel)', recalc: '🔄 Recalculate (live ShipQR)', excel: '⬇ Excel', iniciar: '▶ Start plan with this PO Balance',
+      archivo: 'Forecast', guardadoPor: 'loaded', envioDesde: 'ShipQR shipment counted since', envioAyuda: 'Every ShipQR pallet created since this date and time (shipped or not) is added to SEA OH. Default: the Saturday 1:00 pm cut two shipments ago.',
+      semPlan: 'Plan production week', sale: 'ships', cubre: 'covers',
+      adelantar: 'Build ahead up to', sinLimite: 'no limit', semanas: function (n) { return n + ' week' + (n === 1 ? '' : 's'); },
+      assy: 'ASSY pcs/day', dias: 'Days/week', rig: 'Rigid', maqs: 'machines', pzsDia: 'pcs/day each', zk: 'Zhongke', zkDia: 'pcs/day each',
+      zkTop: 'Top', zkTopBot: 'Top and Bot', zk1Nota: 'ZK1 makes Top for the models marked Zhongke in the machine master.',
+      capSem: 'Week capacity', juegos: 'sets',
+      secCambios: 'Changes vs the previous Forecast', primero: 'ℹ This is the first saved Forecast: from the next load you will see what goes up, down, is new or disappears.',
+      comp: 'Comparing against', regla: 'Significant = changes 20% or more and at least 1,000 pcs.', sinSig: '✓ No significant changes', sig: function (n) { return '⚠ ' + n + ' significant changes'; },
+      sube: '▲ Up', baja: '▼ Down', nuevo: '★ New', desap: '✕ Gone', igual: '= Same', todas: 'All', menores: function (n) { return 'View minor changes (' + n + ')'; },
+      cCols: ['Change', 'Code', 'Model', 'Week', 'Before', 'Now', 'Diff.'],
+      secFc: 'Forecast and coverage (SEA OH + ShipQR shipment)',
+      fCols: ['Row Labels', 'Top Model', 'Description', 'SEA OH', '(+) Shipment', '= Covered'], fRem: 'Carry-over', fFalta: 'Total short', fCambio: 'Change', total: 'Total',
+      leyCub: 'Covered', leyPar: 'Partly covered', leyNo: 'Not covered (to produce)', leyRem: 'Carry-over: should have arrived', leyCambio: '▲▼ = changed vs previous Forecast (hover to see before)',
+      faltaX: function (n) { return 'short ' + n; }, antes: 'Before', estePlan: '← this plan',
+      secAlert: 'Alerts', alertOk: '✓ With this capacity the whole Forecast is covered on time.',
+      alertRem: function (n) { return 'Carry-over from previous weeks: ' + n + ' pcs (goes first in the plan).'; },
+      alertLate: function (w, n, lim) { return w + ': ' + n + ' pcs will not arrive on time · limited by ' + lim; },
+      secPlan: 'Weekly plan at installed capacity',
+      pCols: ['Production', 'Ships', 'Covers', 'Carry-over', 'Dallas needs', 'ASSY', 'Built ahead', 'Top from stock', 'Bot from stock', 'Top ZK', 'Bot ZK', 'Top rigid', 'Bot rigid', 'Rigid used', 'Strip made by P1', 'Bundle made by P3', 'Pulp Tray to order', 'Late'],
+      masSem: function (n) { return '…and ' + n + ' more late weeks (see Weekly plan).'; },
+      secSub: 'Pre-kit sub-items already built (IMS)', subNota: 'Used first, in plan order. A part number shared by several models is counted once. Bundle in P3 is informative only (what ASSY can use is the P4 / ShipQR stock).',
+      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'Bundle in P3', 'Pulp Tray', 'Strip: P1 must produce from', 'Bundle: P3 must produce from', 'Pulp Tray: order from'],
+      dudoso: function (x) { return x === 'varios' ? '⚠ several parts in the BOM (not subtracted)' : '— not in the BOM'; }, alcanza: 'covers the whole horizon',
+      alertStrip: function (w, n) { return 'Strip: P1 must produce ' + n + ' pcs for week ' + w + ' (stock no longer covers).'; },
+      alertBun: function (w, n) { return 'Bundle: P3 must produce ' + n + ' pcs for week ' + w + ' (stock no longer covers).'; },
+      alertPulp: function (w, n) { return 'Pulp Tray: order ' + n + ' pcs for week ' + w + ' (stock no longer covers the Bottoms made on machine).'; },
+      imsEdad: function (m) { return 'IMS inventory updated ' + m + ' min ago'; }, imsNunca: 'IMS inventory not synced: press "Sync IMS" above, then Recalculate',
+      secPO: 'PO Balance of the week (goes into the current flow)',
+      oCols: ['#', 'Top Model', 'Code(s)', 'Most urgent Dallas week', 'Carry-over', 'This week (target)', 'Next week (P1)', 'Total PO Balance'],
+      totalSem: 'Total', limASSY: 'ASSY', limMedio: 'mid process',
+      confirmar: function (n, w) { return '▶ START PLAN FROM FORECAST\n\n' + n + ' model(s) will be loaded for week ' + w + ' as if it were the PO Balance Excel.\nThis REPLACES the current Simulator plan (same as loading a new Excel).\n"Production counts since" is set to now.\n\nContinue?'; },
+      cargado: '✅ Plan loaded into the Simulator. Check the Simulator tab and publish to the floor when ready.',
+      sinBom: 'Load a BOM in the simulator first.', formato: 'I could not find the Forecast format (row with "Row Labels", "SEA OH" and weeks).',
+      sinDatos: 'The Forecast has no GH90 codes with quantity.', leyendo: '⏳ Reading ShipQR and calculating...', error: 'Could not calculate: ',
+      vacio: 'Load the Forecast Excel to start.', shipErr: '⚠ Could not read ShipQR: calculated WITHOUT subtracting the shipment.',
+      omitidos: function (n) { return n + ' non-production rows (Pad Sheet, manuals) were skipped — view'; },
+      noBom: function (s) { return '⚠ Not in the loaded BOM (sent with their Top Model; check the Simulator notice): ' + s; },
+      nadaPO: 'Nothing to produce in the plan week.', histErr: '⚠ Could not read/save the history: ', cargandoH: '⏳ Looking for saved Forecasts…'
+    },
+    ko: {
+      btn: '📈 Forecast 계획', titulo: '📈 달라스 Forecast 기준 생산 계획',
+      pasos: '1) Forecast 불러오기  →  2) SEA OH + 출하로 어디까지 커버되는지 확인  →  3) 생산능력 기준 계획 확인  →  4) "계획 시작"으로 PO Balance를 시뮬레이터에 적용 (나머지는 동일).',
+      cargar: '📂 Forecast 불러오기 (Excel)', recalc: '🔄 다시 계산 (ShipQR 최신)', excel: '⬇ Excel', iniciar: '▶ 이 PO Balance로 계획 시작',
+      archivo: 'Forecast', guardadoPor: '업로드', envioDesde: 'ShipQR 출하 집계 시작', envioAyuda: '이 날짜·시간 이후 생성된 ShipQR 팔레트(출하 여부 무관)를 SEA OH에 더합니다. 기본값: 두 번 전 출하의 토요일 오후 1시 마감.',
+      semPlan: '계획 생산 주차', sale: '출하', cubre: '커버',
+      adelantar: '선행 생산 최대', sinLimite: '제한 없음', semanas: function (n) { return n + '주'; },
+      assy: 'ASSY 개/일', dias: '주당 일수', rig: '리지드', maqs: '대', pzsDia: '대당 개/일', zk: 'Zhongke', zkDia: '대당 개/일',
+      zkTop: 'Top', zkTopBot: 'Top 및 Bot', zk1Nota: 'ZK1은 설비 마스터에서 Zhongke로 표시된 모델의 Top을 생산합니다.',
+      capSem: '주간 능력', juegos: '세트',
+      secCambios: '이전 Forecast 대비 변경', primero: 'ℹ 처음 저장된 Forecast입니다. 다음 업로드부터 증가, 감소, 신규, 삭제를 볼 수 있습니다.',
+      comp: '비교 대상', regla: '주요 변경 = 20% 이상 그리고 1,000개 이상 변경.', sinSig: '✓ 주요 변경 없음', sig: function (n) { return '⚠ 주요 변경 ' + n + '건'; },
+      sube: '▲ 증가', baja: '▼ 감소', nuevo: '★ 신규', desap: '✕ 삭제', igual: '= 동일', todas: '전체', menores: function (n) { return '작은 변경 보기 (' + n + ')'; },
+      cCols: ['변경', '코드', '모델', '주차', '이전', '현재', '차이'],
+      secFc: 'Forecast 및 커버리지 (SEA OH + ShipQR 출하)',
+      fCols: ['Row Labels', 'Top Model', '설명', 'SEA OH', '(+) 출하', '= 커버'], fRem: '이월', fFalta: '총 부족', fCambio: '변경', total: '합계',
+      leyCub: '커버됨', leyPar: '일부 커버', leyNo: '미커버 (생산 필요)', leyRem: '이월: 이미 도착했어야 함', leyCambio: '▲▼ = 이전 Forecast 대비 변경 (마우스를 올리면 이전 값)',
+      faltaX: function (n) { return '부족 ' + n; }, antes: '이전', estePlan: '← 이번 계획',
+      secAlert: '경고', alertOk: '✓ 이 생산능력으로 Forecast 전체를 제때 커버합니다.',
+      alertRem: function (n) { return '이전 주차 이월: ' + n + '개 (계획에서 우선 처리).'; },
+      alertLate: function (w, n, lim) { return w + ': ' + n + '개 납기 지연 · 제약: ' + lim; },
+      secPlan: '설치 능력 기준 주간 계획',
+      pCols: ['생산', '출하', '커버', '이월', '달라스 필요', 'ASSY', '선행 생산', '재고 Top', '재고 Bot', 'Top ZK', 'Bot ZK', 'Top 리지드', 'Bot 리지드', '리지드 사용', 'P1 생산 Strip', 'P3 생산 Bundle', 'Pulp Tray 발주', '지연'],
+      masSem: function (n) { return '…지연 주차 ' + n + '개 더 (주간 계획 참고).'; },
+      secSub: '이미 만든 프리키트 부품 (IMS)', subNota: '계획 순서대로 먼저 사용합니다. 여러 모델이 같은 품번을 쓰면 한 번만 계산합니다. P3의 Bundle은 참고용입니다 (ASSY가 쓸 수 있는 것은 P4 / ShipQR 재고).',
+      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'P3 Bundle', 'Pulp Tray', 'Strip: P1 생산 시작', 'Bundle: P3 생산 시작', 'Pulp Tray: 발주 시작'],
+      dudoso: function (x) { return x === 'varios' ? '⚠ BOM에 부품이 여러 개 (차감 안 함)' : '— BOM에 없음'; }, alcanza: '전체 기간 커버',
+      alertStrip: function (w, n) { return 'Strip: P1이 ' + w + ' 주차용으로 ' + n + '개 생산 필요 (재고 부족).'; },
+      alertBun: function (w, n) { return 'Bundle: P3가 ' + w + ' 주차용으로 ' + n + '개 생산 필요 (재고 부족).'; },
+      alertPulp: function (w, n) { return 'Pulp Tray: ' + w + ' 주차용으로 ' + n + '개 발주 필요 (설비 생산 Bottom용 재고 부족).'; },
+      imsEdad: function (m) { return 'IMS 재고 ' + m + '분 전 업데이트'; }, imsNunca: 'IMS 재고 동기화 안 됨: 위의 "Sync IMS"를 누른 후 다시 계산하세요',
+      secPO: '이번 주 PO Balance (기존 흐름으로 들어감)',
+      oCols: ['#', 'Top Model', '코드', '가장 급한 달라스 주차', '이월', '이번 주 (목표)', '다음 주 (P1)', 'PO Balance 합계'],
+      totalSem: '합계', limASSY: 'ASSY', limMedio: '중간 공정',
+      confirmar: function (n, w) { return '▶ FORECAST 기준 계획 시작\n\n' + w + ' 주차 모델 ' + n + '개를 PO Balance 엑셀처럼 불러옵니다.\n시뮬레이터의 현재 계획을 교체합니다 (새 엑셀을 불러오는 것과 동일).\n"생산 집계 시작"은 지금 시각으로 설정됩니다.\n\n계속할까요?'; },
+      cargado: '✅ 계획을 시뮬레이터에 불러왔습니다. 시뮬레이터 탭을 확인하고 준비되면 현장에 게시하세요.',
+      sinBom: '먼저 시뮬레이터에 BOM을 불러오세요.', formato: 'Forecast 형식을 찾지 못했습니다 ("Row Labels", "SEA OH", 주차가 있는 행).',
+      sinDatos: 'Forecast에 수량이 있는 GH90 코드가 없습니다.', leyendo: '⏳ ShipQR 읽고 계산 중...', error: '계산할 수 없습니다: ',
+      vacio: 'Forecast 엑셀을 불러와 시작하세요.', shipErr: '⚠ ShipQR를 읽지 못해 출하를 빼지 않고 계산했습니다.',
+      omitidos: function (n) { return '생산 대상이 아닌 행 ' + n + '개(Pad Sheet, 매뉴얼)를 제외했습니다 — 보기'; },
+      noBom: function (s) { return '⚠ 현재 BOM에 없음 (Top Model로 전달됨; 시뮬레이터 안내 확인): ' + s; },
+      nadaPO: '계획 주차에 생산할 것이 없습니다.', histErr: '⚠ 이력을 읽거나 저장할 수 없습니다: ', cargandoH: '⏳ 저장된 Forecast 찾는 중…'
+    }
+  };
+
+  function lang() { try { var l = localStorage.getItem('autoChkLang'); if (T[l]) return l; } catch (e) {} return 'es'; }
+  function t(k) { return T[lang()][k]; }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); } // miles con coma
+  function norm(s) { return String(s == null ? '' : s).trim().toUpperCase(); }
+  function suma(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] || 0; return s; }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function fechaHora(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function fechaISO(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function fechaCorta(d) { return p2(d.getDate()) + '/' + p2(d.getMonth() + 1); }
+
+  // ============================ CONFIGURACIÓN (este navegador) ============================
+  var CFG_KEY = 'fpCfg_p4';
+  var CFG_DEF = { assyDia: 13000, dias: 5, rigN: 4, rigDia: 6000, zkDia: 8000, adel: 4,
+    zk: [{ on: true, bot: false }, { on: false, bot: true }, { on: false, bot: true }] };
+  function leerCfg() {
+    var c = JSON.parse(JSON.stringify(CFG_DEF));
+    try { var g = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (g) { Object.keys(c).forEach(function (k) { if (g[k] !== undefined) c[k] = g[k]; }); } } catch (e) {}
+    if (!Array.isArray(c.zk) || c.zk.length !== 3) c.zk = JSON.parse(JSON.stringify(CFG_DEF.zk));
+    return c;
+  }
+  function guardarCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(S.cfg)); } catch (e) {} }
+
+  var S = { fc: null, nombre: '', cargadoMs: 0, ship: null, shipOk: true, res: null, ocupado: false, cfg: leerCfg(),
+    planSatMs: 0, desdeMs: 0, desdeManual: false, _cs: null };
+  var H = { lista: null, compId: '', cargando: false, err: '' };
+
+  // ============================ FECHAS / SEMANAS ============================
+  function isoWeek(d) {
+    var x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var dn = x.getUTCDay() || 7; x.setUTCDate(x.getUTCDate() + 4 - dn);
+    var y0 = new Date(Date.UTC(x.getUTCFullYear(), 0, 1));
+    return Math.ceil(((x - y0) / 86400000 + 1) / 7);
+  }
+  // Lunes (00:00) de la semana ISO n, el año más cercano a 'ref'
+  function lunesDeSemana(n, ref) {
+    var calc = function (yy) { var j4 = new Date(yy, 0, 4), dow = (j4.getDay() + 6) % 7; var l1 = new Date(yy, 0, 4 - dow); return new Date(l1.getFullYear(), l1.getMonth(), l1.getDate() + (n - 1) * 7); };
+    var y = ref.getFullYear(), best = null;
+    [y - 1, y, y + 1].forEach(function (yy) { var d = calc(yy); if (!best || Math.abs(d - ref) < Math.abs(best - ref)) best = d; });
+    return best;
+  }
+  // Sábado 1:00 pm del envío de la semana de producción del plan: el próximo sábado (si hoy es sábado o domingo, el de la otra semana)
+  function planSatDefault(now) {
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 13, 0, 0, 0);
+    var k = (6 - d.getDay() + 7) % 7; if (k === 0) k = 7;
+    d.setDate(d.getDate() + k);
+    return d;
+  }
+  function masDias(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+
+  // ============================ LECTURA DEL FORECAST ============================
+  // Formato: renglón de encabezados con "Row Labels" (en cualquier columna), "Top Model", "Object description", "SEA OH",
+  // semanas numéricas (50, 51, ..., 53, 1, 2, ...) y opcional "PO Balance". Solo GH90 de producción (sin manuales).
+  function leerForecast(wb) {
+    for (var i = 0; i < wb.SheetNames.length; i++) {
+      var aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]], { header: 1, defval: null, raw: true });
+      for (var r = 0; r < Math.min(aoa.length, 30); r++) {
+        var row = aoa[r] || [], cCode = -1;
+        for (var c = 0; c < row.length; c++) if (norm(row[c]) === 'ROW LABELS') { cCode = c; break; }
+        if (cCode < 0) continue;
+        var res = leerDesde(aoa, r, cCode);
+        if (res) { res.hoja = wb.SheetNames[i]; return res; }
+      }
+    }
+    return null;
+  }
+  function leerDesde(aoa, h, cCode) {
+    var enc = aoa[h], cModel = -1, cDesc = -1, cOH = -1, cPO = -1;
+    for (var c = 0; c < enc.length; c++) {
+      var v = norm(enc[c]).replace(/\s+/g, ' ');
+      if (cModel < 0 && v === 'TOP MODEL') cModel = c;
+      else if (cDesc < 0 && v.indexOf('DESCRIPTION') >= 0) cDesc = c;
+      else if (cOH < 0 && /^SEA O\/?H$/.test(v)) cOH = c;
+      else if (cPO < 0 && v === 'PO BALANCE') cPO = c;
+    }
+    var cols = [], semanas = [], arr = false;
+    for (var c2 = (cOH >= 0 ? cOH + 1 : cCode + 1); c2 < enc.length; c2++) {
+      var w = enc[c2];
+      var es = typeof w === 'number' && w >= 1 && w <= 53 && Math.floor(w) === w;
+      if (es) { arr = true; cols.push(c2); semanas.push(w); } else if (arr) break;
+    }
+    if (!cols.length) return null;
+    var num = function (x) { var n = Number(x); return (isFinite(n) && n > 0) ? n : 0; };
+    var filas = [], omitidos = [];
+    for (var r = h + 1; r < aoa.length; r++) {
+      var row = aoa[r]; if (!row) continue;
+      var code = norm(row[cCode]); if (!code) continue;
+      var desc = cDesc >= 0 ? String(row[cDesc] == null ? '' : row[cDesc]).trim() : '';
+      if (!/^GH\d\d-/.test(code)) continue;
+      if (code.indexOf('GH90-') !== 0 || norm(desc).indexOf('MANUAL') >= 0) { omitidos.push({ code: code, desc: desc }); continue; }
+      var q = cols.map(function (cc) { return num(row[cc]); });
+      var oh = cOH >= 0 ? num(row[cOH]) : 0, po = cPO >= 0 ? num(row[cPO]) : 0;
+      var model = cModel >= 0 ? norm(row[cModel]) : '';
+      var ex = null; for (var k = 0; k < filas.length; k++) if (filas[k].code === code) ex = filas[k];
+      if (ex) { q.forEach(function (n, j) { ex.q[j] += n; }); ex.oh += oh; ex.po += po; }
+      else filas.push({ code: code, model: model, desc: desc, oh: oh, po: po, q: q });
+    }
+    return { semanas: semanas, filas: filas, omitidos: omitidos };
+  }
+
+  // ============================ MODELO DEL BOM ============================
+  function resolverSm(code, model) {
+    if (typeof BOM === 'undefined' || !BOM.length) return { sm: model, ok: false };
+    var modelos = {}; BOM.forEach(function (r) { if (r.sm) modelos[norm(r.sm)] = r.sm; });
+    if (model && modelos[model]) return { sm: modelos[model], ok: true };
+    var cand = [];
+    BOM.forEach(function (r) { if (norm(r.pn) === code && r.isLevel1 && cand.indexOf(r.sm) < 0) cand.push(r.sm); });
+    if (cand.length === 1) return { sm: cand[0], ok: true };
+    return { sm: model || code, ok: false };
+  }
+  // Sub-ítems del pre-kit ya hechos (inventario que el simulador ya ligó a cada renglón del BOM: IMS P4, Bundle por ShipQR).
+  // Top = Gift Box; Bot = Lower Box (Bottom) terminado; Strip = GH90 "STRIP" (de P1); Bundle = GH90 Nivel 1 Bundle/Manual/LIT.
+  // Si no se encuentra o hay más de una pieza distinta → NO se descuenta y se avisa (mejor sin descuento que mal descontado).
+  var PARTES = ['top', 'bot', 'strip', 'bun', 'pulp'];
+  function filtrosParte(tipo) {
+    return function (r) {
+      var d = norm(r.desc), pn = norm(r.pn);
+      if (tipo === 'top') return d.indexOf('GIFT BOX') >= 0 && d.indexOf('SHEET') < 0 && d.indexOf('CHIP') < 0;
+      if (tipo === 'bot') return (pn.indexOf('GH96') === 0 || (d.indexOf('LOWER BOX') >= 0 && d.indexOf('BOTTOM') >= 0)) && d.indexOf('SHEET') < 0 && d.indexOf('CHIP') < 0 && d.indexOf('PULP') < 0 && d.indexOf('TOP') < 0;
+      if (tipo === 'strip') return r.familia === 'GH90' && d.indexOf('STRIP') >= 0;
+      if (tipo === 'pulp') return d.indexOf('PULP') >= 0 && d.indexOf('TRAY') >= 0;
+      if (tipo === 'bun') return r.familia === 'GH90' && r.isLevel1 && d.indexOf('STRIP') < 0 && (d.indexOf('BUNDLE') >= 0 || d.indexOf('LIT') >= 0 || d.indexOf('MANUAL') >= 0);
+      return false;
+    };
+  }
+  function subItems(sm) {
+    var out = {};
+    PARTES.forEach(function (tp) {
+      var rows = (typeof BOM !== 'undefined' ? BOM : []).filter(function (r) { return r.sm === sm; }).filter(filtrosParte(tp));
+      var llaves = {}; rows.forEach(function (r) { llaves[norm(r.pn) + '||' + norm(r.desc)] = r; });
+      var ks = Object.keys(llaves);
+      if (ks.length === 1) { var r = llaves[ks[0]]; out[tp] = { key: ks[0], pn: String(r.pn).trim(), desc: r.desc || '', inv: Math.max(0, Number(r.inv) || 0) }; }
+      else out[tp] = { key: '', pn: '', desc: '', inv: 0, dudoso: ks.length > 1 ? 'varios' : 'no encontrado' };
+    });
+    return out;
+  }
+  // Inventario de Bundle terminado en IMS P3 (solo informativo: no se suma a lo disponible en P4)
+  function invP3(pn) { try { var v = (typeof imsInventario !== 'undefined' && imsInventario) ? imsInventario[norm(pn) + '||PLANTA:P3'] : 0; return Math.max(0, Number(v) || 0); } catch (e) { return 0; } }
+
+  // ZK1 (la actual) solo hace Top de los modelos marcados "Zhongke" en el master de máquinas (Top|SM)
+  function zk1Puede(sm) {
+    var m = window.simMasterMaquinas || {};
+    var f = m['Top|' + norm(sm)];
+    return !!(f && f.Zhongke);
+  }
+
+  // ============================ CÁLCULO (lógica pura) ============================
+  // fc: Forecast; ship: {code: pzas}; o: { kPlan, adel, assySem, rigSem, zk1Sem, zkBothSem, zk1Ok(code)->bool,
+  //   sub(code)-> {top,bot,strip,bun:{key,inv}} (inventario ya hecho; mismo N° de parte entre modelos = una sola bolsa) }
+  function calcular(fc, ship, o) {
+    var nW = fc.semanas.length, kPlan = Math.max(0, Math.min(o.kPlan, nW));
+    var pool = {}, subDe = {};
+    fc.filas.forEach(function (f) {
+      var sb = o.sub ? o.sub(f.code) : null; subDe[f.code] = sb;
+      if (sb) PARTES.forEach(function (tp) { var x = sb[tp]; if (x && x.key && pool[x.key] === undefined) pool[x.key] = x.inv; });
+    });
+    var inv0 = {}; Object.keys(pool).forEach(function (k) { inv0[k] = pool[k]; });
+    var disp = function (code, tp) { var sb = subDe[code], x = sb && sb[tp]; return (x && x.key) ? Math.max(0, pool[x.key]) : 0; };
+    var usar = function (code, tp, n) { var sb = subDe[code], x = sb && sb[tp]; if (!x || !x.key || n <= 0) return 0; var u = Math.min(n, Math.max(0, pool[x.key])); pool[x.key] -= u; return u; };
+    var gastar = function (code, tp, n) { var sb = subDe[code], x = sb && sb[tp]; if (!x || !x.key || n <= 0) return n; var u = Math.min(n, Math.max(0, pool[x.key])); pool[x.key] -= u; return n - u; }; // regresa lo que falta
+    var items = fc.filas.map(function (f, idx) {
+      var env = Number(ship[f.code]) || 0, left = f.oh + env;
+      var cub = [], falta = [];
+      f.q.forEach(function (v) { var c = Math.min(left, v); left -= c; cub.push(c); falta.push(v - c); });
+      var rem = 0; for (var w = 0; w < kPlan; w++) rem += falta[w];
+      return { idx: idx, code: f.code, model: f.model, desc: f.desc, oh: f.oh, po: f.po, q: f.q, envio: env, cubierto: f.oh + env,
+        cub: cub, falta: falta, sobra: left, rem: rem, faltaT: suma(falta), cubreHasta: -1,
+        pend: falta.slice(), prodSem: [], zk1: o.zk1Ok ? !!o.zk1Ok(f.code) : false };
+    });
+    items.forEach(function (it) { var u = -1; for (var w = 0; w < nW; w++) { if (it.q[w] > 0 && it.falta[w] === 0) u = w; if (it.falta[w] > 0) break; } it.cubreHasta = u; });
+
+    var J = Math.max(1, nW - kPlan), semanas = [];
+    for (var j = 0; j < J; j++) {
+      var cov = kPlan + j;                      // índice de la semana del Forecast que cubre el envío de esta semana
+      var lim = (o.adel > 0) ? Math.min(nW - 1, cov + o.adel - 1) : nW - 1;
+      var A = o.assySem, T1 = o.zk1Sem, T2 = o.zkBothSem, R = o.rigSem;
+      var s = { j: j, cov: cov, remIn: 0, pide: 0, assy: 0, adel: 0, remHecho: 0, topInv: 0, botInv: 0, topZk: 0, botZk: 0, topRig: 0, botRig: 0, late: 0, lim: '', porItem: {},
+        stripFalta: 0, bunFalta: 0, stripPor: {}, bunPor: {}, pulpFalta: 0, pulpPor: {} };
+      items.forEach(function (it) { for (var d = 0; d < Math.min(cov, nW); d++) s.remIn += it.pend[d]; if (cov < nW) s.pide += it.pend[cov]; });
+      // Orden: lo más urgente primero (remanente, luego la semana que cubre, luego adelanto), dentro de la semana en orden del Forecast
+      for (var d = 0; d <= lim && A > 0; d++) {
+        for (var i = 0; i < items.length && A > 0; i++) {
+          var it = items[i], q = it.pend[d]; if (!q) continue;
+          var t1 = it.zk1 ? T1 : 0, maq = T2 + R, tp0 = disp(it.code, 'top'), bp0 = disp(it.code, 'bot');
+          // ¿Cuántos juegos caben? Top y Bot ya hechos se usan primero; lo que falte debe caber en Zhongke + rígidas
+          var cabe = function (x) { var mt = Math.max(0, x - tp0), mb = Math.max(0, x - bp0); return mb <= maq && Math.max(0, mt - t1) + mb <= maq; };
+          var lo = 0, hi = Math.min(q, A);
+          if (cabe(hi)) lo = hi; else { while (lo < hi) { var mid = Math.ceil((lo + hi) / 2); if (cabe(mid)) lo = mid; else hi = mid - 1; } }
+          var x = lo; if (x <= 0) continue;
+          var tInv = usar(it.code, 'top', x), bInv = usar(it.code, 'bot', x);
+          s.topInv += tInv; s.botInv += bInv;
+          var mTop = x - tInv, mBot = x - bInv;
+          var top1 = Math.min(mTop, t1), rt = mTop - top1;
+          var a2 = Math.min(rt, T2); T2 -= a2; rt -= a2;       // Zhongke (Top y Bot) primero
+          var b2 = Math.min(mBot, T2); T2 -= b2;
+          var bR = mBot - b2; R -= rt + bR;                      // rígidas cubren lo que falta
+          T1 -= top1; A -= x;
+          s.topZk += top1 + a2; s.botZk += b2; s.topRig += rt; s.botRig += bR; s.assy += x;
+          // Strip (P1) y Bundle (P3): lo que no hay en inventario lo deben producir esas plantas para esta semana
+          var fS = gastar(it.code, 'strip', x), fB = gastar(it.code, 'bun', x);
+          var sbS = subDe[it.code];
+          if (fS > 0 && sbS && sbS.strip && sbS.strip.key) { s.stripFalta += fS; s.stripPor[it.code] = (s.stripPor[it.code] || 0) + fS; }
+          if (fB > 0 && sbS && sbS.bun && sbS.bun.key) { s.bunFalta += fB; s.bunPor[it.code] = (s.bunPor[it.code] || 0) + fB; }
+          // Pulp Tray (Aliber): solo lo consumen los Bottom que se hacen en máquina (el Bottom ya hecho ya lo trae adentro)
+          var fP = gastar(it.code, 'pulp', mBot);
+          if (fP > 0 && sbS && sbS.pulp && sbS.pulp.key) { s.pulpFalta += fP; s.pulpPor[it.code] = (s.pulpPor[it.code] || 0) + fP; }
+          if (d < cov) s.remHecho += x; else if (d > cov) s.adel += x;
+          it.pend[d] -= x;
+          var pi = s.porItem[it.code] || (s.porItem[it.code] = { rem: 0, due: 0, adel: 0, total: 0, primero: d });
+          if (d < cov) pi.rem += x; else if (d === cov) pi.due += x; else pi.adel += x;
+          pi.total += x; if (d < pi.primero) pi.primero = d;
+        }
+      }
+      items.forEach(function (it) { for (var d2 = 0; d2 <= Math.min(cov, nW - 1); d2++) s.late += it.pend[d2]; });
+      if (s.late > 0) s.lim = (A <= 0) ? 'ASSY' : 'MEDIO';
+      s.rigUsado = o.rigSem - R; s.assyLibre = A;
+      semanas.push(s);
+    }
+    return { semanas: fc.semanas, kPlan: kPlan, items: items, plan: semanas, inv0: inv0, poolFin: pool, subDe: subDe,
+      totRem: items.reduce(function (a, it) { return a + it.rem; }, 0) };
+  }
+
+  // PO Balance por modelo (lo que entra al Simulador): semana 0 = target; semana 1 = vista para P1; total = todo lo no cubierto
+  function poBalance(R) {
+    var por = {}, orden = [];
+    var w0 = R.plan[0] || { porItem: {} }, w1 = R.plan[1] || { porItem: {} };
+    R.items.forEach(function (it) {
+      var p0 = w0.porItem[it.code], p1 = w1.porItem[it.code];
+      if (!p0 && !p1 && !it.faltaT) return;
+      var sm = it.sm || it.model || it.code;
+      var g = por[sm];
+      if (!g) { g = por[sm] = { sm: sm, model: it.model, ok: it.smOk, codes: [], rem: 0, sem: 0, sig: 0, total: 0, primero: 999 }; orden.push(sm); }
+      if (g.codes.indexOf(it.code) < 0) g.codes.push(it.code);
+      if (p0) { g.rem += p0.rem; g.sem += p0.total; if (p0.primero < g.primero) g.primero = p0.primero; }
+      if (p1) g.sig += p1.total;
+      g.total += it.faltaT;
+    });
+    var lista = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem > 0; });
+    lista.sort(function (a, b) { return (a.primero - b.primero) || (b.rem - a.rem) || (b.sem - a.sem); });
+    var sig = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem === 0 && g.sig > 0; });
+    return { lista: lista, soloSig: sig };
+  }
+
+  // ============================ SHIPQR (envío de la semana) ============================
+  async function leerEnvio(ms, forzar) {
+    var key = String(ms);
+    if (!forzar && S._cs && S._cs.key === key && (Date.now() - S._cs.t) < 10 * 60000) return S._cs.d;
+    var por = { pn: {}, modelo: {} };
+    var tomar = function (d) {
+      if (d.motivo === 'REMPLAZO') return;
+      var pn = norm(d.part_number); if (pn.indexOf('GH90') !== 0) return;
+      var cr = (d.created_at && d.created_at.seconds) ? d.created_at.seconds * 1000 : 0;
+      if (cr < ms) return;
+      var q = Number(d.quantity) || 0;
+      por.pn[pn] = (por.pn[pn] || 0) + q;
+      var m = norm(d.modelo); if (m) { por.modelo[m] = por.modelo[m] || {}; por.modelo[m][pn] = (por.modelo[m][pn] || 0) + q; }
+    };
+    var snap;
+    try {
+      // Solo pallets desde la fecha (índice simple de un campo, no necesita índice compuesto) → pocas lecturas
+      snap = await db.collection('shipqr_pallets').where('created_at', '>=', firebase.firestore.Timestamp.fromMillis(ms)).get();
+    } catch (e) {
+      snap = await db.collection('shipqr_pallets').get(); // respaldo (mismo que usa Pulp Tray)
+    }
+    snap.forEach(function (doc) { tomar(doc.data()); });
+    S._cs = { key: key, t: Date.now(), d: por };
+    return por;
+  }
+  // Envío por código del Forecast; si un pallet trae un N° de parte que no viene en el Forecast pero su modelo sí, se suma al primer código de ese modelo
+  function envioPorCodigo(fc, por) {
+    var out = {}, codes = {}, porModel = {};
+    fc.filas.forEach(function (f) { codes[f.code] = true; if (f.model && !porModel[f.model]) porModel[f.model] = f.code; });
+    Object.keys(por.pn || {}).forEach(function (pn) { if (codes[pn]) out[pn] = (out[pn] || 0) + por.pn[pn]; });
+    Object.keys(por.modelo || {}).forEach(function (m) {
+      var dest = porModel[m]; if (!dest) return;
+      Object.keys(por.modelo[m]).forEach(function (pn) { if (!codes[pn]) out[dest] = (out[dest] || 0) + por.modelo[m][pn]; });
+    });
+    return out;
+  }
+
+  // ============================ HISTORIAL (Firestore) ============================
+  var COL_HIST = 'forecast_plan_hist';
+  function firma(fc) {
+    var s = JSON.stringify([fc.semanas, fc.filas.map(function (f) { return [f.code, f.q, f.oh]; })]), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36) + '-' + s.length;
+  }
+  function leerHist() {
+    if (typeof db === 'undefined' || !db) return Promise.resolve([]);
+    return db.collection(COL_HIST).orderBy('ms', 'desc').limit(10).get().then(function (snap) {
+      H.lista = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      return H.lista;
+    });
+  }
+  function guardarHist() {
+    if (!S.fc || typeof db === 'undefined' || !db) return Promise.resolve();
+    var fm = firma(S.fc);
+    return (H.lista ? Promise.resolve(H.lista) : leerHist()).then(function (l) {
+      if (l.some(function (x) { return x.firma === fm; })) return;
+      var u = (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser.email : '';
+      return db.collection(COL_HIST).add({ nombre: S.nombre, ms: Date.now(), cargadoEn: new Date().toISOString(), por: u, firma: fm,
+        semanas: S.fc.semanas, filas: S.fc.filas.map(function (f) { return { code: f.code, model: f.model, desc: f.desc, oh: f.oh, po: f.po, q: f.q }; }) })
+        .then(function () { return leerHist(); });
+    });
+  }
+  function previos() { var fm = S.fc ? firma(S.fc) : ''; return (H.lista || []).filter(function (x) { return x.firma !== fm; }); }
+  function prevActual() { var pv = previos(); if (!pv.length) return null; return pv.filter(function (x) { return x.id === H.compId; })[0] || pv[0]; }
+  // Mapa código → { semana: cantidad } del Forecast anterior
+  function mapaPrev(prev) {
+    if (!prev) return null;
+    var m = {}; (prev.filas || []).forEach(function (f) { var o = {}; (prev.semanas || []).forEach(function (w, j) { o[w] = Number(f.q[j]) || 0; }); m[f.code] = o; });
+    return { m: m, semanas: prev.semanas || [] };
+  }
+  function comparar(prev) {
+    var P = mapaPrev(prev); if (!P) return [];
+    var comunes = S.fc.semanas.filter(function (w) { return P.semanas.indexOf(w) >= 0; });
+    var N = {}; S.fc.filas.forEach(function (f) { var o = {}; S.fc.semanas.forEach(function (w, j) { o[w] = f.q[j] || 0; }); N[f.code] = { q: o, model: f.model }; });
+    var tot = function (o) { return o ? comunes.reduce(function (a, w) { return a + (o[w] || 0); }, 0) : 0; };
+    var out = [], codes = {};
+    Object.keys(N).forEach(function (c) { codes[c] = 1; }); Object.keys(P.m).forEach(function (c) { codes[c] = 1; });
+    var modelo = {}; (prev.filas || []).forEach(function (f) { modelo[f.code] = f.model; }); S.fc.filas.forEach(function (f) { modelo[f.code] = f.model; });
+    Object.keys(codes).forEach(function (code) {
+      var a = P.m[code], n = N[code] && N[code].q, ta = tot(a), tn = tot(n), base = { code: code, model: modelo[code] || '' };
+      if (ta > 0 && tn === 0) { out.push(Object.assign({ tipo: 'desap', sem: '', antes: ta, ahora: 0, sig: ta >= 1000 }, base)); return; }
+      if (ta === 0 && tn > 0) { out.push(Object.assign({ tipo: 'nuevo', sem: '', antes: 0, ahora: tn, sig: tn >= 1000 }, base)); return; }
+      comunes.forEach(function (w) {
+        var x = (a && a[w]) || 0, y = (n && n[w]) || 0, d = y - x; if (!d) return;
+        var pct = x > 0 ? Math.abs(d) / x : 1;
+        out.push(Object.assign({ tipo: d > 0 ? 'sube' : 'baja', sem: 'W' + w, antes: x, ahora: y, sig: Math.abs(d) >= 1000 && pct >= 0.2 }, base));
+      });
+    });
+    out.sort(function (p, q) { return Math.abs(q.ahora - q.antes) - Math.abs(p.ahora - p.antes); });
+    return out;
+  }
+
+  // ============================ PANTALLA ============================
+  function ponerPestana() {
+    if ($('tab-fcst')) return;
+    var admin = $('tab-admin');
+    if (!admin || !admin.parentNode) return;
+    var tab = document.createElement('div');
+    tab.className = 'tab'; tab.id = 'tab-fcst'; tab.textContent = t('btn');
+    tab.onclick = function () { goTab('fcst'); };
+    admin.parentNode.insertBefore(tab, admin);
+    var pag = document.createElement('div');
+    pag.className = 'page'; pag.id = 'page-fcst';
+    pag.style.cssText = 'background:#ffffff;--text:#1a1f2b;--text2:#5b6576;--bg2:#eef2f7;--bg3:#f6f8fb;--border:#cfd7e3;color:#1a1f2b;min-height:100vh;padding:1rem';
+    pag.innerHTML = '<div id="fpCaja" style="max-width:1600px;margin:0 auto;color:var(--text);font-size:13px"></div>';
+    var ref = $('page-admin');
+    if (ref && ref.parentNode) ref.parentNode.insertBefore(pag, ref); else document.body.appendChild(pag);
+    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) tab.style.display = 'none';
+    if (typeof activarModoSoloSimulador === 'function' && !window.__fpWrapLectura) {
+      window.__fpWrapLectura = true;
+      var orig = activarModoSoloSimulador;
+      window.activarModoSoloSimulador = function () { var r = orig.apply(this, arguments); var tb = $('tab-fcst'); if (tb) tb.style.display = 'none'; return r; };
+    }
+    if (typeof goTab === 'function' && !window.__fpWrapGoTab) {
+      window.__fpWrapGoTab = true;
+      var og = goTab;
+      window.goTab = function (n) { var r = og.apply(this, arguments); if (n === 'fcst') mostrar(); return r; };
+    }
+  }
+
+  function mostrar() {
+    var c = $('fpCaja'); if (!c) return;
+    if (typeof BOM === 'undefined' || !BOM.length) { c.innerHTML = '<div style="padding:1.5rem;color:#a85f00;font-weight:600">' + esc(t('sinBom')) + '</div>'; return; }
+    if (!S.planSatMs) { var ps = planSatDefault(new Date()); S.planSatMs = ps.getTime(); }
+    if (!S.desdeManual) S.desdeMs = masDias(new Date(S.planSatMs), -14).getTime();
+    marco();
+    if (S.fc) { correr(false); return; }
+    // Sin Forecast en pantalla: recupera el último guardado en Firestore
+    H.cargando = true; pintarCambios();
+    leerHist().then(function (l) {
+      H.cargando = false;
+      if (!S.fc && l && l.length) {
+        var u = l[0];
+        S.fc = { semanas: u.semanas || [], filas: (u.filas || []).map(function (f) { return { code: f.code, model: f.model || '', desc: f.desc || '', oh: Number(f.oh) || 0, po: Number(f.po) || 0, q: (f.q || []).map(Number) }; }), omitidos: [] };
+        S.nombre = u.nombre || ''; S.cargadoMs = u.ms || 0;
+        marco(); correr(false);
+      } else pintarCambios();
+    }).catch(function (e) { H.cargando = false; H.err = e && e.message ? e.message : String(e); pintarCambios(); });
+  }
+
+  function banderas() {
+    var l = lang();
+    var f = function (x, c) { return '<button onclick="fpIdioma(\'' + x + '\')" style="border:' + (x === l ? '2px solid #1565c0' : '1px solid transparent') + ';background:none;border-radius:4px;padding:1px;cursor:pointer"><img src="https://flagcdn.com/w40/' + c + '.png" alt="' + c.toUpperCase() + '" style="width:28px;height:20px;border-radius:3px;display:block"></button>'; };
+    return '<span style="display:flex;gap:3px">' + f('es', 'mx') + f('en', 'us') + f('ko', 'kr') + '</span>';
+  }
+  var INP = 'background:var(--bg3,#151c2e);border:1px solid var(--border,#334);color:var(--text,#fff);border-radius:6px;padding:4px 6px';
+  var BOX = 'padding:.55rem .75rem;border-radius:10px;background:var(--bg3,#151c2e);border:1px solid var(--border,#334);font-size:12px';
+  var TH = 'padding:5px 7px;border-bottom:1px solid var(--border,#334);text-align:right;white-space:nowrap;color:var(--text2);position:sticky;top:0;background:var(--bg2,#0f1424)';
+  var TD = 'padding:4px 7px;border-bottom:1px solid #e3e8ef;text-align:right;white-space:nowrap';
+  var C_OK = 'rgba(46,160,67,.18)', C_PA = 'rgba(255,170,0,.28)', C_NO = 'rgba(229,57,53,.18)', C_WK = 'rgba(77,166,255,.12)';
+
+  function opcionesSemana() {
+    var base = planSatDefault(new Date()), h = '';
+    for (var k = -1; k <= 3; k++) {
+      var sat = masDias(base, 7 * k), lun = masDias(sat, -5), cub = isoWeek(masDias(sat, 2));
+      h += '<option value="' + sat.getTime() + '"' + (sat.getTime() === S.planSatMs ? ' selected' : '') + '>W' + isoWeek(lun) + ' · ' + esc(t('sale')) + ' ' + fechaCorta(sat) + ' · ' + esc(t('cubre')) + ' W' + cub + '</option>';
+    }
+    return h;
+  }
+
+  function marco() {
+    var cf = S.cfg, ck = function (b) { return b ? ' checked' : ''; };
+    var zkHtml = cf.zk.map(function (z, i) {
+      return '<div style="display:flex;gap:6px;align-items:center;margin:2px 0"><label style="display:flex;gap:4px;align-items:center"><input type="checkbox"' + ck(z.on) + ' onchange="fpCfgZk(' + i + ',\'on\',this.checked)"> ZK' + (i + 1) + '</label>' +
+        (i === 0 ? '<span style="color:var(--text2)">' + esc(t('zkTop')) + '</span>' :
+          '<label style="display:flex;gap:4px;align-items:center;color:var(--text2)"><input type="checkbox"' + ck(z.bot) + ' onchange="fpCfgZk(' + i + ',\'bot\',this.checked)"> ' + esc(t('zkTopBot')) + '</label>') + '</div>';
+    }).join('');
+    var num = function (k, v, w) { return '<input type="number" min="0" value="' + v + '" onchange="fpCfg(\'' + k + '\',this.value)" style="' + INP + ';width:' + (w || 80) + 'px">'; };
+    var adelOpts = [1, 2, 3, 4, 6, 8, 0].map(function (n) { return '<option value="' + n + '"' + (cf.adel === n ? ' selected' : '') + '>' + esc(n ? t('semanas')(n) : t('sinLimite')) + '</option>'; }).join('');
+    var dDesde = new Date(S.desdeMs || Date.now());
+    $('fpCaja').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:.7rem">' +
+      '<div style="font-size:16px;font-weight:700">' + esc(t('titulo')) + '</div>' + banderas() + '</div>' +
+      '<div style="padding:.5rem .7rem;border-radius:8px;background:rgba(77,166,255,.1);border:1px solid rgba(77,166,255,.35);color:#1565c0;margin-bottom:.8rem">' + esc(t('pasos')) + '</div>' +
+      '<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.7rem">' +
+      '<button class="btn btn-primary" onclick="document.getElementById(\'fpFile\').click()" style="font-size:14px;padding:9px 16px">' + esc(t('cargar')) + '</button>' +
+      '<input id="fpFile" type="file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="fpArchivo(this)">' +
+      '<button class="btn btn-secondary btn-sm" onclick="fpRecalcular()">' + esc(t('recalc')) + '</button>' +
+      '<button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
+      '<span id="fpNombre" style="color:var(--text2)">' + nombreTxt() + '</span></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.6rem;margin-bottom:.7rem">' +
+      '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('semPlan')) + '</div><select onchange="fpSemana(this.value)" style="' + INP + ';width:100%">' + opcionesSemana() + '</select>' +
+      '<div style="color:var(--text2);margin:6px 0 4px">' + esc(t('envioDesde')) + '</div><input type="datetime-local" value="' + fechaHora(dDesde) + '" onchange="fpDesde(this.value)" style="' + INP + '" title="' + esc(t('envioAyuda')) + '">' +
+      '<div style="color:var(--text2);margin:6px 0 4px">' + esc(t('adelantar')) + '</div><select onchange="fpCfg(\'adel\',this.value)" style="' + INP + '">' + adelOpts + '</select></div>' +
+      '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">ASSY</div>' + esc(t('assy')) + ' ' + num('assyDia', cf.assyDia) + '<br><span style="display:inline-block;margin-top:6px">' + esc(t('dias')) + ' ' + num('dias', cf.dias, 55) + '</span>' +
+      '<div id="fpCapAssy" style="margin-top:6px;font-weight:700"></div></div>' +
+      '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('rig')) + '</div>' + num('rigN', cf.rigN, 55) + ' ' + esc(t('maqs')) + ' × ' + num('rigDia', cf.rigDia) + ' ' + esc(t('pzsDia')) +
+      '<div id="fpCapRig" style="margin-top:6px;font-weight:700"></div></div>' +
+      '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('zk')) + ' · ' + num('zkDia', cf.zkDia) + ' ' + esc(t('zkDia')) + '</div>' + zkHtml +
+      '<div style="font-size:10px;color:var(--text2);margin-top:3px">' + esc(t('zk1Nota')) + '</div><div id="fpCapZk" style="margin-top:4px;font-weight:700"></div></div></div>' +
+      '<div id="fpMsg" style="display:none"></div><div id="fpCambios"></div><div id="fpRes"></div>';
+    pintarCap(); pintar(); pintarCambios();
+  }
+  function nombreTxt() {
+    if (!S.nombre) return '';
+    var d = S.cargadoMs ? new Date(S.cargadoMs) : null;
+    return esc(t('archivo')) + ': <b style="color:var(--text)">' + esc(S.nombre) + '</b>' + (d ? ' <span style="font-size:11px">(' + esc(t('guardadoPor')) + ' ' + d.toLocaleDateString('es-MX') + ' ' + d.toTimeString().slice(0, 5) + ')</span>' : '');
+  }
+  function capacidades() {
+    var cf = S.cfg, d = Number(cf.dias) || 0;
+    var zk1 = cf.zk[0].on ? (Number(cf.zkDia) || 0) * d : 0, zkBoth = 0, zkTopOnly = zk1;
+    for (var i = 1; i < 3; i++) if (cf.zk[i].on) { if (cf.zk[i].bot) zkBoth += (Number(cf.zkDia) || 0) * d; else zkTopOnly += (Number(cf.zkDia) || 0) * d; }
+    return { assySem: (Number(cf.assyDia) || 0) * d, rigSem: (Number(cf.rigN) || 0) * (Number(cf.rigDia) || 0) * d, zk1Sem: zk1, zkTopSem: zkTopOnly, zkBothSem: zkBoth };
+  }
+  function pintarCap() {
+    var c = capacidades(), cap = esc(t('capSem'));
+    if ($('fpCapAssy')) $('fpCapAssy').textContent = cap + ': ' + fmt(c.assySem) + ' ' + t('juegos');
+    if ($('fpCapRig')) $('fpCapRig').textContent = cap + ': ' + fmt(c.rigSem);
+    if ($('fpCapZk')) $('fpCapZk').textContent = cap + ': ' + fmt(c.zkTopSem + c.zkBothSem);
+  }
+  function msg(txt, tipo) {
+    var el = $('fpMsg'); if (!el) return;
+    if (!txt) { el.style.display = 'none'; return; }
+    var c = tipo === 'ok' ? ['#0a7d35', 'rgba(0,230,118,.12)'] : tipo === 'err' ? ['#c62828', 'rgba(255,68,68,.12)'] : ['#a85f00', 'rgba(255,186,0,.12)'];
+    el.style.cssText = 'display:block;margin-bottom:.6rem;padding:.5rem .7rem;border-radius:8px;font-weight:600;white-space:pre-wrap;color:' + c[0] + ';background:' + c[1] + ';border:1px solid ' + c[0];
+    el.textContent = txt;
+  }
+  function seccion(txt) { return '<div style="font-size:14px;font-weight:700;margin:1.1rem 0 .45rem">' + esc(txt) + '</div>'; }
+  function wl(R, i) { return i >= 0 && i < R.semanas.length ? 'W' + R.semanas[i] : '—'; }
+
+  function pintar() {
+    var cont = $('fpRes'); if (!cont) return;
+    if (!S.res) { cont.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text2)">' + esc(S.fc ? t('leyendo') : t('vacio')) + '</div>'; return; }
+    var R = S.res, h = '', cap = capacidades();
+    var prev = prevActual(), PM = mapaPrev(prev);
+
+    // ---------- Alertas ----------
+    h += seccion('⚠ ' + t('secAlert'));
+    var al = [];
+    if (R.totRem > 0) al.push(t('alertRem')(fmt(R.totRem)));
+    var s1 = R.plan.filter(function (s) { return s.stripFalta > 0; })[0], b1 = R.plan.filter(function (s) { return s.bunFalta > 0; })[0];
+    if (s1) al.push(t('alertStrip')(wl(R, s1.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * s1.j), -5)) + ')', fmt(s1.stripFalta)));
+    var p1x = R.plan.filter(function (s) { return s.pulpFalta > 0; })[0];
+    if (p1x) al.push(t('alertPulp')(wl(R, p1x.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * p1x.j), -5)) + ')', fmt(p1x.pulpFalta)));
+    if (b1) al.push(t('alertBun')(wl(R, b1.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * b1.j), -5)) + ')', fmt(b1.bunFalta)));
+    var tarde = R.plan.filter(function (s) { return s.late > 0; });
+    tarde.slice(0, 4).forEach(function (s) { al.push(t('alertLate')(wl(R, s.cov), fmt(s.late), s.lim === 'ASSY' ? t('limASSY') : t('limMedio'))); });
+    if (tarde.length > 4) al.push(t('masSem')(tarde.length - 4));
+    h += al.length ? '<div style="padding:.6rem .8rem;border-radius:8px;border:1px solid #c62828;background:rgba(255,68,68,.1);color:#b71c1c;line-height:1.7">' + al.map(esc).join('<br>') + '</div>'
+      : '<div style="color:#0a7d35;font-weight:600">' + esc(t('alertOk')) + '</div>';
+    var noBom = []; R.items.forEach(function (it) { if (!it.smOk && it.faltaT > 0 && noBom.indexOf(it.model || it.code) < 0) noBom.push(it.model || it.code); });
+    if (noBom.length) h += '<div style="margin-top:.4rem;font-size:12px;color:#a85f00">' + esc(t('noBom')(noBom.join(', '))) + '</div>';
+
+    // ---------- Forecast y cobertura ----------
+    h += seccion('📋 ' + t('secFc'));
+    h += '<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin-bottom:.4rem">' +
+      [[C_OK, t('leyCub')], [C_PA, t('leyPar')], [C_NO, t('leyNo')]].map(function (x) { return '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;background:' + x[0] + '"></span>' + esc(x[1]) + '</span>'; }).join('') +
+      '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;border:2px solid #c62828"></span>' + esc(t('leyRem')) + '</span><span>' + esc(t('leyCambio')) + '</span></div>';
+    var fc = t('fCols');
+    h += '<div style="overflow:auto;max-height:70vh;border:1px solid var(--border,#334);border-radius:8px"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
+      fc.map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') +
+      R.semanas.map(function (w, i) { return '<th style="' + TH + ';background:' + (i === R.kPlan ? 'rgba(77,166,255,.35)' : 'var(--bg2,#0f1424)') + ';color:#1565c0" title="' + (i === R.kPlan ? esc(t('estePlan')) : '') + '">W' + w + (i === R.kPlan ? ' ◀' : '') + '</th>'; }).join('') +
+      '<th style="' + TH + '">' + esc(t('fRem')) + '</th><th style="' + TH + '">' + esc(t('fFalta')) + '</th><th style="' + TH + ';text-align:left">' + esc(t('fCambio')) + '</th></tr></thead><tbody>';
+    var tot = { oh: 0, env: 0, cub: 0, rem: 0, falta: 0, q: R.semanas.map(function () { return 0; }) };
+    R.items.forEach(function (it) {
+      tot.oh += it.oh; tot.env += it.envio; tot.cub += it.cubierto; tot.rem += it.rem; tot.falta += it.faltaT;
+      var pq = PM ? PM.m[it.code] : null, sube = 0, baja = 0;
+      h += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.code) + '</td><td style="' + TD + ';text-align:left">' + esc(it.model) + '</td>' +
+        '<td style="' + TD + ';text-align:left;color:var(--text2);max-width:220px;overflow:hidden;text-overflow:ellipsis" title="' + esc(it.desc) + '">' + esc(it.desc) + '</td>' +
+        '<td style="' + TD + '">' + fmt(it.oh) + '</td><td style="' + TD + '">' + fmt(it.envio) + '</td><td style="' + TD + ';font-weight:700">' + fmt(it.cubierto) + '</td>';
+      it.q.forEach(function (v, i) {
+        tot.q[i] += v;
+        var f = it.falta[i], bg = '', extra = '', borde = '';
+        if (v > 0) {
+          if (f === 0) bg = C_OK; else if (it.cub[i] > 0) { bg = C_PA; extra = '<div style="font-size:10px;color:#d84315">' + esc(t('faltaX')(fmt(f))) + '</div>'; } else bg = C_NO;
+          if (f > 0 && i < R.kPlan) borde = ';outline:2px solid #c62828;outline-offset:-2px;font-weight:700';
+        }
+        var flecha = '', tit = '';
+        if (PM && PM.semanas.indexOf(R.semanas[i]) >= 0) {
+          var a = pq ? (pq[R.semanas[i]] || 0) : 0;
+          if (pq && a !== v) { flecha = '<span style="font-size:10px;color:' + (v > a ? '#c62828' : '#0a7d35') + '">' + (v > a ? '▲' : '▼') + '</span> '; tit = esc(t('antes')) + ': ' + fmt(a); if (v > a) sube++; else baja++; }
+        }
+        h += '<td style="' + TD + (bg ? ';background:' + bg : ';color:var(--text2)') + borde + '"' + (tit ? ' title="' + tit + '"' : '') + '>' + flecha + (v ? fmt(v) : '0') + extra + '</td>';
+      });
+      var cambio = !PM ? '' : (!pq ? '<span style="color:#1565c0">' + esc(t('nuevo')) + '</span>' : (sube || baja) ? (sube >= baja ? '<span style="color:#c62828">' + esc(t('sube')) + '</span>' : '<span style="color:#0a7d35">' + esc(t('baja')) + '</span>') : '<span style="color:var(--text2)">' + esc(t('igual')) + '</span>');
+      h += '<td style="' + TD + (it.rem ? ';color:#c62828;font-weight:700' : ';color:var(--text2)') + '">' + (it.rem ? fmt(it.rem) : '—') + '</td>' +
+        '<td style="' + TD + ';font-weight:700' + (it.faltaT ? ';color:#d84315' : ';color:#0a7d35') + '">' + fmt(it.faltaT) + '</td><td style="' + TD + ';text-align:left">' + cambio + '</td></tr>';
+    });
+    h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="3">' + esc(t('total')) + '</td><td style="' + TD + '">' + fmt(tot.oh) + '</td><td style="' + TD + '">' + fmt(tot.env) + '</td><td style="' + TD + '">' + fmt(tot.cub) + '</td>' +
+      tot.q.map(function (v) { return '<td style="' + TD + '">' + fmt(v) + '</td>'; }).join('') + '<td style="' + TD + ';color:#c62828">' + fmt(tot.rem) + '</td><td style="' + TD + ';color:#d84315">' + fmt(tot.falta) + '</td><td style="' + TD + '"></td></tr>';
+    h += '</tbody></table></div>';
+    if (S.fc.omitidos && S.fc.omitidos.length) {
+      h += '<details style="margin-top:.4rem;font-size:12px;color:var(--text2)"><summary style="cursor:pointer">' + esc(t('omitidos')(S.fc.omitidos.length)) + '</summary>' +
+        S.fc.omitidos.map(function (x) { return esc(x.code) + ' · ' + esc(x.desc); }).join('<br>') + '</details>';
+    }
+
+    // ---------- Sub-ítems ya hechos ----------
+    h += seccion('🧩 ' + t('secSub'));
+    var ts = window._ultimoSyncIMS, edad = ts ? Math.max(0, Math.round((Date.now() - ts) / 60000)) : -1;
+    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('subNota')) + ' · <span style="color:' + (edad < 0 || edad > 120 ? '#a85f00' : '#0a7d35') + '">' + esc(edad < 0 ? t('imsNunca') : t('imsEdad')(edad)) + '</span></div>';
+    var sc = t('sCols'), vistosSm = {}, sat00 = new Date(S.planSatMs);
+    var desdeSem = function (code, campo) {
+      for (var j = 0; j < R.plan.length; j++) if (R.plan[j][campo][code]) return 'W' + isoWeek(masDias(masDias(sat00, 7 * j), -5)) + ' (' + fmt(R.plan[j][campo][code]) + ')';
+      return '';
+    };
+    var celda = function (x) { if (!x) return '—'; if (!x.key) return '<span style="color:#a85f00">' + esc(t('dudoso')(x.dudoso)) + '</span>'; return '<b>' + fmt(R.inv0[x.key]) + '</b> <span style="font-size:10px;color:var(--text2)">' + esc(x.pn) + '</span>'; };
+    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
+      sc.map(function (x, i) { return '<th style="' + TH + (i === 0 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    R.items.forEach(function (it) {
+      if (!it.smOk || vistosSm[it.sm] || !it.faltaT) return; vistosSm[it.sm] = true;
+      var sb = R.subDe[it.code] || {}, codes = R.items.filter(function (x) { return x.sm === it.sm; }).map(function (x) { return x.code; });
+      var hS = '', hB = '', hP = ''; codes.forEach(function (c) { hS = hS || desdeSem(c, 'stripPor'); hB = hB || desdeSem(c, 'bunPor'); hP = hP || desdeSem(c, 'pulpPor'); });
+      h += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.sm) + '</td><td style="' + TD + '">' + celda(sb.top) + '</td><td style="' + TD + '">' + celda(sb.bot) + '</td>' +
+        '<td style="' + TD + '">' + celda(sb.strip) + '</td><td style="' + TD + '">' + celda(sb.bun) + '</td><td style="' + TD + ';color:var(--text2)">' + (sb.bun && sb.bun.key ? fmt(invP3(sb.bun.pn)) : '—') + '</td><td style="' + TD + '">' + celda(sb.pulp) + '</td>' +
+        '<td style="' + TD + (hS ? ';color:#a85f00' : ';color:#0a7d35') + '">' + esc(hS || (sb.strip && sb.strip.key ? t('alcanza') : '—')) + '</td>' +
+        '<td style="' + TD + (hB ? ';color:#a85f00' : ';color:#0a7d35') + '">' + esc(hB || (sb.bun && sb.bun.key ? t('alcanza') : '—')) + '</td>' +
+        '<td style="' + TD + (hP ? ';color:#a85f00' : ';color:#0a7d35') + '">' + esc(hP || (sb.pulp && sb.pulp.key ? t('alcanza') : '—')) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+
+    // ---------- Plan semanal ----------
+    h += seccion('📅 ' + t('secPlan'));
+    var pc = t('pCols');
+    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
+      pc.map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var sat0 = new Date(S.planSatMs);
+    R.plan.forEach(function (s) {
+      var sat = masDias(sat0, 7 * s.j), lun = masDias(sat, -5);
+      var lleno = s.assyLibre <= 0, rigLleno = s.rigUsado >= cap.rigSem && cap.rigSem > 0;
+      h += '<tr' + (s.j === 0 ? ' style="background:' + C_WK + '"' : '') + '><td style="' + TD + ';text-align:left;font-weight:700;color:#1565c0">W' + isoWeek(lun) + '</td><td style="' + TD + ';text-align:left">' + fechaCorta(sat) + '</td><td style="' + TD + ';text-align:left">' + wl(R, s.cov) + '</td>' +
+        '<td style="' + TD + (s.remIn ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(s.remIn) + '</td><td style="' + TD + '">' + fmt(s.pide) + '</td>' +
+        '<td style="' + TD + ';font-weight:700' + (lleno ? ';background:' + C_PA : '') + '">' + fmt(s.assy) + ' <span style="font-size:10px;color:var(--text2)">/ ' + fmt(cap.assySem) + '</span></td>' +
+        '<td style="' + TD + (s.adel ? ';color:#0a7d35' : ';color:var(--text2)') + '">' + fmt(s.adel) + '</td>' +
+        '<td style="' + TD + (s.topInv ? ';color:#0a7d35' : ';color:var(--text2)') + '">' + fmt(s.topInv) + '</td><td style="' + TD + (s.botInv ? ';color:#0a7d35' : ';color:var(--text2)') + '">' + fmt(s.botInv) + '</td>' +
+        '<td style="' + TD + '">' + fmt(s.topZk) + '</td><td style="' + TD + '">' + fmt(s.botZk) + '</td><td style="' + TD + '">' + fmt(s.topRig) + '</td><td style="' + TD + '">' + fmt(s.botRig) + '</td>' +
+        '<td style="' + TD + (rigLleno ? ';background:' + C_PA : '') + '">' + fmt(s.rigUsado) + ' <span style="font-size:10px;color:var(--text2)">/ ' + fmt(cap.rigSem) + '</span></td>' +
+        '<td style="' + TD + (s.stripFalta ? ';color:#a85f00' : ';color:var(--text2)') + '">' + fmt(s.stripFalta) + '</td><td style="' + TD + (s.bunFalta ? ';color:#a85f00' : ';color:var(--text2)') + '">' + fmt(s.bunFalta) + '</td><td style="' + TD + (s.pulpFalta ? ';color:#a85f00' : ';color:var(--text2)') + '">' + fmt(s.pulpFalta) + '</td>' +
+        '<td style="' + TD + (s.late ? ';background:' + C_NO + ';color:#c62828;font-weight:700' : ';color:var(--text2)') + '">' + (s.late ? fmt(s.late) : '—') + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+
+    // ---------- PO Balance ----------
+    var PO = poBalance(R), oc = t('oCols');
+    var lun0 = masDias(sat0, -5);
+    h += seccion('📄 ' + t('secPO') + ' — W' + isoWeek(lun0));
+    if (!PO.lista.length) h += '<div style="color:var(--text2)">' + esc(t('nadaPO')) + '</div>';
+    else {
+      var tt = { rem: 0, sem: 0, sig: 0, total: 0 };
+      h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
+        oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      PO.lista.forEach(function (g, i) {
+        tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.total += g.total;
+        h += '<tr><td style="' + TD + '">' + (i + 1) + '</td><td style="' + TD + ';text-align:left;font-weight:600' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
+          '<td style="' + TD + ';text-align:left">' + wl(R, g.primero) + '</td><td style="' + TD + (g.rem ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(g.rem) + '</td>' +
+          '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+      });
+      PO.soloSig.forEach(function (g) {
+        tt.sig += g.sig; tt.total += g.total;
+        h += '<tr style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td><td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+      });
+      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
+      h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
+        '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
+    }
+    cont.innerHTML = h;
+  }
+
+  function pintarCambios() {
+    var el = $('fpCambios'); if (!el) return;
+    if (H.cargando) { el.innerHTML = '<div style="font-size:12px;color:var(--text2);margin-bottom:.6rem">' + esc(t('cargandoH')) + '</div>'; return; }
+    if (H.err) { el.innerHTML = '<div style="font-size:12px;color:#a85f00;margin-bottom:.6rem">' + esc(t('histErr') + H.err) + '</div>'; return; }
+    if (!S.fc) { el.innerHTML = ''; return; }
+    var pv = previos();
+    if (!pv.length) { el.innerHTML = '<div style="font-size:12px;color:var(--text2);margin-bottom:.6rem">' + esc(t('primero')) + '</div>'; return; }
+    var prev = prevActual(); H.compId = prev.id;
+    var cs = comparar(prev), sig = cs.filter(function (c) { return c.sig; }), men = cs.filter(function (c) { return !c.sig; });
+    var cnt = { sube: 0, baja: 0, nuevo: 0, desap: 0 }; sig.forEach(function (c) { cnt[c.tipo]++; });
+    var col = { sube: '#c62828', baja: '#0a7d35', desap: 'var(--text)', nuevo: '#1565c0' };
+    var fechaC = function (x) { var d = new Date(x.ms); return d.toLocaleDateString('es-MX') + ' ' + d.toTimeString().slice(0, 5); };
+    var opts = pv.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === prev.id ? ' selected' : '') + '>' + esc(x.nombre || '?') + ' (' + esc(fechaC(x)) + ')</option>'; }).join('');
+    var tabla = function (lista) {
+      return '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>' +
+        t('cCols').map(function (c, i) { return '<th style="' + TH + (i < 4 ? ';text-align:left' : '') + '">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        lista.map(function (c) {
+          var d = c.ahora - c.antes, pct = c.antes > 0 ? ' (' + (d > 0 ? '+' : '') + Math.round(d / c.antes * 100) + '%)' : '';
+          return '<tr><td style="' + TD + ';text-align:left;color:' + col[c.tipo] + ';font-weight:600">' + esc(t(c.tipo)) + '</td><td style="' + TD + ';text-align:left">' + esc(c.code) + '</td><td style="' + TD + ';text-align:left">' + esc(c.model) + '</td>' +
+            '<td style="' + TD + ';text-align:left">' + esc(c.sem || t('todas')) + '</td><td style="' + TD + '">' + fmt(c.antes) + '</td><td style="' + TD + '">' + fmt(c.ahora) + '</td>' +
+            '<td style="' + TD + ';font-weight:600;color:' + col[c.tipo] + '">' + (d > 0 ? '+' : '') + fmt(d) + pct + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    };
+    var hay = sig.length > 0, bc = hay ? '#a85f00' : '#0a7d35';
+    var h = '<div style="margin-bottom:.8rem;padding:.7rem .9rem;border-radius:10px;border:1px solid ' + bc + ';background:' + (hay ? 'rgba(255,186,0,.08)' : 'rgba(0,230,118,.06)') + '">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-weight:700;font-size:14px;color:' + bc + '">' + esc(t('secCambios')) + ': ' + esc(hay ? t('sig')(sig.length) : t('sinSig')) + '</div>' +
+      '<div style="font-size:12px;color:var(--text2)">' + esc(t('comp')) + ': <select onchange="fpComparar(this.value)" style="' + INP + '">' + opts + '</select></div></div>' +
+      '<div style="font-size:11px;color:var(--text2);margin:.3rem 0 .5rem">' + esc(t('regla')) + '</div>';
+    if (hay) h += '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">' + ['sube', 'baja', 'nuevo', 'desap'].map(function (k) {
+      return '<div style="min-width:110px;padding:.35rem .7rem;border-radius:8px;background:var(--bg3,#151c2e)"><div style="font-size:11px;color:var(--text2)">' + esc(t(k)) + '</div><div style="font-size:20px;font-weight:700;color:' + col[k] + '">' + cnt[k] + '</div></div>';
+    }).join('') + '</div>' + tabla(sig);
+    if (men.length) h += '<details style="margin-top:.5rem"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">' + esc(t('menores')(men.length)) + '</summary>' + tabla(men) + '</details>';
+    el.innerHTML = h + '</div>';
+  }
+
+  // ============================ ACCIONES ============================
+  function kPlanActual() {
+    if (!S.fc || !S.fc.semanas.length) return 0;
+    var sat = new Date(S.planSatMs), lunCub = masDias(sat, 2); lunCub.setHours(0, 0, 0, 0);
+    var ref = new Date(S.planSatMs);
+    for (var i = 0; i < S.fc.semanas.length; i++) { if (lunesDeSemana(S.fc.semanas[i], ref).getTime() >= lunCub.getTime()) return i; }
+    return S.fc.semanas.length;
+  }
+  function recalcLocal() {
+    var cap = capacidades(), smInfo = {}, subCache = {};
+    S.fc.filas.forEach(function (f) { smInfo[f.code] = resolverSm(f.code, f.model); });
+    S.res = calcular(S.fc, envioPorCodigo(S.fc, S.ship || {}), {
+      kPlan: kPlanActual(), adel: Number(S.cfg.adel) || 0, assySem: cap.assySem, rigSem: cap.rigSem,
+      zk1Sem: cap.zkTopSem, zkBothSem: cap.zkBothSem, zk1Ok: function (code) { return smInfo[code].ok && zk1Puede(smInfo[code].sm); },
+      sub: function (code) { return smInfo[code].ok ? (subCache[smInfo[code].sm] || (subCache[smInfo[code].sm] = subItems(smInfo[code].sm))) : null; } });
+    S.res.items.forEach(function (it) { it.sm = smInfo[it.code].sm; it.smOk = smInfo[it.code].ok; });
+    msg(S.shipOk ? '' : t('shipErr'), 'warn');
+    pintarCap(); pintar(); pintarCambios();
+  }
+  async function correr(forzar, nuevaCarga) {
+    if (S.ocupado) return; S.ocupado = true;
+    try {
+      if (typeof BOM === 'undefined' || !BOM.length) { msg(t('sinBom'), 'err'); return; }
+      if (!S.fc) { msg(t('vacio'), 'warn'); return; }
+      msg(t('leyendo'), 'warn');
+      try { if (typeof sincIMSFresco === 'function') await sincIMSFresco(true); } catch (e) {}
+      S.shipOk = true;
+      try { if (typeof db === 'undefined' || !db) throw new Error('db'); S.ship = await leerEnvio(S.desdeMs, forzar); }
+      catch (e) { S.shipOk = false; S.ship = {}; }
+      recalcLocal();
+      if (nuevaCarga) { H.cargando = true; pintarCambios(); }
+      var p = nuevaCarga ? guardarHist() : (H.lista ? Promise.resolve() : leerHist());
+      p.then(function () { H.cargando = false; H.err = ''; pintar(); pintarCambios(); })
+        .catch(function (e) { H.cargando = false; H.err = e && e.message ? e.message : String(e); pintarCambios(); });
+      var b = $('fpNombre'); if (b) b.innerHTML = nombreTxt();
+    } catch (e) { msg(t('error') + (e && e.message ? e.message : e), 'err'); }
+    finally { S.ocupado = false; }
+  }
+  function archivo(inp) {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function (ev) {
+      try {
+        var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        var fc = leerForecast(wb);
+        if (!fc) { msg(t('formato'), 'err'); return; }
+        if (!fc.filas.length) { msg(t('sinDatos'), 'err'); return; }
+        S.fc = fc; S.nombre = f.name; S.cargadoMs = Date.now(); inp.value = ''; H.compId = '';
+        correr(false, true);
+      } catch (e) { msg(t('error') + (e && e.message ? e.message : e), 'err'); }
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  function cfg(k, v) {
+    var n = Number(v); if (!isFinite(n) || n < 0) n = 0;
+    S.cfg[k] = n; guardarCfg(); if (S.fc && S.res) recalcLocal(); else pintarCap();
+  }
+  function cfgZk(i, k, v) { S.cfg.zk[i][k] = !!v; guardarCfg(); if (S.fc && S.res) recalcLocal(); else pintarCap(); }
+  function semana(v) {
+    S.planSatMs = Number(v) || S.planSatMs;
+    if (!S.desdeManual) S.desdeMs = masDias(new Date(S.planSatMs), -14).getTime();
+    marco(); if (S.fc) correr(false);
+  }
+  function desde(v) {
+    var d = v ? new Date(v) : null;
+    if (d && !isNaN(d.getTime())) { S.desdeMs = d.getTime(); S.desdeManual = true; }
+    else { S.desdeManual = false; S.desdeMs = masDias(new Date(S.planSatMs), -14).getTime(); }
+    if (S.fc) correr(false);
+  }
+  function idioma(l) {
+    try { localStorage.setItem('autoChkLang', l); } catch (e) {}
+    var b = $('tab-fcst'); if (b) b.textContent = t('btn');
+    if (typeof pintarAutochequeo === 'function') { try { pintarAutochequeo(); } catch (e) {} }
+    marco();
+  }
+
+  // ---------- Excel ----------
+  function libroPO(R) {
+    var PO = poBalance(R), sat = new Date(S.planSatMs);
+    // Mismo formato que lee "Cargar plan Excel": fila de títulos (PO Balance / Ship) arriba de las dos columnas QTY
+    var aoa = [['', '', 'PO Balance', 'Ship', '', ''], ['Modelo', 'Code', 'QTY', 'QTY', 'Prioridad', 'Fecha entrega']];
+    PO.lista.forEach(function (g, i) { aoa.push([g.sm, g.codes[0] || '', Math.round(g.total), Math.round(g.sem), i + 1, fechaISO(sat)]); });
+    return { aoa: aoa, n: PO.lista.length };
+  }
+  function estilos(ws, nCols, filaHead) {
+    for (var c = 0; c < nCols; c++) {
+      var a = XLSX.utils.encode_cell({ r: filaHead, c: c });
+      if (ws[a]) ws[a].s = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '1F3A5F' } }, alignment: { horizontal: 'center', wrapText: true } };
+    }
+    Object.keys(ws).forEach(function (k) { if (k[0] !== '!' && ws[k].t === 'n') { ws[k].z = '#,##0'; } });
+  }
+  function excel() {
+    if (!S.res) { msg(t('vacio'), 'warn'); return; }
+    var R = S.res, wb = XLSX.utils.book_new(), lun0 = masDias(new Date(S.planSatMs), -5), wk = 'W' + isoWeek(lun0);
+    var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 6, 1); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, w1, 'PO Balance');
+    var hd = ['Row Labels', 'Top Model', 'Description', 'SEA OH', 'ShipQR', 'Covered'].concat(R.semanas.map(function (w) { return 'W' + w; }), ['Carry-over', 'Total short']);
+    var a2 = [hd];
+    R.items.forEach(function (it) { a2.push([it.code, it.model, it.desc, it.oh, it.envio, it.cubierto].concat(it.q, [it.rem, it.faltaT])); });
+    var w2 = XLSX.utils.aoa_to_sheet(a2); estilos(w2, hd.length, 0);
+    R.items.forEach(function (it, r) {
+      it.q.forEach(function (v, i) {
+        if (!v) return; var a = XLSX.utils.encode_cell({ r: r + 1, c: 6 + i }); if (!w2[a]) return;
+        var f = it.falta[i], rgb = f === 0 ? 'C6EFCE' : (it.cub[i] > 0 ? 'FFEB9C' : 'FFC7CE');
+        w2[a].s = { fill: { fgColor: { rgb: rgb } }, font: (f > 0 && i < R.kPlan) ? { bold: true, color: { rgb: '9C0006' } } : {} };
+      });
+    });
+    w2['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 10 }].concat(R.semanas.map(function () { return { wch: 9 }; }), [{ wch: 11 }, { wch: 11 }]);
+    XLSX.utils.book_append_sheet(wb, w2, 'Forecast coverage');
+    var hp = ['Production', 'Ships', 'Covers', 'Carry-over', 'Dallas needs', 'ASSY', 'Built ahead', 'Top from stock', 'Bot from stock', 'Top ZK', 'Bot ZK', 'Top rigid', 'Bot rigid', 'Strip by P1', 'Bundle by P3', 'Pulp Tray to order', 'Late'];
+    var a3 = [hp], sat0 = new Date(S.planSatMs);
+    R.plan.forEach(function (s) { var sat = masDias(sat0, 7 * s.j); a3.push(['W' + isoWeek(masDias(sat, -5)), fechaISO(sat), wl(R, s.cov), s.remIn, s.pide, s.assy, s.adel, s.topInv, s.botInv, s.topZk, s.botZk, s.topRig, s.botRig, s.stripFalta, s.bunFalta, s.pulpFalta, s.late]); });
+    var w3 = XLSX.utils.aoa_to_sheet(a3); estilos(w3, hp.length, 0); XLSX.utils.book_append_sheet(wb, w3, 'Weekly plan');
+    XLSX.writeFile(wb, 'Plan Forecast ' + wk + ' ' + fechaISO(new Date()) + '.xlsx');
+  }
+
+  // ---------- Iniciar plan: el PO Balance entra por el MISMO lector del Excel de siempre ----------
+  function iniciar() {
+    if (!S.res) { msg(t('vacio'), 'warn'); return; }
+    if (typeof cargarPlanMultiExcel !== 'function') { msg(t('error') + 'cargarPlanMultiExcel', 'err'); return; }
+    var p = libroPO(S.res); if (!p.n) { msg(t('nadaPO'), 'warn'); return; }
+    var wk = 'W' + isoWeek(masDias(new Date(S.planSatMs), -5));
+    if (!window.confirm(t('confirmar')(p.n, wk))) return;
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(p.aoa), 'PO Balance');
+    var nombre = 'PO Balance Forecast ' + wk + ' ' + fechaISO(new Date()) + '.xlsx';
+    var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    var file = new File([buf], nombre, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var marcaMs = Date.now();
+    cargarPlanMultiExcel(file);
+    // Al terminar de leer, "Producción cuenta desde" = ahora (lo ya enviado ya se restó aquí con SEA OH + ShipQR)
+    var intentos = 0, tm = setInterval(function () {
+      intentos++;
+      if (window.simPlanArchivo === nombre) {
+        clearInterval(tm);
+        window.simProduccionDesde = new Date(marcaMs).toISOString();
+        window._cacheShipqr = null;
+        try { if (typeof pintarProduccionDesde === 'function') pintarProduccionDesde(); } catch (e) {}
+        try { if (typeof guardarPlanCompleto === 'function') guardarPlanCompleto(); } catch (e) {}
+        msg(t('cargado'), 'ok');
+        try { goTab('sim'); } catch (e) {}
+      } else if (intentos > 100) clearInterval(tm);
+    }, 50);
+  }
+
+  window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
+  window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
+  window.fpExcel = excel; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };
+  window.__fpCore = { leerForecast: leerForecast, calcular: calcular, poBalance: poBalance, isoWeek: isoWeek, planSatDefault: planSatDefault, lunesDeSemana: lunesDeSemana, envioPorCodigo: envioPorCodigo }; // para pruebas
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ponerPestana); else ponerPestana();
+})();

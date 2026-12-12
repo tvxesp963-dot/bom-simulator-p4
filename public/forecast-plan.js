@@ -20,7 +20,7 @@
     es: {
       btn: '📈 Plan Forecast', titulo: '📈 Plan de producción según Forecast de Dallas',
       pasos: '1) Carga el Forecast  →  2) Revisa hasta dónde cubre SEA OH + envío  →  3) Revisa el plan a capacidad  →  4) "Iniciar plan" carga el PO Balance al Simulador (lo demás sigue igual).',
-      cargar: '📂 Cargar Forecast (Excel)', recalc: '🔄 Recalcular (ShipQR al momento)', excel: '⬇ Excel', iniciar: '▶ Iniciar plan con este PO Balance',
+      cargar: '📂 Cargar Forecast (Excel)', recalc: '🔄 Recalcular (ShipQR al momento)', excel: '⬇ Excel completo', excelPO: '⬇ PO Balance (Excel)', excelOk: '✅ Excel descargado (el nombre lleva fecha y hora de descarga).', excelErr: '❌ No se pudo armar el Excel: ', iniciar: '▶ Iniciar plan con este PO Balance',
       archivo: 'Forecast', guardadoPor: 'cargado', envioDesde: 'Envío ShipQR contado desde', envioAyuda: 'Todo pallet de ShipQR creado desde esta fecha y hora (embarcado o no) se suma al SEA OH. Por defecto: el corte del sábado 1:00 pm de hace dos envíos.',
       semPlan: 'Semana de producción del plan', sale: 'sale', cubre: 'cubre',
       adelantar: 'Adelantar hasta', sinLimite: 'sin límite', semanas: function (n) { return n + ' semana' + (n === 1 ? '' : 's'); },
@@ -70,7 +70,7 @@
     en: {
       btn: '📈 Forecast Plan', titulo: '📈 Production plan from the Dallas Forecast',
       pasos: '1) Load the Forecast  →  2) Check how far SEA OH + shipment covers  →  3) Check the plan at capacity  →  4) "Start plan" loads the PO Balance into the Simulator (everything else stays the same).',
-      cargar: '📂 Load Forecast (Excel)', recalc: '🔄 Recalculate (live ShipQR)', excel: '⬇ Excel', iniciar: '▶ Start plan with this PO Balance',
+      cargar: '📂 Load Forecast (Excel)', recalc: '🔄 Recalculate (live ShipQR)', excel: '⬇ Full Excel', excelPO: '⬇ PO Balance (Excel)', excelOk: '✅ Excel downloaded (file name has download date and time).', excelErr: '❌ Could not build the Excel: ', iniciar: '▶ Start plan with this PO Balance',
       archivo: 'Forecast', guardadoPor: 'loaded', envioDesde: 'ShipQR shipment counted since', envioAyuda: 'Every ShipQR pallet created since this date and time (shipped or not) is added to SEA OH. Default: the Saturday 1:00 pm cut two shipments ago.',
       semPlan: 'Plan production week', sale: 'ships', cubre: 'covers',
       adelantar: 'Build ahead up to', sinLimite: 'no limit', semanas: function (n) { return n + ' week' + (n === 1 ? '' : 's'); },
@@ -120,7 +120,7 @@
     ko: {
       btn: '📈 Forecast 계획', titulo: '📈 달라스 Forecast 기준 생산 계획',
       pasos: '1) Forecast 불러오기  →  2) SEA OH + 출하로 어디까지 커버되는지 확인  →  3) 생산능력 기준 계획 확인  →  4) "계획 시작"으로 PO Balance를 시뮬레이터에 적용 (나머지는 동일).',
-      cargar: '📂 Forecast 불러오기 (Excel)', recalc: '🔄 다시 계산 (ShipQR 최신)', excel: '⬇ Excel', iniciar: '▶ 이 PO Balance로 계획 시작',
+      cargar: '📂 Forecast 불러오기 (Excel)', recalc: '🔄 다시 계산 (ShipQR 최신)', excel: '⬇ 전체 Excel', excelPO: '⬇ PO Balance (Excel)', excelOk: '✅ Excel 다운로드 완료 (파일명에 다운로드 날짜·시간 포함).', excelErr: '❌ Excel을 만들 수 없습니다: ', iniciar: '▶ 이 PO Balance로 계획 시작',
       archivo: 'Forecast', guardadoPor: '업로드', envioDesde: 'ShipQR 출하 집계 시작', envioAyuda: '이 날짜·시간 이후 생성된 ShipQR 팔레트(출하 여부 무관)를 SEA OH에 더합니다. 기본값: 두 번 전 출하의 토요일 오후 1시 마감.',
       semPlan: '계획 생산 주차', sale: '출하', cubre: '커버',
       adelantar: '선행 생산 최대', sinLimite: '제한 없음', semanas: function (n) { return n + '주'; },
@@ -665,7 +665,8 @@
       '<button class="btn btn-primary" onclick="document.getElementById(\'fpFile\').click()" style="font-size:14px;padding:9px 16px">' + esc(t('cargar')) + '</button>' +
       '<input id="fpFile" type="file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="fpArchivo(this)">' +
       '<button class="btn btn-secondary btn-sm" onclick="fpRecalcular()">' + esc(t('recalc')) + '</button>' +
-      '<button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
+      '<button class="btn btn-success btn-sm" onclick="fpExcelPO()">' + esc(t('excelPO')) + '</button>' +
+      '<button class="btn btn-secondary btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
       '<span id="fpNombre" style="color:var(--text2)">' + nombreTxt() + '</span></div>' +
       det('cfg', '⚙ ' + t('secCfg'), '<span id="fpCfgRes"></span>') +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.6rem">' +
@@ -921,7 +922,7 @@
           '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
       });
       h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.p1) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
-      h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
+      h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcelPO()">' + esc(t('excelPO')) + '</button><button class="btn btn-secondary btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }
     cont.innerHTML = armar(h);
@@ -1040,10 +1041,15 @@
   }
 
   // ---------- Excel ----------
+  // Fecha y hora de descarga para el nombre del archivo (saber cuál es el más reciente)
+  function sello(d) { d = d || new Date(); return fechaISO(d) + ' ' + p2(d.getHours()) + p2(d.getMinutes()); }
   function libroPO(R) {
-    var PO = poBalance(R), sat = new Date(S.planSatMs);
-    // Mismo formato que lee "Cargar plan Excel": fila de títulos (PO Balance / Ship) arriba de las dos columnas QTY
-    var aoa = [['', '', 'PO Balance', 'Ship', '', '', ''], ['Modelo', 'Code', 'QTY', 'QTY', 'Prioridad', 'Fecha entrega', 'Familia']];
+    var PO = poBalance(R), sat = new Date(S.planSatMs), ahora = new Date();
+    var wk = 'W' + isoWeek(masDias(sat, -5));
+    // Mismo formato que lee "Cargar plan Excel": fila de títulos (PO Balance / Ship) arriba de las dos columnas QTY.
+    // El renglón 1 solo informa (el lector busca el renglón con "Modelo").
+    var aoa = [['Plan Forecast ' + wk + ' · Forecast: ' + (S.nombre || '') + ' · Descargado: ' + fechaISO(ahora) + ' ' + p2(ahora.getHours()) + ':' + p2(ahora.getMinutes()), '', '', '', '', '', ''],
+      ['', '', 'PO Balance', 'Ship', '', '', ''], ['Modelo', 'Code', 'QTY', 'QTY', 'Prioridad', 'Fecha entrega', 'Familia']];
     PO.lista.forEach(function (g, i) { aoa.push([g.sm, g.codes[0] || '', Math.round(g.total), Math.round(g.sem), i + 1, fechaISO(sat), g.fam]); });
     return { aoa: aoa, n: PO.lista.length };
   }
@@ -1054,11 +1060,16 @@
     }
     Object.keys(ws).forEach(function (k) { if (k[0] !== '!' && ws[k].t === 'n') { ws[k].z = '#,##0'; } });
   }
-  function excel() {
+  function excel(modo) {
     if (!S.res) { msg(t('vacio'), 'warn'); return; }
+    try { excelArmar(modo); msg(t('excelOk'), 'ok'); }
+    catch (e) { console.error('[Plan Forecast] Excel', e); msg(t('excelErr') + (e && e.message ? e.message : e), 'err'); }
+  }
+  function excelArmar(modo) {
     var R = S.res, wb = XLSX.utils.book_new(), lun0 = masDias(new Date(S.planSatMs), -5), wk = 'W' + isoWeek(lun0);
-    var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 7, 1); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 10 }];
+    var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 7, 2); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, w1, 'PO Balance');
+    if (modo === 'po') { XLSX.writeFile(wb, 'PO Balance ' + wk + ' - ' + sello() + '.xlsx'); return; }
     var hd = ['Row Labels', 'Top Model', 'Description', 'SEA OH', 'ShipQR', 'Covered'].concat(R.semanas.map(function (w) { return 'W' + w; }), ['Carry-over', 'Total short']);
     var a2 = [hd];
     R.items.forEach(function (it) { a2.push([it.code, it.model, it.desc, it.oh, it.envio, it.cubierto].concat(it.q, [it.rem, it.faltaT])); });
@@ -1080,7 +1091,7 @@
     ['P1', 'P3', 'P4', 'ALIBER'].forEach(function (pl) { ((Mx.plantas[pl] && Mx.plantas[pl].lista) || []).forEach(function (x) { a4.push([pl, x.fams.join(' / '), x.pn, x.desc, x.modelos.join(', '), x.f0, x.f2, x.inv, x.pedir]); }); });
     var w4 = XLSX.utils.aoa_to_sheet(a4); estilos(w4, 9, 0); w4['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 14 }, { wch: 32 }, { wch: 40 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, w4, 'Materials 2 weeks');
-    XLSX.writeFile(wb, 'Plan Forecast ' + wk + ' ' + fechaISO(new Date()) + '.xlsx');
+    XLSX.writeFile(wb, 'Plan Forecast ' + wk + ' - ' + sello() + '.xlsx');
   }
 
   // ---------- Iniciar plan: el PO Balance entra por el MISMO lector del Excel de siempre ----------
@@ -1091,7 +1102,7 @@
     var wk = 'W' + isoWeek(masDias(new Date(S.planSatMs), -5));
     if (!window.confirm(t('confirmar')(p.n, wk))) return;
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(p.aoa), 'PO Balance');
-    var nombre = 'PO Balance Forecast ' + wk + ' ' + fechaISO(new Date()) + '.xlsx';
+    var nombre = 'PO Balance Forecast ' + wk + ' - ' + sello() + '.xlsx';
     var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     var file = new File([buf], nombre, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     var marcaMs = Date.now();
@@ -1113,7 +1124,7 @@
 
   window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
   window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
-  window.fpToggle = toggle; window.fpExcel = excel; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };
+  window.fpToggle = toggle; window.fpExcel = function () { excel(); }; window.fpExcelPO = function () { excel('po'); }; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };
   window.__fpCore = { leerForecast: leerForecast, calcular: calcular, poBalance: poBalance, isoWeek: isoWeek, planSatDefault: planSatDefault, lunesDeSemana: lunesDeSemana, envioPorCodigo: envioPorCodigo }; // para pruebas
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ponerPestana); else ponerPestana();
 })();

@@ -50,7 +50,12 @@
       alertPulp: function (w, n) { return 'Pulp Tray: pedir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza para los Bottom que se hacen en máquina).'; },
       imsEdad: function (m) { return 'Inventario IMS actualizado hace ' + m + ' min'; }, imsNunca: 'Inventario IMS sin sincronizar: presiona "Sync IMS" arriba y luego Recalcular',
       secPO: 'PO Balance de la semana (entra al flujo actual)',
-      oCols: ['#', 'Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Remanente', 'Esta semana (target)', 'Semana siguiente (P1)', 'PO Balance total'],
+      oCols: ['#', 'Familia / Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Remanente', 'Esta semana (target)', 'Semana siguiente', 'Impresión P1 (2 semanas)', 'PO Balance total'],
+      variantes: function (n) { return n + ' variante' + (n === 1 ? '' : 's'); },
+      secP1: 'Planta 1: impresión y corte por familia (mínimo 2 semanas)', resP1: function (n, q) { return n + ' materiales · ' + q + ' pzas a pedir a P1'; },
+      p1Nota: 'Mismo cálculo del Consolidado Pedidos (IMS P4 + IMS P3, código + descripción, Chip Board Virgen + Ranurado juntos, pools compartidos) con las cantidades de este plan: semana del plan + la siguiente. Agrupado por familia para imprimir en una sola corrida. "A pedir" lleva el mismo margen del Consolidado.',
+      secMat: 'Otros materiales del plan (P3, P4, Aliber) — 2 semanas', matNota: 'Mismo cálculo del Consolidado Pedidos con las cantidades de este plan (semana del plan + la siguiente).',
+      matCols: ['N° parte', 'Material', 'Lo usan', 'Falta', 'Falta 2 semanas', 'Inventario', 'A pedir'], matOk: '✓ Sin faltantes', matErr: 'No se pudo correr el Consolidado (revisa que el BOM esté cargado).',
       totalSem: 'Total', limASSY: 'ASSY', limMedio: 'medio proceso',
       confirmar: function (n, w) { return '▶ INICIAR PLAN DESDE FORECAST\n\nSe cargarán ' + n + ' modelo(s) para la semana ' + w + ' como si fuera el Excel de PO Balance.\nEsto REEMPLAZA el plan actual del Simulador (igual que cargar un Excel nuevo).\n"Producción cuenta desde" queda en este momento.\n\n¿Continuar?'; },
       cargado: '✅ Plan cargado al Simulador. Revisa la pestaña Simulador y publica al piso cuando estés listo.',
@@ -95,7 +100,12 @@
       alertPulp: function (w, n) { return 'Pulp Tray: order ' + n + ' pcs for week ' + w + ' (stock no longer covers the Bottoms made on machine).'; },
       imsEdad: function (m) { return 'IMS inventory updated ' + m + ' min ago'; }, imsNunca: 'IMS inventory not synced: press "Sync IMS" above, then Recalculate',
       secPO: 'PO Balance of the week (goes into the current flow)',
-      oCols: ['#', 'Top Model', 'Code(s)', 'Most urgent Dallas week', 'Carry-over', 'This week (target)', 'Next week (P1)', 'Total PO Balance'],
+      oCols: ['#', 'Family / Top Model', 'Code(s)', 'Most urgent Dallas week', 'Carry-over', 'This week (target)', 'Next week', 'P1 printing (2 weeks)', 'Total PO Balance'],
+      variantes: function (n) { return n + ' variant' + (n === 1 ? '' : 's'); },
+      secP1: 'Plant 1: printing and cutting by family (at least 2 weeks)', resP1: function (n, q) { return n + ' materials · ' + q + ' pcs to order from P1'; },
+      p1Nota: 'Same calculation as Consolidado Pedidos (IMS P4 + IMS P3, code + description, Chip Board Virgin + Grooved together, shared pools) with this plan quantities: plan week + next. Grouped by family to print in one run. "To order" has the same Consolidado margin.',
+      secMat: 'Other plan materials (P3, P4, Aliber) — 2 weeks', matNota: 'Same calculation as Consolidado Pedidos with this plan quantities (plan week + next).',
+      matCols: ['Part no.', 'Material', 'Used by', 'Short', 'Short 2 weeks', 'Stock', 'To order'], matOk: '✓ No shortages', matErr: 'Could not run the Consolidado (check that the BOM is loaded).',
       totalSem: 'Total', limASSY: 'ASSY', limMedio: 'mid process',
       confirmar: function (n, w) { return '▶ START PLAN FROM FORECAST\n\n' + n + ' model(s) will be loaded for week ' + w + ' as if it were the PO Balance Excel.\nThis REPLACES the current Simulator plan (same as loading a new Excel).\n"Production counts since" is set to now.\n\nContinue?'; },
       cargado: '✅ Plan loaded into the Simulator. Check the Simulator tab and publish to the floor when ready.',
@@ -140,7 +150,12 @@
       alertPulp: function (w, n) { return 'Pulp Tray: ' + w + ' 주차용으로 ' + n + '개 발주 필요 (설비 생산 Bottom용 재고 부족).'; },
       imsEdad: function (m) { return 'IMS 재고 ' + m + '분 전 업데이트'; }, imsNunca: 'IMS 재고 동기화 안 됨: 위의 "Sync IMS"를 누른 후 다시 계산하세요',
       secPO: '이번 주 PO Balance (기존 흐름으로 들어감)',
-      oCols: ['#', 'Top Model', '코드', '가장 급한 달라스 주차', '이월', '이번 주 (목표)', '다음 주 (P1)', 'PO Balance 합계'],
+      oCols: ['#', '패밀리 / Top Model', '코드', '가장 급한 달라스 주차', '이월', '이번 주 (목표)', '다음 주', 'P1 인쇄 (2주)', 'PO Balance 합계'],
+      variantes: function (n) { return n + '개 모델'; },
+      secP1: '1공장: 패밀리별 인쇄 및 재단 (최소 2주)', resP1: function (n, q) { return '자재 ' + n + '종 · P1 발주 ' + q + '개'; },
+      p1Nota: 'Consolidado Pedidos와 동일한 계산 (IMS P4 + IMS P3, 코드 + 설명, Chip Board 버진 + 홈가공 합산, 공용 풀)을 이 계획 수량(계획 주차 + 다음 주)으로 실행. 패밀리별로 묶어 한 번에 인쇄. "발주"는 Consolidado와 같은 여유율 포함.',
+      secMat: '계획의 기타 자재 (P3, P4, Aliber) — 2주', matNota: '이 계획 수량(계획 주차 + 다음 주)으로 Consolidado Pedidos와 동일하게 계산.',
+      matCols: ['품번', '자재', '사용 모델', '부족', '2주 부족', '재고', '발주'], matOk: '✓ 부족 없음', matErr: 'Consolidado를 실행할 수 없습니다 (BOM 로드 확인).',
       totalSem: '합계', limASSY: 'ASSY', limMedio: '중간 공정',
       confirmar: function (n, w) { return '▶ FORECAST 기준 계획 시작\n\n' + w + ' 주차 모델 ' + n + '개를 PO Balance 엑셀처럼 불러옵니다.\n시뮬레이터의 현재 계획을 교체합니다 (새 엑셀을 불러오는 것과 동일).\n"생산 집계 시작"은 지금 시각으로 설정됩니다.\n\n계속할까요?'; },
       cargado: '✅ 계획을 시뮬레이터에 불러왔습니다. 시뮬레이터 탭을 확인하고 준비되면 현장에 게시하세요.',
@@ -256,6 +271,9 @@
     return { semanas: semanas, filas: filas, omitidos: omitidos, dormidos: dormidos };
   }
 
+  // Familia = nombre del modelo (SM-F976UZKAATT → F976)
+  function familia(model) { var m = /^SM-([A-Z]+\d{3,4})/.exec(norm(model)); return m ? m[1] : (norm(model).slice(0, 7) || '?'); }
+
   // ============================ MODELO DEL BOM ============================
   function resolverSm(code, model) {
     if (typeof BOM === 'undefined' || !BOM.length) return { sm: model, ok: false };
@@ -292,6 +310,66 @@
     });
     return out;
   }
+  // ===== Materiales con el MISMO motor del Consolidado Pedidos (renderCons): IMS P4 + IMS P3, código + descripción,
+  // Virgen + Ranurado, GH96, Bundle, pools compartidos. Se corre con las cantidades del plan y después se regresa
+  // el Consolidado y el plan del Simulador EXACTAMENTE como estaban (no cambia nada de lo cargado).
+  function consolidadoCon(listaTargets, prio) {
+    if (typeof renderCons !== 'function' || typeof simTargetsPorModelo === 'undefined') return null;
+    var bkT = Object.assign({}, simTargetsPorModelo), bkP = window.simPrioridadPorModelo, bkPO = window.simPOBalancePorModelo, bkPr = window.simProducidoManualPorModelo;
+    var bkCD = window.consolidadoData, bkCC = window.consCapas, out = [];
+    var poner = function (obj) { Object.keys(simTargetsPorModelo).forEach(function (k) { delete simTargetsPorModelo[k]; }); Object.keys(obj).forEach(function (k) { simTargetsPorModelo[k] = obj[k]; }); };
+    try {
+      window.simPrioridadPorModelo = prio; window.simPOBalancePorModelo = {}; window.simProducidoManualPorModelo = {};
+      listaTargets.forEach(function (tg) { poner(tg); renderCons(); out.push(JSON.parse(JSON.stringify(window.consolidadoData || {}))); });
+    } catch (e) { console.warn('[Plan Forecast] consolidado', e); out = null; }
+    finally {
+      poner(bkT); window.simPrioridadPorModelo = bkP; window.simPOBalancePorModelo = bkPO; window.simProducidoManualPorModelo = bkPr;
+      try { renderCons(); } catch (e2) { window.consolidadoData = bkCD; window.consCapas = bkCC; }
+    }
+    return out;
+  }
+  // Agrupa por planta y por material (misma llave del Consolidado); falta de la semana del plan y de las 2 semanas
+  function materialesPlan(R) {
+    var w0 = R.plan[0] || { porItem: {} }, w1 = R.plan[1] || { porItem: {} };
+    var t0 = {}, t2 = {}, famDe = {};
+    R.items.forEach(function (it) {
+      if (!it.smOk) return; famDe[it.sm] = it.fam;
+      var a = (w0.porItem[it.code] && w0.porItem[it.code].total) || 0, b = (w1.porItem[it.code] && w1.porItem[it.code].total) || 0;
+      if (a) t0[it.sm] = (t0[it.sm] || 0) + a;
+      if (a + b) t2[it.sm] = (t2[it.sm] || 0) + a + b;
+    });
+    if (!Object.keys(t2).length) return { plantas: {}, ok: true };
+    var PO = poBalance(R), prio = {}, n = 0;
+    PO.lista.concat(PO.soloSig).forEach(function (g) { if (prio[g.sm] === undefined) prio[g.sm] = ++n; });
+    var cds = consolidadoCon([t0, t2], prio);
+    if (!cds) return { plantas: {}, ok: false };
+    var llave = function (pn, desc) { return (typeof keyInvPool === 'function') ? keyInvPool(pn, desc) : norm(pn) + '||' + norm(desc); };
+    var aPedir = function (f) { return (typeof calcularAPedir === 'function') ? calcularAPedir(f) : f; };
+    var plantas = {};
+    [0, 1].forEach(function (ix) {
+      var cd = cds[ix] || {};
+      Object.keys(cd).forEach(function (pl) {
+        Object.keys(cd[pl] || {}).forEach(function (sm) {
+          ((cd[pl][sm] && cd[pl][sm].rows) || []).forEach(function (r) {
+            if (!(r.falta > 0)) return;
+            var P = plantas[pl] || (plantas[pl] = { mapa: {}, orden: [] }), k = llave(r.pn, r.desc);
+            var x = P.mapa[k]; if (!x) { x = P.mapa[k] = { pn: String(r.pn || '').trim(), desc: r.desc || '', inv: 0, f0: 0, f2: 0, modelos: [], fams: [] }; P.orden.push(k); }
+            if (ix === 0) x.f0 += r.falta; else x.f2 += r.falta;
+            if ((Number(r.inv) || 0) > x.inv) x.inv = Number(r.inv) || 0;
+            if (x.modelos.indexOf(sm) < 0) x.modelos.push(sm);
+            var f = famDe[sm] || familia(sm); if (x.fams.indexOf(f) < 0) x.fams.push(f);
+          });
+        });
+      });
+    });
+    Object.keys(plantas).forEach(function (pl) {
+      plantas[pl].lista = plantas[pl].orden.map(function (k) { var x = plantas[pl].mapa[k]; x.pedir = aPedir(x.f2); return x; })
+        .sort(function (a, b) { return (a.fams[0] < b.fams[0] ? -1 : a.fams[0] > b.fams[0] ? 1 : 0) || (a.desc < b.desc ? -1 : 1); });
+    });
+    return { plantas: plantas, ok: true };
+  }
+  function corridasP1(R) { var M = S.mat || { plantas: {} }; return (M.plantas.P1 && M.plantas.P1.lista) || []; }
+
   // Inventario de Bundle terminado en IMS P3 (solo informativo: no se suma a lo disponible en P4)
   function invP3(pn) { try { var v = (typeof imsInventario !== 'undefined' && imsInventario) ? imsInventario[norm(pn) + '||PLANTA:P3'] : 0; return Math.max(0, Number(v) || 0); } catch (e) { return 0; } }
 
@@ -326,6 +404,9 @@
         pend: falta.slice(), prodSem: [], zk1: o.zk1Ok ? !!o.zk1Ok(f.code) : false };
     });
     items.forEach(function (it) { var u = -1; for (var w = 0; w < nW; w++) { if (it.q[w] > 0 && it.falta[w] === 0) u = w; if (it.falta[w] > 0) break; } it.cubreHasta = u; });
+    var famPrim = {};
+    items.forEach(function (it) { it.fam = familia(it.model); var f = 999; for (var w = 0; w < nW; w++) if (it.falta[w] > 0) { f = w; break; } it.primFalta = f; if (famPrim[it.fam] === undefined || f < famPrim[it.fam]) famPrim[it.fam] = f; });
+    var ordenFill = items.slice().sort(function (a, b) { return (famPrim[a.fam] - famPrim[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.idx - b.idx); });
 
     var J = Math.max(1, nW - kPlan), semanas = [];
     for (var j = 0; j < J; j++) {
@@ -337,8 +418,8 @@
       items.forEach(function (it) { for (var d = 0; d < Math.min(cov, nW); d++) s.remIn += it.pend[d]; if (cov < nW) s.pide += it.pend[cov]; });
       // Orden: lo más urgente primero (remanente, luego la semana que cubre, luego adelanto), dentro de la semana en orden del Forecast
       for (var d = 0; d <= lim && A > 0; d++) {
-        for (var i = 0; i < items.length && A > 0; i++) {
-          var it = items[i], q = it.pend[d]; if (!q) continue;
+        for (var i = 0; i < ordenFill.length && A > 0; i++) {
+          var it = ordenFill[i], q = it.pend[d]; if (!q) continue;
           var t1 = it.zk1 ? T1 : 0, maq = T2 + R, tp0 = disp(it.code, 'top'), bp0 = disp(it.code, 'bot');
           // ¿Cuántos juegos caben? Top y Bot ya hechos se usan primero; lo que falte debe caber en Zhongke + rígidas
           var cabe = function (x) { var mt = Math.max(0, x - tp0), mb = Math.max(0, x - bp0); return mb <= maq && Math.max(0, mt - t1) + mb <= maq; };
@@ -367,6 +448,7 @@
           var pi = s.porItem[it.code] || (s.porItem[it.code] = { rem: 0, due: 0, adel: 0, total: 0, primero: d });
           if (d < cov) pi.rem += x; else if (d === cov) pi.due += x; else pi.adel += x;
           pi.total += x; if (d < pi.primero) pi.primero = d;
+          pi.mTop = (pi.mTop || 0) + mTop; pi.mBot = (pi.mBot || 0) + mBot;
         }
       }
       items.forEach(function (it) { for (var d2 = 0; d2 <= Math.min(cov, nW - 1); d2++) s.late += it.pend[d2]; });
@@ -374,7 +456,7 @@
       s.rigUsado = o.rigSem - R; s.assyLibre = A;
       semanas.push(s);
     }
-    return { semanas: fc.semanas, kPlan: kPlan, items: items, plan: semanas, inv0: inv0, poolFin: pool, subDe: subDe,
+    return { semanas: fc.semanas, kPlan: kPlan, items: items, plan: semanas, famPrim: famPrim, inv0: inv0, poolFin: pool, subDe: subDe,
       totRem: items.reduce(function (a, it) { return a + it.rem; }, 0) };
   }
 
@@ -387,15 +469,19 @@
       if (!p0 && !p1 && !it.faltaT) return;
       var sm = it.sm || it.model || it.code;
       var g = por[sm];
-      if (!g) { g = por[sm] = { sm: sm, model: it.model, ok: it.smOk, codes: [], rem: 0, sem: 0, sig: 0, total: 0, primero: 999 }; orden.push(sm); }
+      if (!g) { g = por[sm] = { sm: sm, model: it.model, fam: it.fam || familia(it.model), ok: it.smOk, codes: [], rem: 0, sem: 0, sig: 0, total: 0, primero: 999 }; orden.push(sm); }
       if (g.codes.indexOf(it.code) < 0) g.codes.push(it.code);
       if (p0) { g.rem += p0.rem; g.sem += p0.total; if (p0.primero < g.primero) g.primero = p0.primero; }
       if (p1) g.sig += p1.total;
       g.total += it.faltaT;
     });
     var lista = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem > 0; });
-    lista.sort(function (a, b) { return (a.primero - b.primero) || (b.rem - a.rem) || (b.sem - a.sem); });
+    // Familias juntas: la familia más urgente primero; dentro de la familia, la variante más urgente primero
+    var fp = {}; lista.forEach(function (g) { if (fp[g.fam] === undefined || g.primero < fp[g.fam]) fp[g.fam] = g.primero; });
+    lista.forEach(function (g) { g.p1 = g.sem + g.sig; });
+    lista.sort(function (a, b) { return (fp[a.fam] - fp[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.primero - b.primero) || (b.rem - a.rem) || (b.sem - a.sem); });
     var sig = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem === 0 && g.sig > 0; });
+    sig.forEach(function (g) { g.p1 = g.sig; });
     return { lista: lista, soloSig: sig };
   }
 
@@ -623,7 +709,7 @@
   }
   function seccion(txt) { return '<div style="font-size:14px;font-weight:700;margin:1.1rem 0 .45rem">' + esc(txt) + '</div>'; }
   // ---- Secciones plegables: se recuerda cuáles dejó abiertas (este navegador) ----
-  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, po: true };
+  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, p1: false, mat: false, po: true };
   function abierto(id) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); if (g[id] !== undefined) return !!g[id]; } catch (e) {} return !!ABR_DEF[id]; }
   function toggle(id, v) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); g[id] = !!v; localStorage.setItem(ABR_KEY, JSON.stringify(g)); } catch (e) {} }
   function det(id, titulo, resumen) {
@@ -679,7 +765,16 @@
       R.semanas.map(function (w, i) { return '<th style="' + TH + ';background:' + (i === R.kPlan ? 'rgba(77,166,255,.35)' : 'var(--bg2,#0f1424)') + ';color:#1565c0" title="' + (i === R.kPlan ? esc(t('estePlan')) : '') + '">W' + w + (i === R.kPlan ? ' ◀' : '') + '</th>'; }).join('') +
       '<th style="' + TH + '">' + esc(t('fRem')) + '</th><th style="' + TH + '">' + esc(t('fFalta')) + '</th><th style="' + TH + ';text-align:left">' + esc(t('fCambio')) + '</th></tr></thead><tbody>';
     var tot = { oh: 0, env: 0, cub: 0, rem: 0, falta: 0, q: R.semanas.map(function () { return 0; }) };
-    R.items.forEach(function (it) {
+    // Agrupado por familia (la familia más urgente primero) con subtotal
+    var fp0 = R.famPrim || {}, listaFc = R.items.slice().sort(function (a, b) { return ((fp0[a.fam] || 0) - (fp0[b.fam] || 0)) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.idx - b.idx); });
+    var fsum = {}; listaFc.forEach(function (it) { var f = fsum[it.fam] || (fsum[it.fam] = { n: 0, oh: 0, env: 0, cub: 0, rem: 0, falta: 0, q: R.semanas.map(function () { return 0; }) }); f.n++; f.oh += it.oh; f.env += it.envio; f.cub += it.cubierto; f.rem += it.rem; f.falta += it.faltaT; it.q.forEach(function (v, i) { f.q[i] += v; }); });
+    var famAntFc = null;
+    listaFc.forEach(function (it) {
+      if (it.fam !== famAntFc) {
+        famAntFc = it.fam; var F = fsum[it.fam], ST = TD + ';background:rgba(21,101,192,.08);color:#1565c0;font-weight:700';
+        h += '<tr><td style="' + ST + ';text-align:left" colspan="3">▾ ' + esc(it.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td><td style="' + ST + '">' + fmt(F.oh) + '</td><td style="' + ST + '">' + fmt(F.env) + '</td><td style="' + ST + '">' + fmt(F.cub) + '</td>' +
+          F.q.map(function (v) { return '<td style="' + ST + '">' + fmt(v) + '</td>'; }).join('') + '<td style="' + ST + '">' + fmt(F.rem) + '</td><td style="' + ST + '">' + fmt(F.falta) + '</td><td style="' + ST + '"></td></tr>';
+      }
       tot.oh += it.oh; tot.env += it.envio; tot.cub += it.cubierto; tot.rem += it.rem; tot.falta += it.faltaT;
       var pq = PM ? PM.m[it.code] : null, sube = 0, baja = 0;
       h += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.code) + '</td><td style="' + TD + ';text-align:left">' + esc(it.model) + '</td>' +
@@ -766,27 +861,66 @@
     });
     h += '</tbody></table></div>';
 
-    // ---------- PO Balance ----------
+    // ---------- Materiales del plan (motor del Consolidado) ----------
+    var lun0 = masDias(sat0, -5), M = S.mat || { plantas: {}, ok: false };
+    var tablaMat = function (lista, esP1) {
+      if (!lista || !lista.length) return '<div style="color:#0a7d35;font-size:12px;margin:.3rem 0">' + esc(t('matOk')) + '</div>';
+      var hh = '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
+        t('matCols').map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + (i === 3 ? ' W' + isoWeek(lun0) : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+      var famAnt = null;
+      lista.forEach(function (x) {
+        if (esP1 && x.fams[0] !== famAnt) { famAnt = x.fams[0]; hh += '<tr><td colspan="7" style="' + TD + ';text-align:left;background:rgba(21,101,192,.08);color:#1565c0;font-weight:700">▾ ' + esc(x.fams.join(' / ')) + '</td></tr>'; }
+        hh += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(x.pn) + '</td><td style="' + TD + ';text-align:left">' + esc(x.desc) + '</td>' +
+          '<td style="' + TD + ';text-align:left;color:var(--text2);white-space:normal;max-width:320px">' + esc(x.modelos.join(' · ')) + '</td>' +
+          '<td style="' + TD + '">' + fmt(x.f0) + '</td><td style="' + TD + ';font-weight:700">' + fmt(x.f2) + '</td><td style="' + TD + '">' + fmt(x.inv) + '</td>' +
+          '<td style="' + TD + ';font-weight:700;color:#a85f00">' + fmt(x.pedir) + '</td></tr>';
+      });
+      return hh + '</tbody></table></div>';
+    };
+    var P1L = (M.plantas.P1 && M.plantas.P1.lista) || [];
+    h += SEC('p1', '🖨 ' + t('secP1'));
+    SECT.p1.r = !M.ok ? '<span style="color:#a85f00">' + esc(t('matErr')) + '</span>' : esc(t('resP1')(P1L.length, fmt(P1L.reduce(function (a, x) { return a + x.pedir; }, 0))));
+    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('p1Nota')) + '</div>' + (M.ok ? tablaMat(P1L, true) : '<div style="color:#a85f00">' + esc(t('matErr')) + '</div>');
+    var otras = ['P3', 'P4', 'ALIBER'].filter(function (pl) { return M.plantas[pl] && M.plantas[pl].lista.length; });
+    h += SEC('mat', '📦 ' + t('secMat'));
+    SECT.mat.r = !M.ok ? '' : esc(otras.map(function (pl) { return pl + ': ' + M.plantas[pl].lista.length; }).join(' · ') || t('matOk'));
+    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('matNota')) + '</div>';
+    if (M.ok) ['P3', 'P4', 'ALIBER'].forEach(function (pl) { h += '<div style="font-weight:700;margin:.6rem 0 .3rem">' + esc(pl) + '</div>' + tablaMat(M.plantas[pl] && M.plantas[pl].lista, false); });
+
+    // ---------- PO Balance (por familia) ----------
     var PO = poBalance(R), oc = t('oCols');
-    var lun0 = masDias(sat0, -5);
     h += SEC('po', '📄 ' + t('secPO') + ' — W' + isoWeek(lun0));
     SECT.po.r = '<span style="color:#1565c0;font-weight:700">' + esc(t('resPO')(PO.lista.length, fmt(PO.lista.reduce(function (a, g) { return a + g.sem; }, 0)))) + '</span>';
     if (!PO.lista.length) h += '<div style="color:var(--text2)">' + esc(t('nadaPO')) + '</div>';
     else {
-      var tt = { rem: 0, sem: 0, sig: 0, total: 0 };
+      var tt = { rem: 0, sem: 0, sig: 0, p1: 0, total: 0 };
+      // Filas: cada familia con sus variantes de esta semana y, al final de la familia, las que solo entran la semana siguiente (para que P1 las imprima juntas)
+      var ordenF = [], porF = {};
+      PO.lista.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
+      PO.soloSig.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
+      var filasPO = []; ordenF.forEach(function (f) { porF[f].forEach(function (g) { filasPO.push(g); }); });
+      var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
       h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
         oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
-      PO.lista.forEach(function (g, i) {
-        tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.total += g.total;
-        h += '<tr><td style="' + TD + '">' + (i + 1) + '</td><td style="' + TD + ';text-align:left;font-weight:600' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
+      var famAnt = null, num = 0;
+      filasPO.forEach(function (g) {
+        var esSig = g.sem === 0;
+        if (g.fam !== famAnt) {
+          famAnt = g.fam; var F = sumaFam[g.fam];
+          h += '<tr style="background:rgba(21,101,192,.08);font-weight:700;color:#1565c0"><td style="' + TD + '"></td><td style="' + TD + ';text-align:left" colspan="2">▾ ' + esc(g.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td>' +
+            '<td style="' + TD + ';text-align:left">' + wl(R, F.prim) + '</td><td style="' + TD + '">' + fmt(F.rem) + '</td><td style="' + TD + '">' + fmt(F.sem) + '</td><td style="' + TD + '">' + fmt(F.sig) + '</td><td style="' + TD + '">' + fmt(F.p1) + '</td><td style="' + TD + '">' + fmt(F.total) + '</td></tr>';
+        }
+        tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.p1 += g.p1; tt.total += g.total;
+        if (esSig) {
+          h += '<tr style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left;padding-left:18px">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td><td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+          return;
+        }
+        num++;
+        h += '<tr><td style="' + TD + '">' + num + '</td><td style="' + TD + ';text-align:left;font-weight:600;padding-left:18px' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
           '<td style="' + TD + ';text-align:left">' + wl(R, g.primero) + '</td><td style="' + TD + (g.rem ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(g.rem) + '</td>' +
-          '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+          '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
       });
-      PO.soloSig.forEach(function (g) {
-        tt.sig += g.sig; tt.total += g.total;
-        h += '<tr style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td><td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
-      });
-      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
+      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.p1) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
       h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }
@@ -844,6 +978,7 @@
       zk1Sem: cap.zkTopSem, zkBothSem: cap.zkBothSem, zk1Ok: function (code) { return smInfo[code].ok && zk1Puede(smInfo[code].sm); },
       sub: function (code) { return smInfo[code].ok ? (subCache[smInfo[code].sm] || (subCache[smInfo[code].sm] = subItems(smInfo[code].sm))) : null; } });
     S.res.items.forEach(function (it) { it.sm = smInfo[it.code].sm; it.smOk = smInfo[it.code].ok; });
+    try { S.mat = materialesPlan(S.res); } catch (e) { console.warn('[Plan Forecast] materiales', e); S.mat = { plantas: {}, ok: false }; }
     msg(S.shipOk ? '' : t('shipErr'), 'warn');
     pintarCap(); pintar(); pintarCambios();
   }
@@ -908,8 +1043,8 @@
   function libroPO(R) {
     var PO = poBalance(R), sat = new Date(S.planSatMs);
     // Mismo formato que lee "Cargar plan Excel": fila de títulos (PO Balance / Ship) arriba de las dos columnas QTY
-    var aoa = [['', '', 'PO Balance', 'Ship', '', ''], ['Modelo', 'Code', 'QTY', 'QTY', 'Prioridad', 'Fecha entrega']];
-    PO.lista.forEach(function (g, i) { aoa.push([g.sm, g.codes[0] || '', Math.round(g.total), Math.round(g.sem), i + 1, fechaISO(sat)]); });
+    var aoa = [['', '', 'PO Balance', 'Ship', '', '', ''], ['Modelo', 'Code', 'QTY', 'QTY', 'Prioridad', 'Fecha entrega', 'Familia']];
+    PO.lista.forEach(function (g, i) { aoa.push([g.sm, g.codes[0] || '', Math.round(g.total), Math.round(g.sem), i + 1, fechaISO(sat), g.fam]); });
     return { aoa: aoa, n: PO.lista.length };
   }
   function estilos(ws, nCols, filaHead) {
@@ -922,7 +1057,7 @@
   function excel() {
     if (!S.res) { msg(t('vacio'), 'warn'); return; }
     var R = S.res, wb = XLSX.utils.book_new(), lun0 = masDias(new Date(S.planSatMs), -5), wk = 'W' + isoWeek(lun0);
-    var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 6, 1); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }];
+    var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 7, 1); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, w1, 'PO Balance');
     var hd = ['Row Labels', 'Top Model', 'Description', 'SEA OH', 'ShipQR', 'Covered'].concat(R.semanas.map(function (w) { return 'W' + w; }), ['Carry-over', 'Total short']);
     var a2 = [hd];
@@ -941,6 +1076,10 @@
     var a3 = [hp], sat0 = new Date(S.planSatMs);
     R.plan.forEach(function (s) { var sat = masDias(sat0, 7 * s.j); a3.push(['W' + isoWeek(masDias(sat, -5)), fechaISO(sat), wl(R, s.cov), s.remIn, s.pide, s.assy, s.adel, s.topInv, s.botInv, s.topZk, s.botZk, s.topRig, s.botRig, s.stripFalta, s.bunFalta, s.pulpFalta, s.late]); });
     var w3 = XLSX.utils.aoa_to_sheet(a3); estilos(w3, hp.length, 0); XLSX.utils.book_append_sheet(wb, w3, 'Weekly plan');
+    var Mx = S.mat || { plantas: {} }, a4 = [['Plant', 'Family', 'Part no.', 'Material', 'Used by', 'Short plan week', 'Short 2 weeks', 'Stock', 'To order']];
+    ['P1', 'P3', 'P4', 'ALIBER'].forEach(function (pl) { ((Mx.plantas[pl] && Mx.plantas[pl].lista) || []).forEach(function (x) { a4.push([pl, x.fams.join(' / '), x.pn, x.desc, x.modelos.join(', '), x.f0, x.f2, x.inv, x.pedir]); }); });
+    var w4 = XLSX.utils.aoa_to_sheet(a4); estilos(w4, 9, 0); w4['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 14 }, { wch: 32 }, { wch: 40 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }];
+    XLSX.utils.book_append_sheet(wb, w4, 'Materials 2 weeks');
     XLSX.writeFile(wb, 'Plan Forecast ' + wk + ' ' + fechaISO(new Date()) + '.xlsx');
   }
 

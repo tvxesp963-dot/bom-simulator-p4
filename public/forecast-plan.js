@@ -51,10 +51,11 @@
       imsEdad: function (m) { return 'Inventario IMS actualizado hace ' + m + ' min'; }, imsNunca: 'Inventario IMS sin sincronizar: presiona "Sync IMS" arriba y luego Recalcular',
       secPO: 'PO Balance de la semana (entra al flujo actual)',
       oCols: ['#', 'Familia / Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Pendiente plan anterior', 'Remanente', 'Esta semana (target)', 'Semana siguiente', 'Impresión P1 (2 semanas)', 'PO Balance total'],
-      cargarMan: '📂 PO Balance manual (transición)', manAyuda: 'Solo para comparar mientras dura la transición: no cambia el plan. Lee tu Excel manual (modelo, code, PO Balance, Ship, Diff, Issue).', manFormato: 'No encontré el formato del PO Balance manual (renglón con "modelo" y "code").',
-      secTrans: 'Transición: PO Balance manual vs Forecast', transNota: 'Solo compara, no cambia el plan. Pendiente manual = Diff (PO Balance − Ship). Archivo:', quitarMan: 'Quitar archivo manual',
+      cargarMan: '📂 PO Balance manual (transición)', manAyuda: 'Transición: lee tu Excel manual (modelo, code, PO Balance, Ship, Diff, Issue); su pendiente entra al plan como remanente con prioridad 1.', manFormato: 'No encontré el formato del PO Balance manual (renglón con "modelo" y "code").',
+      secTrans: 'Transición: PO Balance manual vs Forecast', transNota: 'El pendiente manual = Diff (PO Balance − Ship) entra al plan como REMANENTE con prioridad 1 (sin contarlo doble si el Forecast también lo pide). Los que no vienen en el Forecast entran al final (desmarca si no van). Archivo:', quitarMan: 'Quitar archivo manual',
       resTrans: function (n, q) { return n + ' modelos · pendiente manual ' + q; }, resTransAl: function (a, b) { return a + ' con Forecast menor · ' + b + ' no vienen en el Forecast'; }, resTransOk: 'todo cuadra',
       trCols: ['Modelo (manual)', 'Code', 'PO Balance', 'Ship', 'Pendiente (Diff)', 'Issue', 'Forecast esta semana', 'Forecast 2 semanas', 'Estado'],
+      trRem: '✅ Agregado como remanente (prioridad 1) · el Forecast también lo pide', trAparte: function (n) { return '➕ Agregado como remanente (prioridad 1) · ' + n + ' aparte: el Forecast ya no lo pide'; },
       trOk: '✅ Lo cubre esta semana', trDos: '🟦 Lo cubre en 2 semanas', trMenos: '⚠ Forecast pide menos (Dallas ya no lo necesita)', trNo: '❌ No viene en el Forecast', trSin: '— Sin pendiente',
       pendTitMan: 'De tu PO Balance manual: Diff (PO Balance − Ship), con su Issue.',
       famClic: 'Clic para abrir / cerrar la familia', abrirFam: 'Abrir todas las familias', cerrarFam: 'Cerrar todas las familias', agregarPO: 'Agregar al PO Balance', etiqManual: 'manual',
@@ -113,9 +114,10 @@
       secPO: 'PO Balance of the week (goes into the current flow)',
       oCols: ['#', 'Family / Top Model', 'Code(s)', 'Most urgent Dallas week', 'Pending previous plan', 'Carry-over', 'This week (target)', 'Next week', 'P1 printing (2 weeks)', 'Total PO Balance'],
       cargarMan: '📂 Manual PO Balance (transition)', manAyuda: 'Only to compare during the transition: it does not change the plan. Reads your manual Excel (model, code, PO Balance, Ship, Diff, Issue).', manFormato: 'Manual PO Balance format not found (row with "modelo" and "code").',
-      secTrans: 'Transition: manual PO Balance vs Forecast', transNota: 'Compare only, does not change the plan. Manual pending = Diff (PO Balance − Ship). File:', quitarMan: 'Remove manual file',
+      secTrans: 'Transition: manual PO Balance vs Forecast', transNota: 'Manual pending = Diff (PO Balance − Ship) goes into the plan as CARRY-OVER with priority 1 (not double counted if the Forecast also asks for it). Models not in the Forecast go at the end (uncheck if not needed). File:', quitarMan: 'Remove manual file',
       resTrans: function (n, q) { return n + ' models · manual pending ' + q; }, resTransAl: function (a, b) { return a + ' with lower Forecast · ' + b + ' not in the Forecast'; }, resTransOk: 'all matches',
       trCols: ['Model (manual)', 'Code', 'PO Balance', 'Ship', 'Pending (Diff)', 'Issue', 'Forecast this week', 'Forecast 2 weeks', 'Status'],
+      trRem: '✅ Added as carry-over (priority 1) · the Forecast also asks for it', trAparte: function (n) { return '➕ Added as carry-over (priority 1) · ' + n + ' extra: the Forecast no longer asks for it'; },
       trOk: '✅ Covered this week', trDos: '🟦 Covered in 2 weeks', trMenos: '⚠ Forecast asks less (Dallas no longer needs it)', trNo: '❌ Not in the Forecast', trSin: '— No pending',
       pendTitMan: 'From your manual PO Balance: Diff (PO Balance − Ship), with its Issue.',
       famClic: 'Click to open / close the family', abrirFam: 'Open all families', cerrarFam: 'Close all families', agregarPO: 'Add to PO Balance', etiqManual: 'manual',
@@ -174,9 +176,10 @@
       secPO: '이번 주 PO Balance (기존 흐름으로 들어감)',
       oCols: ['#', '패밀리 / Top Model', '코드', '가장 급한 달라스 주차', '이전 계획 미완료', '이월', '이번 주 (목표)', '다음 주', 'P1 인쇄 (2주)', 'PO Balance 합계'],
       cargarMan: '📂 수동 PO Balance (전환기)', manAyuda: '전환 기간 비교용이며 계획은 바뀌지 않습니다. 수동 엑셀(모델, 코드, PO Balance, Ship, Diff, Issue)을 읽습니다.', manFormato: '수동 PO Balance 형식을 찾지 못했습니다 ("modelo"와 "code" 행).',
-      secTrans: '전환기: 수동 PO Balance vs Forecast', transNota: '비교만 하며 계획은 바뀌지 않습니다. 수동 미완료 = Diff (PO Balance − Ship). 파일:', quitarMan: '수동 파일 제거',
+      secTrans: '전환기: 수동 PO Balance vs Forecast', transNota: '수동 미완료 = Diff (PO Balance − Ship)는 우선순위 1 이월로 계획에 들어갑니다 (Forecast에도 있으면 중복 계산 안 함). Forecast에 없는 모델은 마지막에 추가 (불필요하면 체크 해제). 파일:', quitarMan: '수동 파일 제거',
       resTrans: function (n, q) { return n + '개 모델 · 수동 미완료 ' + q; }, resTransAl: function (a, b) { return 'Forecast가 더 적음 ' + a + ' · Forecast에 없음 ' + b; }, resTransOk: '모두 일치',
       trCols: ['모델 (수동)', '코드', 'PO Balance', 'Ship', '미완료 (Diff)', 'Issue', 'Forecast 이번 주', 'Forecast 2주', '상태'],
+      trRem: '✅ 이월로 추가 (우선순위 1) · Forecast에도 있음', trAparte: function (n) { return '➕ 이월로 추가 (우선순위 1) · ' + n + ' 별도: Forecast에 더 이상 없음'; },
       trOk: '✅ 이번 주에 커버', trDos: '🟦 2주 내 커버', trMenos: '⚠ Forecast 요청이 더 적음 (달라스 불필요)', trNo: '❌ Forecast에 없음', trSin: '— 미완료 없음',
       pendTitMan: '수동 PO Balance 기준: Diff (PO Balance − Ship), Issue 포함.',
       famClic: '클릭하여 패밀리 열기 / 닫기', abrirFam: '모든 패밀리 열기', cerrarFam: '모든 패밀리 닫기', agregarPO: 'PO Balance에 추가', etiqManual: '수동',
@@ -462,6 +465,15 @@
         pend: falta.slice(), prodSem: [], zk1: o.zk1Ok ? !!o.zk1Ok(f.code) : false };
     });
     items.forEach(function (it) { var u = -1; for (var w = 0; w < nW; w++) { if (it.q[w] > 0 && it.falta[w] === 0) u = w; if (it.falta[w] > 0) break; } it.cubreHasta = u; });
+    // Pendiente del plan anterior (PO Balance manual en transición): entra como REMANENTE, prioridad 1.
+    // Si el Forecast también lo pide, se adelanta esa misma cantidad (no se cuenta doble); si no lo pide, se agrega aparte.
+    if (o.prev && nW) items.forEach(function (it) {
+      var P = Math.max(0, Number(o.prev[it.code]) || 0); it.prevP = P; it.prevExtra = 0; if (!P) return;
+      var falta = P;
+      for (var w = 0; w < nW && falta > 0; w++) { if (w === 0) { var y = Math.min(falta, it.pend[0]); falta -= y; continue; } var m = Math.min(falta, it.pend[w]); it.pend[w] -= m; it.pend[0] += m; falta -= m; }
+      if (falta > 0) { it.pend[0] += falta; it.prevExtra = falta; it.faltaT += falta; }
+      var r = 0; for (var w2 = 0; w2 < kPlan; w2++) r += it.pend[w2]; it.rem = r;
+    });
     var famPrim = {};
     items.forEach(function (it) { it.fam = familia(it.model); var f = 999; for (var w = 0; w < nW; w++) if (it.falta[w] > 0) { f = w; break; } it.primFalta = f; if (famPrim[it.fam] === undefined || f < famPrim[it.fam]) famPrim[it.fam] = f; });
     var ordenFill = items.slice().sort(function (a, b) { return (famPrim[a.fam] - famPrim[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.idx - b.idx); });
@@ -470,7 +482,7 @@
     for (var j = 0; j < J; j++) {
       var cov = kPlan + j;                      // índice de la semana del Forecast que cubre el envío de esta semana
       var lim = (o.adel > 0) ? Math.min(nW - 1, cov + o.adel - 1) : nW - 1;
-      var A = o.assySem, T1 = o.zk1Sem, T2 = o.zkBothSem, R = o.rigSem;
+      var A = Math.max(0, o.assySem - (j === 0 ? (Number(o.reservaW0) || 0) : 0)), T1 = o.zk1Sem, T2 = o.zkBothSem, R = o.rigSem;
       var s = { j: j, cov: cov, remIn: 0, pide: 0, assy: 0, adel: 0, remHecho: 0, topInv: 0, botInv: 0, topZk: 0, botZk: 0, topRig: 0, botRig: 0, late: 0, lim: '', porItem: {},
         stripFalta: 0, bunFalta: 0, stripPor: {}, bunPor: {}, pulpFalta: 0, pulpPor: {} };
       items.forEach(function (it) { for (var d = 0; d < Math.min(cov, nW); d++) s.remIn += it.pend[d]; if (cov < nW) s.pide += it.pend[cov]; });
@@ -511,11 +523,12 @@
       }
       items.forEach(function (it) { for (var d2 = 0; d2 <= Math.min(cov, nW - 1); d2++) s.late += it.pend[d2]; });
       if (s.late > 0) s.lim = (A <= 0) ? 'ASSY' : 'MEDIO';
+      if (j === 0 && o.reservaW0) { s.assy += Math.min(o.assySem, Number(o.reservaW0) || 0); s.remHecho += Math.min(o.assySem, Number(o.reservaW0) || 0); s.extraMan = Number(o.reservaW0) || 0; }
       s.rigUsado = o.rigSem - R; s.assyLibre = A;
       semanas.push(s);
     }
     return { semanas: fc.semanas, kPlan: kPlan, items: items, plan: semanas, famPrim: famPrim, inv0: inv0, poolFin: pool, subDe: subDe,
-      totRem: items.reduce(function (a, it) { return a + it.rem; }, 0) };
+      totRem: items.reduce(function (a, it) { return a + (it.rem || 0); }, 0) };
   }
 
   // PO Balance por modelo (lo que entra al Simulador): semana 0 = target; semana 1 = vista para P1; total = todo lo no cubierto
@@ -535,18 +548,21 @@
     });
     var lista = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem > 0; });
     // Familias juntas: la familia más urgente primero; dentro de la familia, la variante más urgente primero
-    var fp = {}; lista.forEach(function (g) { if (fp[g.fam] === undefined || g.primero < fp[g.fam]) fp[g.fam] = g.primero; });
+    // Todo lo que es remanente (semanas que ya debieron llegar) tiene la misma urgencia
+    lista.forEach(function (g) { g.urg = g.primero < R.kPlan ? 0 : g.primero; });
+    var fp = {}; lista.forEach(function (g) { if (fp[g.fam] === undefined || g.urg < fp[g.fam]) fp[g.fam] = g.urg; });
     lista.forEach(function (g) { g.p1 = g.sem + g.sig; });
-    lista.sort(function (a, b) { return (fp[a.fam] - fp[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.primero - b.primero) || (b.rem - a.rem) || (b.sem - a.sem); });
+    lista.sort(function (a, b) { return (fp[a.fam] - fp[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.urg - b.urg) || (b.rem - a.rem) || (b.sem - a.sem); });
     var sig = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem === 0 && g.sig > 0; });
     sig.forEach(function (g) { g.p1 = g.sig; });
     // Transición: pendientes del PO Balance manual que NO vienen en el Forecast y que se marcaron "Agregar" → al final de la prioridad
     if (S.man && S.extras) {
-      var enFc = {}; R.items.forEach(function (it) { enFc[it.code] = true; });
+      var enFc = {}, extrasL = []; R.items.forEach(function (it) { enFc[it.code] = true; });
       S.man.filas.forEach(function (f) {
-        if (!S.extras[f.code] || !(f.diff > 0) || enFc[f.code]) return;
-        lista.push({ sm: f.modelo, model: f.modelo, fam: familia(f.modelo), ok: true, codes: [f.code], rem: 0, sem: f.diff, sig: 0, p1: f.diff, total: f.diff, primero: 999, extra: true, issue: f.issue });
+        if (S.extras[f.code] === false || !(f.diff > 0) || enFc[f.code]) return;
+        extrasL.push({ sm: f.modelo, model: f.modelo, fam: familia(f.modelo), ok: true, codes: [f.code], rem: f.diff, sem: f.diff, sig: 0, p1: f.diff, total: f.diff, primero: -1, extra: true, issue: f.issue });
       });
+      lista = extrasL.concat(lista);
     }
     return { lista: lista, soloSig: sig };
   }
@@ -1010,12 +1026,14 @@
         tMan += f.diff;
         if (!codesFc[f.code]) { est = t('trNo'); col = '#c62828'; cnt.no++; }
         else if (!f.diff) { est = t('trSin'); col = 'var(--text2)'; }
-        else if (sem >= f.diff) { est = t('trOk'); col = '#0a7d35'; cnt.ok++; }
-        else if (sem + sig >= f.diff) { est = t('trDos'); col = '#1565c0'; cnt.dos++; }
-        else { est = t('trMenos'); col = '#a85f00'; cnt.menos++; }
+        else {
+          var itx = null; R.items.forEach(function (it) { if (it.code === f.code) itx = it; });
+          if (itx && itx.prevExtra > 0) { est = t('trAparte')(fmt(itx.prevExtra)); col = '#a85f00'; cnt.menos++; }
+          else { est = t('trRem'); col = '#0a7d35'; cnt.ok++; }
+        }
         filasT += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(f.modelo) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(f.code) + '</td>' +
           '<td style="' + TD + '">' + fmt(f.po) + '</td><td style="' + TD + '">' + fmt(f.ship) + '</td><td style="' + TD + ';font-weight:700;color:#a85f00">' + fmt(f.diff) + '</td><td style="' + TD + ';text-align:left">' + esc(f.issue) + '</td>' +
-          '<td style="' + TD + ';color:#1565c0;font-weight:700">' + (g ? fmt(sem) : '—') + '</td><td style="' + TD + '">' + (g ? fmt(sem + sig) : '—') + '</td><td style="' + TD + ';text-align:left;font-weight:600;color:' + col + '">' + esc(est) + ((!codesFc[f.code] && f.diff > 0) ? ' <label style="color:var(--text);font-weight:400;margin-left:6px"><input type="checkbox"' + (S.extras[f.code] ? ' checked' : '') + ' onchange="fpExtra(\'' + esc(f.code) + '\',this.checked)"> ' + esc(t('agregarPO')) + '</label>' : '') + '</td></tr>';
+          '<td style="' + TD + ';color:#1565c0;font-weight:700">' + (g ? fmt(sem) : '—') + '</td><td style="' + TD + '">' + (g ? fmt(sem + sig) : '—') + '</td><td style="' + TD + ';text-align:left;font-weight:600;color:' + col + '">' + esc(est) + ((!codesFc[f.code] && f.diff > 0) ? ' <label style="color:var(--text);font-weight:400;margin-left:6px"><input type="checkbox"' + (S.extras[f.code] !== false ? ' checked' : '') + ' onchange="fpExtra(\'' + esc(f.code) + '\',this.checked)"> ' + esc(t('agregarPO')) + '</label>' : '') + '</td></tr>';
       });
       h += SEC('trans', '🔁 ' + t('secTrans'));
       SECT.trans.r = esc(t('resTrans')(S.man.filas.length, fmt(tMan))) + (cnt.menos || cnt.no ? ' · <span style="color:#c62828;font-weight:700">' + esc(t('resTransAl')(cnt.menos, cnt.no)) + '</span>' : ' · <span style="color:#0a7d35">' + esc(t('resTransOk')) + '</span>');
@@ -1147,6 +1165,8 @@
     S.res = calcular(S.fc, envioPorCodigo(S.fc, S.ship || {}), {
       kPlan: kPlanActual(), adel: Number(S.cfg.adel) || 0, assySem: cap.assySem, rigSem: cap.rigSem,
       zk1Sem: cap.zkTopSem, zkBothSem: cap.zkBothSem, zk1Ok: function (code) { return smInfo[code].ok && zk1Puede(smInfo[code].sm); },
+      reservaW0: (function () { if (!S.man) return 0; var enFc = {}; S.fc.filas.forEach(function (f) { enFc[f.code] = true; }); var q = 0; S.man.filas.forEach(function (f) { if (f.diff > 0 && !enFc[f.code] && S.extras[f.code] !== false) q += f.diff; }); return q; })(),
+      prev: (function () { if (!S.man) return null; var m = {}; S.man.filas.forEach(function (f) { if (f.code && f.diff > 0) m[f.code] = (m[f.code] || 0) + f.diff; }); return m; })(),
       sub: function (code) { return smInfo[code].ok ? (subCache[smInfo[code].sm] || (subCache[smInfo[code].sm] = subItems(smInfo[code].sm))) : null; } });
     S.res.items.forEach(function (it) { it.sm = smInfo[it.code].sm; it.smOk = smInfo[it.code].ok; });
     try { S.mat = materialesPlan(S.res); } catch (e) { console.warn('[Plan Forecast] materiales', e); S.mat = { plantas: {}, ok: false }; }
@@ -1315,7 +1335,7 @@
   function quitarManual() { S.man = null; try { localStorage.removeItem(MAN_KEY); } catch (e) {} marco(); if (S.fc) correr(false); }
   window.fpArchivoMan = archivoMan; window.fpQuitarManual = quitarManual;
   window.fpFam = fam; window.fpFamTodas = famTodas;
-  window.fpExtra = function (code, v) { if (v) S.extras[code] = true; else delete S.extras[code]; try { localStorage.setItem(EXT_KEY, JSON.stringify(S.extras)); } catch (e) {} pintar(); };
+  window.fpExtra = function (code, v) { if (v) delete S.extras[code]; else S.extras[code] = false; try { localStorage.setItem(EXT_KEY, JSON.stringify(S.extras)); } catch (e) {} pintar(); };
   window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
   window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
   window.fpToggle = toggle; window.fpExcel = function () { excel(); }; window.fpExcelPO = function () { excel('po'); }; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };

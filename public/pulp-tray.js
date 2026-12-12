@@ -8,6 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
+  var PT_VERSION = 'v2026.12.12-r1'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -107,8 +109,17 @@
     for (var i = 0; i < wb.SheetNames.length && h < 0; i++) {
       var ws = wb.Sheets[wb.SheetNames[i]];
       var a = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
-      for (var r = 0; r < Math.min(a.length, 30); r++) {
-        if (norm(a[r] && a[r][0]) === 'ROW LABELS') { hoja = ws; aoa = a; h = r; break; }
+      for (var r = 0; r < Math.min(a.length, 30) && h < 0; r++) {
+        // "Row Labels" puede venir en la columna A (formato de siempre) o más a la derecha (ej. W50: Key, Buyer, Vendor antes).
+        // Si viene más a la derecha, se recorta desde esa columna y todo lo demás se lee igual que antes.
+        var fila0 = a[r] || [];
+        for (var c9 = 0; c9 < Math.min(fila0.length, 15); c9++) {
+          if (norm(fila0[c9]) === 'ROW LABELS') {
+            hoja = ws; h = r;
+            aoa = c9 === 0 ? a : a.map(function (x) { return x ? x.slice(c9) : x; });
+            break;
+          }
+        }
       }
     }
     if (h < 0) return null;
@@ -122,6 +133,7 @@
     }
     if (!cols.length) return null;
     var colOH = -1; for (var c0 = 0; c0 < enc.length; c0++) { if (/^SEA\s*O\/?H$/.test(norm(enc[c0]).replace(/\s+/g, ' '))) { colOH = c0; break; } }
+    var colDesc = 1; for (var c1 = 1; c1 < enc.length; c1++) { if (norm(enc[c1]).indexOf('DESCRIPTION') >= 0) { colDesc = c1; break; } }
     var filas = [], omitidos = 0;
     for (var r2 = h + 1; r2 < aoa.length; r2++) {
       var row = aoa[r2]; if (!row) continue;
@@ -131,7 +143,7 @@
       var q = cols.map(function (cc) { var n = Number(row[cc]); return (isFinite(n) && n > 0) ? n : 0; });
       var oh = colOH >= 0 ? Number(row[colOH]) : 0; if (!isFinite(oh) || oh < 0) oh = 0;
       var ex = null; for (var k = 0; k < filas.length; k++) if (filas[k].code === code) ex = filas[k];
-      if (ex) { q.forEach(function (n, j) { ex.q[j] += n; }); ex.oh += oh; } else filas.push({ code: code, desc: String(row[1] == null ? '' : row[1]).trim(), q: q, oh: oh });
+      if (ex) { q.forEach(function (n, j) { ex.q[j] += n; }); ex.oh += oh; } else filas.push({ code: code, desc: String(row[colDesc] == null ? '' : row[colDesc]).trim(), q: q, oh: oh });
     }
     return { semanas: semanas, filas: filas, omitidos: omitidos };
   }
@@ -284,7 +296,7 @@
   function marco() {
     $('ptCaja').innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:.7rem">' +
-      '<div style="font-size:16px;font-weight:700">' + esc(t('titulo')) + '</div>' +
+      '<div style="font-size:16px;font-weight:700">' + esc(t('titulo')) + ' <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:rgba(77,166,255,.12);color:#4da6ff;border:1px solid rgba(77,166,255,.35);vertical-align:middle">' + PT_VERSION + '</span></div>' +
       '<div style="display:flex;gap:8px;align-items:center">' + banderas() + '</div></div>' +
       '<div style="padding:.5rem .7rem;border-radius:8px;background:rgba(77,166,255,.1);border:1px solid rgba(77,166,255,.35);color:#4da6ff;margin-bottom:.8rem">' + esc(t('pasos')) + '</div>' +
       '<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem">' +
@@ -495,6 +507,26 @@
       } catch (e) { msg(t('error') + (e && e.message ? e.message : e), 'err'); }
     };
     rd.readAsArrayBuffer(f);
+  }
+  // Entrada desde "📈 Plan Forecast": recibe el mismo libro del Forecast y corre el Pulp Tray al instante.
+  // Mismo camino que cargar el archivo aquí (leerForecast → correr). No cambia ninguna regla del cálculo.
+  function desdeForecast(wb, nombre) {
+    return new Promise(function (ok) {
+      var fc = null;
+      try { fc = leerForecast(wb); } catch (e) { ok({ ok: false, motivo: (e && e.message) ? e.message : String(e) }); return; }
+      if (!fc || !fc.filas || !fc.filas.length) { ok({ ok: false, motivo: t('formato') }); return; }
+      if (typeof BOM === 'undefined' || !BOM.length) { ok({ ok: false, motivo: t('sinBom') }); return; }
+      var intentos = 0;
+      (function ir() {
+        if (S.ocupado && intentos++ < 20) { setTimeout(ir, 500); return; } // espera si el Pulp Tray está calculando
+        S.fc = fc; S.nombre = nombre || ''; S.desde = null; S.res = null; H.compId = '';
+        if ($('ptCaja') && !$('ptRes')) { try { marco(); } catch (e) {} }
+        correr(false, true).then(function () {
+          var n = (S.res && S.res.grupos) ? S.res.grupos.length : 0;
+          ok(S.res ? { ok: true, n: n } : { ok: false, motivo: t('error') });
+        }, function (e) { ok({ ok: false, motivo: (e && e.message) ? e.message : String(e) }); });
+      })();
+    });
   }
   function asignar(code, sm) {
     if (!sm) return;
@@ -918,6 +950,7 @@
   window.ptAsignar = asignar; window.ptToggleDesc = toggleDesc; window.ptDesde = cambiarDesde; window.ptExcel = function () { excel(); };
   window.ptDeshacerNA = deshacerNA;
   window.ptFijar = fijar; window.ptComparar = compararCon;
+  window.ptDesdeForecast = desdeForecast;
   window.ptEnviar = enviarReporte; window.ptDestinatarios = destinatarios;
   window.__ptCore = { leerForecast: leerForecast, calcular: calcular, margen: margen }; // para pruebas
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ponerPestana); else ponerPestana();

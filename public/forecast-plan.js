@@ -16,8 +16,8 @@
   if (window.__fpCargado) return;
   window.__fpCargado = true;
   // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
-  var FP_VERSION = 'v2026.12.12-r10';
-  var FP_VERSION_NOTA = 'Remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  var FP_VERSION = 'v2026.12.12-r12';
+  var FP_VERSION_NOTA = 'Contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
   window.FP_VERSION = FP_VERSION;
   try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
@@ -224,7 +224,7 @@
 
   // ============================ CONFIGURACIÓN (este navegador) ============================
   var CFG_KEY = 'fpCfg_p4';
-  var CFG_DEF = { assyDia: 13000, dias: 5, rigN: 4, rigDia: 6000, zkDia: 8000, adel: 4,
+  var CFG_DEF = { assyDia: 13000, dias: 5, rigN: 4, rigDia: 6000, zkDia: 8000, adel: 4, cont: 1, palCont: 56, lbCont: 56130, otrosPal: -1, otrosLb: -1,
     zk: [{ on: true, bot: false }, { on: false, bot: true }, { on: false, bot: true }] };
   function leerCfg() {
     var c = JSON.parse(JSON.stringify(CFG_DEF));
@@ -578,7 +578,7 @@
   async function leerEnvio(ms, forzar) {
     var key = String(ms);
     if (!forzar && S._cs && S._cs.key === key && (Date.now() - S._cs.t) < 10 * 60000) return S._cs.d;
-    var por = { piso: { pn: {}, modelo: {} }, emb: { pn: {}, modelo: {} } }, vistos = {};
+    var por = { piso: { pn: {}, modelo: {} }, emb: { pn: {}, modelo: {} }, pisoPal: [] }, vistos = {};
     var tomar = function (id, d) {
       if (vistos[id]) return; vistos[id] = true;
       if (d.motivo === 'REMPLAZO') return;
@@ -588,6 +588,7 @@
       if (!enPiso && cr < ms) return;            // embarcada antes del corte: ya estaba en el SEA OH de Dallas
       var q = Number(d.quantity) || 0, b = enPiso ? por.piso : por.emb;
       b.pn[pn] = (b.pn[pn] || 0) + q;
+      if (enPiso && d.status !== 'QC_REJECTED') por.pisoPal.push({ modelo: norm(d.modelo), pn: pn, qty: q, lb: Number(d.peso_total_lb) || 0 }); // para el contenedor
       var m = norm(d.modelo); if (m) { b.modelo[m] = b.modelo[m] || {}; b.modelo[m][pn] = (b.modelo[m][pn] || 0) + q; }
     };
     try {
@@ -784,8 +785,8 @@
       '<div id="fpCapRig" style="margin-top:6px;font-weight:700"></div></div>' +
       '<div style="' + BOX + '"><div style="color:var(--text2);margin-bottom:4px">' + esc(t('zk')) + ' · ' + num('zkDia', cf.zkDia) + ' ' + esc(t('zkDia')) + '</div>' + zkHtml +
       '<div style="font-size:10px;color:var(--text2);margin-top:3px">' + esc(t('zk1Nota')) + '</div><div id="fpCapZk" style="margin-top:4px;font-weight:700"></div></div></div>' + FIN +
-      '<div id="fpMsg" style="display:none"></div><div id="fpCambios"></div><div id="fpRes"></div>';
-    pintarCap(); pintar(); pintarCambios();
+      '<div id="fpPulp"></div><div id="fpMsg" style="display:none"></div><div id="fpCambios"></div><div id="fpRes"></div>';
+    pintarCap(); pintar(); pintarCambios(); pintarPulp();
   }
   function nombreTxt() {
     if (!S.nombre) return '';
@@ -878,6 +879,7 @@
     var tarde = R.plan.filter(function (s) { return s.late > 0; });
     tarde.slice(0, 4).forEach(function (s) { al.push(t('alertLate')(wl(R, s.cov), fmt(s.late), s.lim === 'ASSY' ? t('limASSY') : t('limMedio'))); });
     if (tarde.length > 4) al.push(t('masSem')(tarde.length - 4));
+    try { var CTa = contenedor(R); if (CTa && CTa.pasa) al.push(ctx('alerta')(fmt(CTa.totPal), fmt(CTa.capPal), CTa.nec, fmt(CTa.totLb), fmt(CTa.capLb))); } catch (e) {}
     SECT.alert.r = al.length ? '<span style="color:#c62828;font-weight:700">' + esc(t('nAlertas')(al.length)) + '</span>' : '<span style="color:#0a7d35">' + esc(t('alertOk')) + '</span>';
     h += al.length ? '<div style="padding:.6rem .8rem;border-radius:8px;border:1px solid #c62828;background:rgba(255,68,68,.1);color:#b71c1c;line-height:1.7">' + al.map(esc).join('<br>') + '</div>'
       : '<div style="color:#0a7d35;font-weight:600">' + esc(t('alertOk')) + '</div>';
@@ -1070,7 +1072,7 @@
     // ---------- PO Balance (por familia) ----------
     var PO = poBalance(R), oc = t('oCols');
     h += SEC('po', '📄 ' + t('secPO') + ' — W' + isoWeek(lun0));
-    SECT.po.r = '<span style="color:#1565c0;font-weight:700">' + esc(t('resPO')(PO.lista.length, fmt(PO.lista.reduce(function (a, g) { return a + g.sem; }, 0)))) + '</span>';
+    SECT.po.r = '<span style="color:#1565c0;font-weight:700">' + esc(t('resPO')(PO.lista.length, fmt(PO.lista.reduce(function (a, g) { return a + g.sem; }, 0)))) + '</span>' + contResumenCorto(R);
     if (!PO.lista.length) h += '<div style="color:var(--text2)">' + esc(t('nadaPO')) + '</div>';
     else {
       var tt = { rem: 0, sem: 0, sig: 0, p1: 0, total: 0, pend: 0 };
@@ -1117,6 +1119,7 @@
       h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcelPO()">' + esc(t('excelPO')) + '</button><button class="btn btn-secondary btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }
+    h += seccionContenedor(R);
     cont.innerHTML = armar(h);
     aplicarFam(cont);
   }
@@ -1189,6 +1192,7 @@
       try { if (typeof db === 'undefined' || !db) throw new Error('db'); S.ship = await leerEnvio(S.desdeMs, forzar); }
       catch (e) { S.shipOk = false; S.ship = {}; }
       recalcLocal();
+      cargarContenedor(forzar).then(function () { pintar(); }, function () { pintar(); });
       if (nuevaCarga) { H.cargando = true; pintarCambios(); }
       var p = nuevaCarga ? guardarHist() : (H.lista ? Promise.resolve() : leerHist());
       p.then(function () { H.cargando = false; H.err = ''; pintar(); pintarCambios(); })
@@ -1197,6 +1201,180 @@
     } catch (e) { msg(t('error') + (e && e.message ? e.message : e), 'err'); }
     finally { S.ocupado = false; }
   }
+  // ---- Pulp Tray: se corre con el mismo Forecast (no se vuelve a cargar allá) ----
+  var PTX = {
+    es: { corre: '⏳ Actualizando Pulp Tray con este Forecast…', ok: function (n, a) { return '✅ Pulp Tray actualizado con este Forecast (' + a + ') · ' + n + ' modelos con Pulp Tray'; }, err: '⚠ No se pudo actualizar el Pulp Tray: ', na: 'ℹ La pestaña Pulp Tray no está disponible en esta página.', ir: 'Ver Pulp Tray →' },
+    en: { corre: '⏳ Updating Pulp Tray with this Forecast…', ok: function (n, a) { return '✅ Pulp Tray updated with this Forecast (' + a + ') · ' + n + ' models with Pulp Tray'; }, err: '⚠ Pulp Tray could not be updated: ', na: 'ℹ The Pulp Tray tab is not available on this page.', ir: 'View Pulp Tray →' },
+    ko: { corre: '⏳ 이 Forecast로 Pulp Tray 업데이트 중…', ok: function (n, a) { return '✅ 이 Forecast로 Pulp Tray 업데이트 완료 (' + a + ') · Pulp Tray 모델 ' + n + '개'; }, err: '⚠ Pulp Tray를 업데이트할 수 없습니다: ', na: 'ℹ 이 페이지에는 Pulp Tray 탭이 없습니다.', ir: 'Pulp Tray 보기 →' }
+  };
+  function ptx(k) { var l = 'es'; try { l = localStorage.getItem('autoChkLang') || 'es'; } catch (e) {} return (PTX[l] || PTX.es)[k]; }
+  function pintarPulp() {
+    var el = $('fpPulp'); if (!el) return; var P = S.pulp;
+    if (!P) { el.innerHTML = ''; return; }
+    var c = P.st === 'ok' ? ['#0a7d35', '#e8f5e9'] : P.st === 'corre' ? ['#1565c0', '#e3f2fd'] : ['#a85f00', '#fff4e0'];
+    var txt = P.st === 'ok' ? ptx('ok')(P.n, P.nombre) : P.st === 'corre' ? ptx('corre') : P.st === 'na' ? ptx('na') : ptx('err') + (P.motivo || '');
+    el.innerHTML = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:.6rem;padding:.45rem .7rem;border-radius:8px;font-weight:600;font-size:12px;color:' + c[0] + ';background:' + c[1] + ';border:1px solid ' + c[0] + '">' + esc(txt) + '</div>';
+  }
+  function pasarPulp(wb, nombre) {
+    try {
+      if (typeof window.ptDesdeForecast !== 'function') { S.pulp = { st: 'na' }; pintarPulp(); return; }
+      S.pulp = { st: 'corre', nombre: nombre }; pintarPulp();
+      window.ptDesdeForecast(wb, nombre).then(function (r) {
+        S.pulp = r && r.ok ? { st: 'ok', n: r.n, nombre: nombre } : { st: 'err', motivo: r && r.motivo, nombre: nombre }; pintarPulp();
+      }, function (e) { S.pulp = { st: 'err', motivo: e && e.message ? e.message : String(e) }; pintarPulp(); });
+    } catch (e) { S.pulp = { st: 'err', motivo: e && e.message ? e.message : String(e) }; pintarPulp(); } // nunca detiene el Plan Forecast
+  }
+  // ============================ CONTENEDOR (ShipQR: 53 ft, 56 pallets en doble estiba, 56,130 lb) ============================
+  // Solo lectura de ShipQR: maestro de empaque (piezas por caja × cajas por pallet), pallets en piso y el último embarque cerrado.
+  // Todo es ajustable en esta sección: contenedores por semana, pallets y peso por contenedor, y los pallets de Cross Pad / pre-kit P3.
+  var TARIMA_LB = 29.34;
+  var CTX = {
+    es: { sec: 'Contenedor de la semana (ShipQR)', cont: 'Contenedores por semana', palCont: 'Pallets por contenedor (doble estiba)', lbCont: 'Peso máx. por contenedor (lb)',
+      otros: 'Otros pallets (Cross Pad / pre-kit P3)', otrosLb: 'Peso de otros (lb)', auto: 'vacío = automático', autoDe: function (f) { return 'automático: último embarque cerrado' + (f ? ' (' + f + ')' : ''); },
+      cargando: '⏳ Leyendo empaque y embarques de ShipQR…', err: '⚠ No se pudo leer ShipQR: ', cols: ['Modelo', 'Code', 'Pzs semana', 'Pzs/caja', 'Cajas/pallet', 'Pzs/pallet', 'Pallets', 'Peso lb', 'Nota'],
+      piso: 'Pallets en piso (sin embarcar)', otrosR: 'Cross Pad / pre-kit P3 / otros', total: 'Total', cap: 'Capacidad', sinDato: 'sin dato de empaque', sinPeso: 'sin peso',
+      ok: function (a, b, c, d) { return '🚛 Cabe: ' + a + ' de ' + b + ' pallets · ' + c + ' de ' + d + ' lb'; },
+      alerta: function (a, b, n, c, d) { return '🚛 Se ocupa otro contenedor: ' + a + ' pallets (caben ' + b + ') · ' + c + ' lb (máx ' + d + ') → se necesitan ' + n + ' contenedores'; },
+      corto: function (a, b) { return ' · 🚛 ' + a + '/' + b + ' pallets'; }, nota: 'Pallets = piezas ÷ (pzs/caja × cajas/pallet), redondeado hacia arriba por modelo (un pallet incompleto ocupa un lugar). Peso = maestro de empaque + tarima 29.34 lb.',
+      sinDatoN: function (n) { return n + ' modelos sin dato de empaque en ShipQR (no se cuentan): captúralos en ShipQR → Maestro de empaque.'; } },
+    en: { sec: 'Weekly container (ShipQR)', cont: 'Containers per week', palCont: 'Pallets per container (double stack)', lbCont: 'Max weight per container (lb)',
+      otros: 'Other pallets (Cross Pad / P3 pre-kit)', otrosLb: 'Other weight (lb)', auto: 'empty = automatic', autoDe: function (f) { return 'automatic: last closed shipment' + (f ? ' (' + f + ')' : ''); },
+      cargando: '⏳ Reading ShipQR packaging and shipments…', err: '⚠ Could not read ShipQR: ', cols: ['Model', 'Code', 'Pcs week', 'Pcs/box', 'Boxes/pallet', 'Pcs/pallet', 'Pallets', 'Weight lb', 'Note'],
+      piso: 'Pallets on the floor (not shipped)', otrosR: 'Cross Pad / P3 pre-kit / other', total: 'Total', cap: 'Capacity', sinDato: 'no packaging data', sinPeso: 'no weight',
+      ok: function (a, b, c, d) { return '🚛 Fits: ' + a + ' of ' + b + ' pallets · ' + c + ' of ' + d + ' lb'; },
+      alerta: function (a, b, n, c, d) { return '🚛 Another container is needed: ' + a + ' pallets (' + b + ' fit) · ' + c + ' lb (max ' + d + ') → ' + n + ' containers needed'; },
+      corto: function (a, b) { return ' · 🚛 ' + a + '/' + b + ' pallets'; }, nota: 'Pallets = pieces ÷ (pcs/box × boxes/pallet), rounded up per model (a partial pallet takes a full spot). Weight = packaging master + 29.34 lb pallet.',
+      sinDatoN: function (n) { return n + ' models without packaging data in ShipQR (not counted): enter them in ShipQR → Packaging master.'; } },
+    ko: { sec: '주간 컨테이너 (ShipQR)', cont: '주당 컨테이너 수', palCont: '컨테이너당 팔레트 (2단 적재)', lbCont: '컨테이너당 최대 중량 (lb)',
+      otros: '기타 팔레트 (Cross Pad / P3 프리킷)', otrosLb: '기타 중량 (lb)', auto: '비우면 자동', autoDe: function (f) { return '자동: 마지막 마감 선적' + (f ? ' (' + f + ')' : ''); },
+      cargando: '⏳ ShipQR 포장 정보와 선적을 읽는 중…', err: '⚠ ShipQR를 읽을 수 없습니다: ', cols: ['모델', 'Code', '주간 수량', '박스당 수량', '팔레트당 박스', '팔레트당 수량', '팔레트', '중량 lb', '비고'],
+      piso: '현장 팔레트 (미선적)', otrosR: 'Cross Pad / P3 프리킷 / 기타', total: '합계', cap: '용량', sinDato: '포장 정보 없음', sinPeso: '중량 없음',
+      ok: function (a, b, c, d) { return '🚛 적재 가능: ' + a + ' / ' + b + ' 팔레트 · ' + c + ' / ' + d + ' lb'; },
+      alerta: function (a, b, n, c, d) { return '🚛 컨테이너 추가 필요: ' + a + ' 팔레트 (용량 ' + b + ') · ' + c + ' lb (최대 ' + d + ') → 컨테이너 ' + n + '대 필요'; },
+      corto: function (a, b) { return ' · 🚛 ' + a + '/' + b + ' 팔레트'; }, nota: '팔레트 = 수량 ÷ (박스당 수량 × 팔레트당 박스), 모델별 올림 (부분 팔레트도 한 자리). 중량 = 포장 마스터 + 팔레트 29.34 lb.',
+      sinDatoN: function (n) { return 'ShipQR에 포장 정보가 없는 모델 ' + n + '개 (계산 제외): ShipQR → 포장 마스터에 입력하세요.'; } }
+  };
+  function ctx(k) { var l = 'es'; try { l = localStorage.getItem('autoChkLang') || 'es'; } catch (e) {} return (CTX[l] || CTX.es)[k]; }
+  S.emp = S.emp || {}; S.ultEmb = null; S.contSt = '';
+  function empDe(sm, pn) { return S.emp[norm(sm) + '__' + norm(pn)] || S.emp[norm(sm)] || null; }
+  async function cargarContenedor(forzar) {
+    if (typeof db === 'undefined' || !db || !S.res) return;
+    if (!forzar && S._ctT && (Date.now() - S._ctT) < 10 * 60000 && S.contSt === 'ok' && !faltaEmp()) return;
+    S.contSt = 'cargando'; S.contErr = '';
+    try {
+      // 1) Maestro de empaque de ShipQR (misma llave que ShipQR: MODELO, o MODELO__PARTE para excepciones)
+      var llaves = {};
+      S.res.items.forEach(function (it) { if (it.smOk) { llaves[norm(it.sm)] = 1; llaves[norm(it.sm) + '__' + norm(it.code)] = 1; } });
+      try { poBalance(S.res).lista.forEach(function (g) { if (g.sm) { llaves[norm(g.sm)] = 1; if (g.codes[0]) llaves[norm(g.sm) + '__' + norm(g.codes[0])] = 1; } }); } catch (e) {}
+      ((S.ship && S.ship.pisoPal) || []).forEach(function (p) { if (p.modelo) { llaves[p.modelo] = 1; llaves[p.modelo + '__' + p.pn] = 1; } });
+      var porLeer = Object.keys(llaves).filter(function (k) { return forzar || !(k in S.emp); });
+      await Promise.all(porLeer.map(function (k) {
+        return db.collection('shipqr_empaque_master').doc(k).get().then(function (d) { var x = d.exists ? d.data() : null; S.emp[k] = (x && (x.pcsPorCaja || x.palletUnico)) ? x : null; }, function () {});
+      }));
+      // 2) Último embarque cerrado: sus pallets que no son Unit Box del plan (Cross Pad, pre-kit P3, otros)
+      var es = await db.collection('shipqr_embarques').where('status', '==', 'CLOSED').get();
+      var ult = null; es.forEach(function (d) { var x = d.data(), ms = x.closed_at && x.closed_at.toMillis ? x.closed_at.toMillis() : 0; if (!ult || ms > ult.ms) ult = { id: d.id, ms: ms, folio: x.folio || x.numero || '', lotes: x.lotes || [] }; });
+      if (ult) {
+        var pals = [], ids = ult.lotes.slice(), FP = firebase.firestore.FieldPath.documentId();
+        for (var i = 0; i < ids.length; i += 10) {
+          var sn = await db.collection('shipqr_pallets').where(FP, 'in', ids.slice(i, i + 10)).get();
+          sn.forEach(function (d) { var x = d.data(); if (x.status === 'QC_REJECTED') return; pals.push({ pn: norm(x.part_number), modelo: norm(x.modelo), qty: Number(x.quantity) || 0, lb: Number(x.peso_total_lb) || 0 }); });
+        }
+        ult.pallets = pals;
+      }
+      S.ultEmb = ult; S.contSt = 'ok'; S._ctT = Date.now();
+    } catch (e) { S.contSt = 'err'; S.contErr = e && e.message ? e.message : String(e); console.warn('[Plan Forecast] contenedor', e); }
+  }
+  function faltaEmp() {
+    try { return poBalance(S.res).lista.some(function (g) { return g.sem > 0 && g.sm && !(norm(g.sm) in S.emp); }); } catch (e) { return false; }
+  }
+  function pesoEmp(m, q) { // mismo cálculo que ShipQR (última caja parcial proporcional)
+    if (!m || !m.pcsPorCaja || !m.pesoCajaCompleta) return 0;
+    var cc = Math.floor(q / m.pcsPorCaja), resto = q - cc * m.pcsPorCaja;
+    return cc * m.pesoCajaCompleta + resto * (m.pesoCajaCompleta / m.pcsPorCaja);
+  }
+  function contenedor(R) {
+    if (!R) return null;
+    // Si entró un modelo nuevo al PO (ej. pendiente manual), se lee su empaque una sola vez y se vuelve a pintar
+    if (S.contSt === 'ok' && !S._ctLeyendo && faltaEmp()) { S._ctLeyendo = true; cargarContenedor(false).then(function () { S._ctLeyendo = false; pintar(); }, function () { S._ctLeyendo = false; }); }
+    var cf = S.cfg, PO = poBalance(R), filas = [], sinDato = 0, totPal = 0, totLb = 0;
+    PO.lista.forEach(function (g) {
+      if (!(g.sem > 0)) return;
+      var m = empDe(g.sm, g.codes[0]), f = { sm: g.sm, code: g.codes.join(', '), q: g.sem, pc: 0, cp: 0, pp: 0, pal: 0, lb: 0, nota: '' };
+      if (m && m.palletUnico) { f.pal = 1; f.lb = (m.pesoCajaCompleta || 0) + TARIMA_LB; }
+      else if (m && m.pcsPorCaja && m.cajasPorPallet) {
+        f.pc = m.pcsPorCaja; f.cp = m.cajasPorPallet; f.pp = f.pc * f.cp;
+        f.pal = Math.ceil(Math.ceil(f.q / f.pc) / f.cp); f.lb = pesoEmp(m, f.q) + f.pal * TARIMA_LB;
+        if (!m.pesoCajaCompleta) f.nota = ctx('sinPeso');
+      } else { f.nota = ctx('sinDato'); sinDato++; }
+      totPal += f.pal; totLb += f.lb; filas.push(f);
+    });
+    var codesPlan = {}; R.items.forEach(function (it) { codesPlan[it.code] = 1; });
+    var piso = { pal: 0, lb: 0 };
+    ((S.ship && S.ship.pisoPal) || []).forEach(function (p) {
+      piso.pal++; var m = empDe(p.modelo, p.pn);
+      piso.lb += p.lb > 0 ? p.lb : (pesoEmp(m, p.qty) + TARIMA_LB);
+    });
+    var otA = { pal: 0, lb: 0 };
+    if (S.ultEmb && S.ultEmb.pallets) S.ultEmb.pallets.forEach(function (p) { if (codesPlan[p.pn]) return; otA.pal++; otA.lb += p.lb > 0 ? p.lb : TARIMA_LB; });
+    var ot = { pal: Number(cf.otrosPal) >= 0 ? Number(cf.otrosPal) : otA.pal, lb: Number(cf.otrosLb) >= 0 ? Number(cf.otrosLb) : otA.lb, auto: !(Number(cf.otrosPal) >= 0), autoPal: otA.pal, autoLb: otA.lb };
+    totPal += piso.pal + ot.pal; totLb += piso.lb + ot.lb;
+    var nC = Math.max(1, Number(cf.cont) || 1), palC = Math.max(1, Number(cf.palCont) || 56), lbC = Math.max(1, Number(cf.lbCont) || 56130);
+    var capPal = nC * palC, capLb = nC * lbC, nec = Math.max(Math.ceil(totPal / palC), Math.ceil(totLb / lbC), 1);
+    return { filas: filas, piso: piso, ot: ot, totPal: totPal, totLb: Math.round(totLb), capPal: capPal, capLb: capLb, nec: nec, pasa: totPal > capPal || totLb > capLb, sinDato: sinDato };
+  }
+  function contResumenCorto(R) {
+    try { var C = contenedor(R); if (!C || S.contSt !== 'ok') return ''; return '<span style="color:' + (C.pasa ? '#c62828' : '#0a7d35') + ';font-weight:700">' + esc(ctx('corto')(fmt(C.totPal), fmt(C.capPal))) + '</span>'; } catch (e) { return ''; }
+  }
+  function seccionContenedor(R) {
+    var h = SEC('cont', '🚛 ' + ctx('sec')), C = null;
+    try { C = contenedor(R); } catch (e) { console.warn('[Plan Forecast] contenedor', e); }
+    var cf = S.cfg, nI = function (k, v, w, ph) { return '<input type="number" min="0" value="' + (v >= 0 ? v : '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' onchange="fpCont(\'' + k + '\',this.value)" style="' + INP + ';width:' + (w || 80) + 'px">'; };
+    var form = '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:.6rem;font-size:12px">' +
+      '<label>' + esc(ctx('cont')) + '<br>' + nI('cont', cf.cont, 60) + '</label>' +
+      '<label>' + esc(ctx('palCont')) + '<br>' + nI('palCont', cf.palCont, 70) + '</label>' +
+      '<label>' + esc(ctx('lbCont')) + '<br>' + nI('lbCont', cf.lbCont, 90) + '</label>' +
+      '<label>' + esc(ctx('otros')) + '<br>' + nI('otrosPal', cf.otrosPal, 70, C ? String(C.ot.autoPal) : '') + '</label>' +
+      '<label>' + esc(ctx('otrosLb')) + '<br>' + nI('otrosLb', cf.otrosLb, 90, C ? String(Math.round(C.ot.autoLb)) : '') + '</label>' +
+      '<span style="color:var(--text2)">' + esc(ctx('auto')) + (S.ultEmb ? ' · ' + esc(ctx('autoDe')(S.ultEmb.folio || new Date(S.ultEmb.ms).toLocaleDateString('es-MX'))) : '') + '</span></div>';
+    if (S.contSt === 'cargando' || (!S.contSt && !C)) { SECT.cont.r = esc(ctx('cargando')); return h + form + '<div style="color:var(--text2)">' + esc(ctx('cargando')) + '</div>' + FIN; }
+    if (S.contSt === 'err') { SECT.cont.r = '<span style="color:#a85f00">' + esc(ctx('err')) + '</span>'; return h + form + '<div style="color:#a85f00">' + esc(ctx('err') + S.contErr) + '</div>' + FIN; }
+    if (!C) return h + form + FIN;
+    var txt = C.pasa ? ctx('alerta')(fmt(C.totPal), fmt(C.capPal), C.nec, fmt(C.totLb), fmt(C.capLb)) : ctx('ok')(fmt(C.totPal), fmt(C.capPal), fmt(C.totLb), fmt(C.capLb));
+    var col = C.pasa ? ['#c62828', 'rgba(255,68,68,.1)'] : ['#0a7d35', '#e8f5e9'];
+    SECT.cont.r = '<span style="color:' + col[0] + ';font-weight:700">' + esc(txt) + '</span>';
+    h += form + '<div style="padding:.5rem .8rem;border-radius:8px;border:1px solid ' + col[0] + ';background:' + col[1] + ';color:' + col[0] + ';font-weight:700;margin-bottom:.5rem">' + esc(txt) + '</div>';
+    if (C.sinDato) h += '<div style="color:#a85f00;font-size:12px;margin-bottom:.4rem">' + esc(ctx('sinDatoN')(C.sinDato)) + '</div>';
+    var cols = ctx('cols');
+    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' + cols.map(function (x, i) { return '<th style="' + TH + (i < 2 || i === 8 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var td = function (v, ex) { return '<td style="' + TD + (ex || '') + '">' + v + '</td>'; };
+    C.filas.forEach(function (f) {
+      h += '<tr>' + td(esc(f.sm), ';text-align:left;font-weight:600') + td(esc(f.code), ';text-align:left') + td(fmt(f.q)) + td(f.pc ? fmt(f.pc) : '—') + td(f.cp ? fmt(f.cp) : '—') + td(f.pp ? fmt(f.pp) : '—') +
+        td(f.pal ? fmt(f.pal) : '—', ';font-weight:700;color:#1565c0') + td(f.lb ? fmt(f.lb) : '—') + td(esc(f.nota), ';text-align:left;color:#a85f00') + '</tr>';
+    });
+    h += '<tr>' + td(esc(ctx('piso')), ';text-align:left" colspan="6') + td(fmt(C.piso.pal), ';font-weight:700') + td(fmt(C.piso.lb)) + td('') + '</tr>';
+    h += '<tr>' + td(esc(ctx('otrosR')) + (C.ot.auto ? ' <span style="color:var(--text2)">(' + esc(ctx('autoDe')('')) + ')</span>' : ''), ';text-align:left" colspan="6') + td(fmt(C.ot.pal), ';font-weight:700') + td(fmt(C.ot.lb)) + td('') + '</tr>';
+    h += '<tr style="font-weight:700;background:#f1f4f8">' + td(esc(ctx('total')), ';text-align:left" colspan="6') + td(fmt(C.totPal), ';color:' + col[0]) + td(fmt(C.totLb), ';color:' + col[0]) + td('') + '</tr>';
+    h += '<tr style="color:var(--text2)">' + td(esc(ctx('cap')) + ' (' + (Number(cf.cont) || 1) + ' × ' + fmt(cf.palCont) + ' · ' + fmt(cf.lbCont) + ' lb)', ';text-align:left" colspan="6') + td(fmt(C.capPal)) + td(fmt(C.capLb)) + td('') + '</tr>';
+    h += '</tbody></table></div><div style="font-size:11px;color:var(--text2);margin-top:.4rem">' + esc(ctx('nota')) + '</div>';
+    return h + FIN;
+  }
+  function contAoa(C) {
+    var a = [ctx('cols')];
+    C.filas.forEach(function (f) { a.push([f.sm, f.code, f.q, f.pc || '', f.cp || '', f.pp || '', f.pal, Math.round(f.lb), f.nota]); });
+    a.push([ctx('piso'), '', '', '', '', '', C.piso.pal, Math.round(C.piso.lb), '']);
+    a.push([ctx('otrosR'), '', '', '', '', '', C.ot.pal, Math.round(C.ot.lb), C.ot.auto ? ctx('autoDe')(S.ultEmb ? S.ultEmb.folio : '') : '']);
+    a.push([ctx('total'), '', '', '', '', '', C.totPal, C.totLb, C.pasa ? ctx('alerta')(fmt(C.totPal), fmt(C.capPal), C.nec, fmt(C.totLb), fmt(C.capLb)) : '']);
+    a.push([ctx('cap'), '', '', '', '', '', C.capPal, C.capLb, '']);
+    return a;
+  }
+  function contCfg(k, v) { // vacío = automático (solo "otros"); el resto nunca baja de 1
+    var s0 = String(v == null ? '' : v).trim(), n = Number(s0);
+    if (k === 'otrosPal' || k === 'otrosLb') S.cfg[k] = (s0 === '' || !isFinite(n) || n < 0) ? -1 : n;
+    else S.cfg[k] = (isFinite(n) && n >= 1) ? n : CFG_DEF[k];
+    guardarCfg(); if (S.res) pintar();
+  }
+  window.fpCont = contCfg;
   function archivo(inp) {
     var f = inp.files && inp.files[0]; if (!f) return;
     var rd = new FileReader();
@@ -1208,6 +1386,7 @@
         if (!fc.filas.length) { msg(t('sinDatos'), 'err'); return; }
         S.fc = fc; S.nombre = f.name; S.cargadoMs = Date.now(); inp.value = ''; H.compId = '';
         correr(false, true);
+        pasarPulp(wb, f.name);
       } catch (e) { msg(t('error') + (e && e.message ? e.message : e), 'err'); }
     };
     rd.readAsArrayBuffer(f);
@@ -1265,6 +1444,7 @@
     var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 7, 2); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, w1, 'PO Balance');
     if (modo === 'po') { XLSX.writeFile(wb, 'PO Balance ' + wk + ' - ' + sello() + '.xlsx'); return; }
+    try { var CTx = contenedor(R); if (CTx) { var wc = XLSX.utils.aoa_to_sheet(contAoa(CTx)); estilos(wc, 9, 0); wc['!cols'] = [{ wch: 26 }, { wch: 14 }, { wch: 11 }, { wch: 9 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 11 }, { wch: 30 }]; XLSX.utils.book_append_sheet(wb, wc, 'Container'); } } catch (e) { console.warn('[Plan Forecast] Container', e); }
     var hd = ['Row Labels', 'Top Model', 'Description', 'SEA OH', 'ShipQR', 'Covered'].concat(R.semanas.map(function (w) { return 'W' + w; }), ['Carry-over', 'Total short']);
     var a2 = [hd];
     R.items.forEach(function (it) { a2.push([it.code, it.model, it.desc, it.oh, it.envio, it.cubierto].concat(it.q, [it.rem, it.faltaT])); });

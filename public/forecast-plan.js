@@ -15,6 +15,11 @@
   'use strict';
   if (window.__fpCargado) return;
   window.__fpCargado = true;
+  // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
+  var FP_VERSION = 'v2026.12.12-r10';
+  var FP_VERSION_NOTA = 'Remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  window.FP_VERSION = FP_VERSION;
+  try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
   var T = {
     es: {
@@ -757,7 +762,7 @@
     var dDesde = new Date(S.desdeMs || Date.now());
     $('fpCaja').innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:.7rem">' +
-      '<div style="font-size:16px;font-weight:700">' + esc(t('titulo')) + '</div>' + banderas() + '</div>' +
+      '<div style="font-size:16px;font-weight:700">' + esc(t('titulo')) + ' <span title="' + esc(FP_VERSION_NOTA) + '" style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#eef2f7;color:#1565c0;border:1px solid #cfd7e3;vertical-align:middle">' + FP_VERSION + '</span></div>' + banderas() + '</div>' +
       '<div style="padding:.5rem .7rem;border-radius:8px;background:rgba(77,166,255,.1);border:1px solid rgba(77,166,255,.35);color:#1565c0;margin-bottom:.8rem">' + esc(t('pasos')) + '</div>' +
       '<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.7rem">' +
       '<button class="btn btn-primary" onclick="document.getElementById(\'fpFile\').click()" style="font-size:14px;padding:9px 16px">' + esc(t('cargar')) + '</button>' +
@@ -1238,7 +1243,7 @@
     var wk = 'W' + isoWeek(masDias(sat, -5));
     // Mismo formato que lee "Cargar plan Excel": fila de títulos (PO Balance / Ship) arriba de las dos columnas QTY.
     // El renglón 1 solo informa (el lector busca el renglón con "Modelo").
-    var aoa = [['Plan Forecast ' + wk + ' · Forecast: ' + (S.nombre || '') + ' · Descargado: ' + fechaISO(ahora) + ' ' + p2(ahora.getHours()) + ':' + p2(ahora.getMinutes()), '', '', '', '', '', ''],
+    var aoa = [['Plan Forecast ' + FP_VERSION + ' · ' + wk + ' · Forecast: ' + (S.nombre || '') + ' · Descargado: ' + fechaISO(ahora) + ' ' + p2(ahora.getHours()) + ':' + p2(ahora.getMinutes()), '', '', '', '', '', ''],
       ['', '', 'PO Balance', 'Ship', '', '', ''], ['Modelo', 'Code', 'QTY', 'QTY', 'Prioridad', 'Fecha entrega', 'Familia']];
     PO.lista.forEach(function (g, i) { aoa.push([g.sm, g.codes[0] || '', Math.round(g.total), Math.round(g.sem), i + 1, fechaISO(sat), g.fam]); });
     return { aoa: aoa, n: PO.lista.length };

@@ -51,6 +51,12 @@
       imsEdad: function (m) { return 'Inventario IMS actualizado hace ' + m + ' min'; }, imsNunca: 'Inventario IMS sin sincronizar: presiona "Sync IMS" arriba y luego Recalcular',
       secPO: 'PO Balance de la semana (entra al flujo actual)',
       oCols: ['#', 'Familia / Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Pendiente plan anterior', 'Remanente', 'Esta semana (target)', 'Semana siguiente', 'Impresión P1 (2 semanas)', 'PO Balance total'],
+      cargarMan: '📂 PO Balance manual (transición)', manAyuda: 'Solo para comparar mientras dura la transición: no cambia el plan. Lee tu Excel manual (modelo, code, PO Balance, Ship, Diff, Issue).', manFormato: 'No encontré el formato del PO Balance manual (renglón con "modelo" y "code").',
+      secTrans: 'Transición: PO Balance manual vs Forecast', transNota: 'Solo compara, no cambia el plan. Pendiente manual = Diff (PO Balance − Ship). Archivo:', quitarMan: 'Quitar archivo manual',
+      resTrans: function (n, q) { return n + ' modelos · pendiente manual ' + q; }, resTransAl: function (a, b) { return a + ' con Forecast menor · ' + b + ' no vienen en el Forecast'; }, resTransOk: 'todo cuadra',
+      trCols: ['Modelo (manual)', 'Code', 'PO Balance', 'Ship', 'Pendiente (Diff)', 'Issue', 'Forecast esta semana', 'Forecast 2 semanas', 'Estado'],
+      trOk: '✅ Lo cubre esta semana', trDos: '🟦 Lo cubre en 2 semanas', trMenos: '⚠ Forecast pide menos (Dallas ya no lo necesita)', trNo: '❌ No viene en el Forecast', trSin: '— Sin pendiente',
+      pendTitMan: 'De tu PO Balance manual: Diff (PO Balance − Ship), con su Issue.',
       enPiso: 'En piso', embarcado: 'Embarcado', emb: 'Emb.',
       pendTit: 'Plan cargado hoy en el Simulador: target − producido (ShipQR). Si Dallas todavía lo necesita, ya viene incluido en "Esta semana".',
       variantes: function (n) { return n + ' variante' + (n === 1 ? '' : 's'); },
@@ -103,6 +109,12 @@
       imsEdad: function (m) { return 'IMS inventory updated ' + m + ' min ago'; }, imsNunca: 'IMS inventory not synced: press "Sync IMS" above, then Recalculate',
       secPO: 'PO Balance of the week (goes into the current flow)',
       oCols: ['#', 'Family / Top Model', 'Code(s)', 'Most urgent Dallas week', 'Pending previous plan', 'Carry-over', 'This week (target)', 'Next week', 'P1 printing (2 weeks)', 'Total PO Balance'],
+      cargarMan: '📂 Manual PO Balance (transition)', manAyuda: 'Only to compare during the transition: it does not change the plan. Reads your manual Excel (model, code, PO Balance, Ship, Diff, Issue).', manFormato: 'Manual PO Balance format not found (row with "modelo" and "code").',
+      secTrans: 'Transition: manual PO Balance vs Forecast', transNota: 'Compare only, does not change the plan. Manual pending = Diff (PO Balance − Ship). File:', quitarMan: 'Remove manual file',
+      resTrans: function (n, q) { return n + ' models · manual pending ' + q; }, resTransAl: function (a, b) { return a + ' with lower Forecast · ' + b + ' not in the Forecast'; }, resTransOk: 'all matches',
+      trCols: ['Model (manual)', 'Code', 'PO Balance', 'Ship', 'Pending (Diff)', 'Issue', 'Forecast this week', 'Forecast 2 weeks', 'Status'],
+      trOk: '✅ Covered this week', trDos: '🟦 Covered in 2 weeks', trMenos: '⚠ Forecast asks less (Dallas no longer needs it)', trNo: '❌ Not in the Forecast', trSin: '— No pending',
+      pendTitMan: 'From your manual PO Balance: Diff (PO Balance − Ship), with its Issue.',
       enPiso: 'On floor', embarcado: 'Shipped', emb: 'Shp.',
       pendTit: 'Plan loaded today in the Simulator: target − produced (ShipQR). If Dallas still needs it, it is already included in "This week".',
       variantes: function (n) { return n + ' variant' + (n === 1 ? '' : 's'); },
@@ -155,6 +167,12 @@
       imsEdad: function (m) { return 'IMS 재고 ' + m + '분 전 업데이트'; }, imsNunca: 'IMS 재고 동기화 안 됨: 위의 "Sync IMS"를 누른 후 다시 계산하세요',
       secPO: '이번 주 PO Balance (기존 흐름으로 들어감)',
       oCols: ['#', '패밀리 / Top Model', '코드', '가장 급한 달라스 주차', '이전 계획 미완료', '이월', '이번 주 (목표)', '다음 주', 'P1 인쇄 (2주)', 'PO Balance 합계'],
+      cargarMan: '📂 수동 PO Balance (전환기)', manAyuda: '전환 기간 비교용이며 계획은 바뀌지 않습니다. 수동 엑셀(모델, 코드, PO Balance, Ship, Diff, Issue)을 읽습니다.', manFormato: '수동 PO Balance 형식을 찾지 못했습니다 ("modelo"와 "code" 행).',
+      secTrans: '전환기: 수동 PO Balance vs Forecast', transNota: '비교만 하며 계획은 바뀌지 않습니다. 수동 미완료 = Diff (PO Balance − Ship). 파일:', quitarMan: '수동 파일 제거',
+      resTrans: function (n, q) { return n + '개 모델 · 수동 미완료 ' + q; }, resTransAl: function (a, b) { return 'Forecast가 더 적음 ' + a + ' · Forecast에 없음 ' + b; }, resTransOk: '모두 일치',
+      trCols: ['모델 (수동)', '코드', 'PO Balance', 'Ship', '미완료 (Diff)', 'Issue', 'Forecast 이번 주', 'Forecast 2주', '상태'],
+      trOk: '✅ 이번 주에 커버', trDos: '🟦 2주 내 커버', trMenos: '⚠ Forecast 요청이 더 적음 (달라스 불필요)', trNo: '❌ Forecast에 없음', trSin: '— 미완료 없음',
+      pendTitMan: '수동 PO Balance 기준: Diff (PO Balance − Ship), Issue 포함.',
       enPiso: '현장', embarcado: '출하', emb: '출하',
       pendTit: '현재 시뮬레이터에 로드된 계획: 목표 − 생산(ShipQR). 달라스가 아직 필요하면 "이번 주"에 이미 포함되어 있습니다.',
       variantes: function (n) { return n + '개 모델'; },
@@ -200,7 +218,7 @@
   function guardarCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(S.cfg)); } catch (e) {} }
 
   var S = { fc: null, nombre: '', cargadoMs: 0, ship: null, shipOk: true, res: null, ocupado: false, cfg: leerCfg(),
-    planSatMs: 0, desdeMs: 0, desdeManual: false, _cs: null };
+    planSatMs: 0, desdeMs: 0, desdeManual: false, _cs: null, man: manualGuardado() };
   var H = { lista: null, compId: '', cargando: false, err: '' };
 
   // ============================ FECHAS / SEMANAS ============================
@@ -279,6 +297,29 @@
 
   // Familia = nombre del modelo (SM-F976UZKAATT → F976)
   function familia(model) { var m = /^SM-([A-Z]+\d{3,4})/.exec(norm(model)); return m ? m[1] : (norm(model).slice(0, 7) || '?'); }
+
+  // ============================ TRANSICIÓN: PO Balance manual (solo comparar) ============================
+  // Lee el formato manual: renglón con "modelo" y "code", dos columnas QTY (títulos arriba: "PO Balance" / "Ship ..."), opcional "Diff" e "Issue".
+  var MAN_KEY = 'fpManual_p4';
+  function leerManual(wb) {
+    var ws = wb.Sheets[wb.SheetNames[0]], a = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+    var h = -1; for (var r = 0; r < Math.min(a.length, 30); r++) { var row = (a[r] || []).map(function (c) { return norm(c); }); if (row.indexOf('MODELO') >= 0 || row.indexOf('MODEL') >= 0) { h = r; break; } }
+    if (h < 0) return null;
+    var enc = a[h].map(function (c) { return norm(c); }), tit = h > 0 ? (a[h - 1] || []).map(function (c) { return norm(c); }) : [];
+    var cM = enc.indexOf('MODELO') >= 0 ? enc.indexOf('MODELO') : enc.indexOf('MODEL'), cC = enc.indexOf('CODE'), cD = enc.indexOf('DIFF'), cI = enc.indexOf('ISSUE');
+    var qs = []; enc.forEach(function (x, i) { if (x === 'QTY' || x === 'TARGET' || x === 'CANTIDAD') qs.push(i); });
+    var cPO = qs.filter(function (i) { return /PO|BALANCE/.test(tit[i] || ''); })[0], cSh = qs.filter(function (i) { return /SHIP|ENV/.test(tit[i] || ''); })[0];
+    if (cPO === undefined) cPO = qs[0]; if (cSh === undefined) cSh = qs[1];
+    var num = function (x) { var n = Number(x); return isFinite(n) ? n : 0; }, filas = [];
+    for (var r2 = h + 1; r2 < a.length; r2++) {
+      var w = a[r2] || [], m = norm(w[cM]); if (!m) continue;
+      var po = cPO !== undefined ? num(w[cPO]) : 0, sh = cSh !== undefined ? num(w[cSh]) : 0;
+      var df = (cD >= 0 && w[cD] != null && w[cD] !== '') ? num(w[cD]) : Math.max(0, po - sh);
+      filas.push({ modelo: m, code: cC >= 0 ? norm(w[cC]) : '', po: po, ship: sh, diff: df, issue: cI >= 0 && w[cI] != null ? String(w[cI]).trim() : '' });
+    }
+    return filas.length ? { filas: filas } : null;
+  }
+  function manualGuardado() { try { return JSON.parse(localStorage.getItem(MAN_KEY) || 'null'); } catch (e) { return null; } }
 
   // ============================ MODELO DEL BOM ============================
   function resolverSm(code, model) {
@@ -686,6 +727,8 @@
       '<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.7rem">' +
       '<button class="btn btn-primary" onclick="document.getElementById(\'fpFile\').click()" style="font-size:14px;padding:9px 16px">' + esc(t('cargar')) + '</button>' +
       '<input id="fpFile" type="file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="fpArchivo(this)">' +
+      '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'fpFileMan\').click()" title="' + esc(t('manAyuda')) + '">' + esc(t('cargarMan')) + (S.man ? ' ✓' : '') + '</button>' +
+      '<input id="fpFileMan" type="file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="fpArchivoMan(this)">' +
       '<button class="btn btn-secondary btn-sm" onclick="fpRecalcular()">' + esc(t('recalc')) + '</button>' +
       '<button class="btn btn-success btn-sm" onclick="fpExcelPO()">' + esc(t('excelPO')) + '</button>' +
       '<button class="btn btn-secondary btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
@@ -732,7 +775,7 @@
   }
   function seccion(txt) { return '<div style="font-size:14px;font-weight:700;margin:1.1rem 0 .45rem">' + esc(txt) + '</div>'; }
   // ---- Secciones plegables: se recuerda cuáles dejó abiertas (este navegador) ----
-  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, p1: false, mat: false, po: true };
+  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, p1: false, mat: false, trans: true, po: true };
   function abierto(id) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); if (g[id] !== undefined) return !!g[id]; } catch (e) {} return !!ABR_DEF[id]; }
   function toggle(id, v) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); g[id] = !!v; localStorage.setItem(ABR_KEY, JSON.stringify(g)); } catch (e) {} }
   function det(id, titulo, resumen) {
@@ -749,7 +792,7 @@
     for (var i = 1; i < p.length; i += 2) { var id = p[i], x = SECT[id] || { t: id, r: '' }; out += det(id, x.t, x.r) + (p[i + 1] || '') + FIN; }
     return out;
   }
-  function celdaPend(g) { return '<td style="' + TD + (g.pend ? ';color:#a85f00;font-weight:600' : ';color:var(--text2)') + '" title="' + esc(t('pendTit')) + '">' + fmt(g.pend) + '</td>'; }
+  function celdaPend(g) { return '<td style="' + TD + (g.pend ? ';color:#a85f00;font-weight:600' : ';color:var(--text2)') + '" title="' + esc(S.man ? t('pendTitMan') : t('pendTit')) + '">' + fmt(g.pend) + (g.pendIssue ? '<div style="font-size:10px;font-weight:400">' + esc(g.pendIssue) + '</div>' : '') + '</td>'; }
   function celdaEnvio(it) {
     var D = S.shipDet || { piso: {}, emb: {} }, p = D.piso[it.code] || 0, e = D.emb[it.code] || 0;
     if (!it.envio) return '<td style="' + TD + ';color:var(--text2)">0</td>';
@@ -918,6 +961,32 @@
     h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('matNota')) + '</div>';
     if (M.ok) ['P3', 'P4', 'ALIBER'].forEach(function (pl) { h += '<div style="font-weight:700;margin:.6rem 0 .3rem">' + esc(pl) + '</div>' + tablaMat(M.plantas[pl] && M.plantas[pl].lista, false); });
 
+    // ---------- Transición: manual vs Forecast ----------
+    if (S.man) {
+      var POt = poBalance(R), porCode = {}, codesFc = {};
+      POt.lista.concat(POt.soloSig).forEach(function (g) { g.codes.forEach(function (c) { porCode[c] = g; }); });
+      S.fc.filas.forEach(function (f) { codesFc[f.code] = true; });
+      var cnt = { ok: 0, dos: 0, menos: 0, no: 0 }, tMan = 0, filasT = '';
+      S.man.filas.forEach(function (f) {
+        var g = porCode[f.code] || null, sem = g ? g.sem : 0, sig = g ? g.sig : 0, est, col;
+        tMan += f.diff;
+        if (!codesFc[f.code]) { est = t('trNo'); col = '#c62828'; cnt.no++; }
+        else if (!f.diff) { est = t('trSin'); col = 'var(--text2)'; }
+        else if (sem >= f.diff) { est = t('trOk'); col = '#0a7d35'; cnt.ok++; }
+        else if (sem + sig >= f.diff) { est = t('trDos'); col = '#1565c0'; cnt.dos++; }
+        else { est = t('trMenos'); col = '#a85f00'; cnt.menos++; }
+        filasT += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(f.modelo) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(f.code) + '</td>' +
+          '<td style="' + TD + '">' + fmt(f.po) + '</td><td style="' + TD + '">' + fmt(f.ship) + '</td><td style="' + TD + ';font-weight:700;color:#a85f00">' + fmt(f.diff) + '</td><td style="' + TD + ';text-align:left">' + esc(f.issue) + '</td>' +
+          '<td style="' + TD + ';color:#1565c0;font-weight:700">' + (g ? fmt(sem) : '—') + '</td><td style="' + TD + '">' + (g ? fmt(sem + sig) : '—') + '</td><td style="' + TD + ';text-align:left;font-weight:600;color:' + col + '">' + esc(est) + '</td></tr>';
+      });
+      h += SEC('trans', '🔁 ' + t('secTrans'));
+      SECT.trans.r = esc(t('resTrans')(S.man.filas.length, fmt(tMan))) + (cnt.menos || cnt.no ? ' · <span style="color:#c62828;font-weight:700">' + esc(t('resTransAl')(cnt.menos, cnt.no)) + '</span>' : ' · <span style="color:#0a7d35">' + esc(t('resTransOk')) + '</span>');
+      h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('transNota')) + ' <b>' + esc(S.man.nombre || '') + '</b> <a href="#" onclick="fpQuitarManual();return false" style="color:#c62828;margin-left:8px">' + esc(t('quitarMan')) + '</a></div>' +
+        '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
+        t('trCols').map(function (x, i) { return '<th style="' + TH + (i < 2 || i === 5 || i === 8 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + filasT +
+        '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('total')) + '</td><td style="' + TD + ';color:#a85f00">' + fmt(tMan) + '</td><td colspan="4" style="' + TD + '"></td></tr></tbody></table></div>';
+    }
+
     // ---------- PO Balance (por familia) ----------
     var PO = poBalance(R), oc = t('oCols');
     h += SEC('po', '📄 ' + t('secPO') + ' — W' + isoWeek(lun0));
@@ -926,6 +995,11 @@
     else {
       var tt = { rem: 0, sem: 0, sig: 0, p1: 0, total: 0, pend: 0 };
       // Pendiente del plan que hoy está cargado en el Simulador (target − producido de ShipQR, misma lectura del Simulador)
+      var pendMan = function (g) {
+        var x = { q: 0, issue: [] };
+        S.man.filas.forEach(function (f) { if ((f.code && g.codes.indexOf(f.code) >= 0) || f.modelo === norm(g.sm)) { x.q += f.diff; if (f.issue && f.diff && x.issue.indexOf(f.issue) < 0) x.issue.push(f.issue); } });
+        return x;
+      };
       var pendAnt = function (sm) {
         var tg = (typeof simTargetsPorModelo !== 'undefined' && simTargetsPorModelo[sm]) || 0; if (!tg) return 0;
         var c = window._cacheShipqr && window._cacheShipqr.d && window._cacheShipqr.d[sm];
@@ -936,7 +1010,7 @@
       var ordenF = [], porF = {};
       PO.lista.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
       PO.soloSig.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
-      var filasPO = []; ordenF.forEach(function (f) { porF[f].forEach(function (g) { g.pend = pendAnt(g.sm); filasPO.push(g); }); });
+      var filasPO = []; ordenF.forEach(function (f) { porF[f].forEach(function (g) { if (S.man) { var pm = pendMan(g); g.pend = pm.q; g.pendIssue = pm.issue.join(', '); } else { g.pend = pendAnt(g.sm); g.pendIssue = ''; } filasPO.push(g); }); });
       var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.pend = (f.pend || 0) + g.pend; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
       h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
         oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '"' + (i === 4 ? ' title="' + esc(t('pendTit')) + '"' : '') + '>' + esc(x) + (i === 4 ? ' ⓘ' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -1159,6 +1233,23 @@
     }, 50);
   }
 
+  function archivoMan(inp) {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function (ev) {
+      try {
+        var m = leerManual(XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true }));
+        inp.value = '';
+        if (!m) { msg(t('manFormato'), 'err'); return; }
+        m.nombre = f.name; m.ms = Date.now(); S.man = m;
+        try { localStorage.setItem(MAN_KEY, JSON.stringify(m)); } catch (e) {}
+        marco(); if (S.fc) correr(false);
+      } catch (e) { msg(t('error') + (e && e.message ? e.message : e), 'err'); }
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  function quitarManual() { S.man = null; try { localStorage.removeItem(MAN_KEY); } catch (e) {} marco(); if (S.fc) correr(false); }
+  window.fpArchivoMan = archivoMan; window.fpQuitarManual = quitarManual;
   window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
   window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
   window.fpToggle = toggle; window.fpExcel = function () { excel(); }; window.fpExcelPO = function () { excel('po'); }; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };

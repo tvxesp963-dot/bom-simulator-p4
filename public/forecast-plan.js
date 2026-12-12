@@ -57,6 +57,9 @@
       trCols: ['Modelo (manual)', 'Code', 'PO Balance', 'Ship', 'Pendiente (Diff)', 'Issue', 'Forecast esta semana', 'Forecast 2 semanas', 'Estado'],
       trOk: '✅ Lo cubre esta semana', trDos: '🟦 Lo cubre en 2 semanas', trMenos: '⚠ Forecast pide menos (Dallas ya no lo necesita)', trNo: '❌ No viene en el Forecast', trSin: '— Sin pendiente',
       pendTitMan: 'De tu PO Balance manual: Diff (PO Balance − Ship), con su Issue.',
+      famClic: 'Clic para abrir / cerrar la familia', abrirFam: 'Abrir todas las familias', cerrarFam: 'Cerrar todas las familias', agregarPO: 'Agregar al PO Balance', etiqManual: 'manual',
+      secHist: 'Historial de Forecast y PO Balance', resHist: function (a, b) { return a + ' Forecast guardados · ' + b + ' PO Balance generados'; }, histNota: 'Cada Forecast distinto que se carga queda guardado en Firebase (no se borra). Cada vez que presionas "Iniciar plan" se guarda el PO Balance generado.',
+      hCols: ['Cargado', 'Archivo', 'Por', 'Semanas', 'Códigos', 'Total Forecast', ''], actual: 'actual', compararCon: 'comparar contra este', histPO: 'PO Balance generados', hpCols: ['Fecha', 'Semana', 'Forecast', 'Modelos', 'Total semana', 'Por'],
       enPiso: 'En piso', embarcado: 'Embarcado', emb: 'Emb.',
       pendTit: 'Plan cargado hoy en el Simulador: target − producido (ShipQR). Si Dallas todavía lo necesita, ya viene incluido en "Esta semana".',
       variantes: function (n) { return n + ' variante' + (n === 1 ? '' : 's'); },
@@ -115,6 +118,9 @@
       trCols: ['Model (manual)', 'Code', 'PO Balance', 'Ship', 'Pending (Diff)', 'Issue', 'Forecast this week', 'Forecast 2 weeks', 'Status'],
       trOk: '✅ Covered this week', trDos: '🟦 Covered in 2 weeks', trMenos: '⚠ Forecast asks less (Dallas no longer needs it)', trNo: '❌ Not in the Forecast', trSin: '— No pending',
       pendTitMan: 'From your manual PO Balance: Diff (PO Balance − Ship), with its Issue.',
+      famClic: 'Click to open / close the family', abrirFam: 'Open all families', cerrarFam: 'Close all families', agregarPO: 'Add to PO Balance', etiqManual: 'manual',
+      secHist: 'Forecast and PO Balance history', resHist: function (a, b) { return a + ' Forecasts saved · ' + b + ' PO Balances generated'; }, histNota: 'Every different Forecast loaded is saved in Firebase (never deleted). Every time you press "Start plan" the generated PO Balance is saved.',
+      hCols: ['Loaded', 'File', 'By', 'Weeks', 'Codes', 'Forecast total', ''], actual: 'current', compararCon: 'compare against this', histPO: 'PO Balances generated', hpCols: ['Date', 'Week', 'Forecast', 'Models', 'Week total', 'By'],
       enPiso: 'On floor', embarcado: 'Shipped', emb: 'Shp.',
       pendTit: 'Plan loaded today in the Simulator: target − produced (ShipQR). If Dallas still needs it, it is already included in "This week".',
       variantes: function (n) { return n + ' variant' + (n === 1 ? '' : 's'); },
@@ -173,6 +179,9 @@
       trCols: ['모델 (수동)', '코드', 'PO Balance', 'Ship', '미완료 (Diff)', 'Issue', 'Forecast 이번 주', 'Forecast 2주', '상태'],
       trOk: '✅ 이번 주에 커버', trDos: '🟦 2주 내 커버', trMenos: '⚠ Forecast 요청이 더 적음 (달라스 불필요)', trNo: '❌ Forecast에 없음', trSin: '— 미완료 없음',
       pendTitMan: '수동 PO Balance 기준: Diff (PO Balance − Ship), Issue 포함.',
+      famClic: '클릭하여 패밀리 열기 / 닫기', abrirFam: '모든 패밀리 열기', cerrarFam: '모든 패밀리 닫기', agregarPO: 'PO Balance에 추가', etiqManual: '수동',
+      secHist: 'Forecast 및 PO Balance 이력', resHist: function (a, b) { return 'Forecast ' + a + '건 저장 · PO Balance ' + b + '건 생성'; }, histNota: '불러온 Forecast는 모두 Firebase에 저장됩니다 (삭제되지 않음). "계획 시작"을 누를 때마다 생성된 PO Balance가 저장됩니다.',
+      hCols: ['업로드', '파일', '사용자', '주차', '코드', 'Forecast 합계', ''], actual: '현재', compararCon: '이것과 비교', histPO: '생성된 PO Balance', hpCols: ['날짜', '주차', 'Forecast', '모델', '주간 합계', '사용자'],
       enPiso: '현장', embarcado: '출하', emb: '출하',
       pendTit: '현재 시뮬레이터에 로드된 계획: 목표 − 생산(ShipQR). 달라스가 아직 필요하면 "이번 주"에 이미 포함되어 있습니다.',
       variantes: function (n) { return n + '개 모델'; },
@@ -218,7 +227,7 @@
   function guardarCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(S.cfg)); } catch (e) {} }
 
   var S = { fc: null, nombre: '', cargadoMs: 0, ship: null, shipOk: true, res: null, ocupado: false, cfg: leerCfg(),
-    planSatMs: 0, desdeMs: 0, desdeManual: false, _cs: null, man: manualGuardado() };
+    planSatMs: 0, desdeMs: 0, desdeManual: false, _cs: null, man: manualGuardado(), extras: extrasGuardados() };
   var H = { lista: null, compId: '', cargando: false, err: '' };
 
   // ============================ FECHAS / SEMANAS ============================
@@ -296,7 +305,7 @@
   }
 
   // Familia = nombre del modelo (SM-F976UZKAATT → F976)
-  function familia(model) { var m = /^SM-([A-Z]+\d{3,4})/.exec(norm(model)); return m ? m[1] : (norm(model).slice(0, 7) || '?'); }
+  function familia(model) { var m = /^SM-([A-Z]+\d{3,4})/.exec(norm(model)); if (m) return m[1]; var w = norm(model).split(/[\s-]+/)[0]; return w || '?'; }
 
   // ============================ TRANSICIÓN: PO Balance manual (solo comparar) ============================
   // Lee el formato manual: renglón con "modelo" y "code", dos columnas QTY (títulos arriba: "PO Balance" / "Ship ..."), opcional "Diff" e "Issue".
@@ -319,6 +328,8 @@
     }
     return filas.length ? { filas: filas } : null;
   }
+  var EXT_KEY = 'fpExtras_p4';
+  function extrasGuardados() { try { return JSON.parse(localStorage.getItem(EXT_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function manualGuardado() { try { return JSON.parse(localStorage.getItem(MAN_KEY) || 'null'); } catch (e) { return null; } }
 
   // ============================ MODELO DEL BOM ============================
@@ -529,6 +540,14 @@
     lista.sort(function (a, b) { return (fp[a.fam] - fp[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.primero - b.primero) || (b.rem - a.rem) || (b.sem - a.sem); });
     var sig = orden.map(function (k) { return por[k]; }).filter(function (g) { return g.sem === 0 && g.sig > 0; });
     sig.forEach(function (g) { g.p1 = g.sig; });
+    // Transición: pendientes del PO Balance manual que NO vienen en el Forecast y que se marcaron "Agregar" → al final de la prioridad
+    if (S.man && S.extras) {
+      var enFc = {}; R.items.forEach(function (it) { enFc[it.code] = true; });
+      S.man.filas.forEach(function (f) {
+        if (!S.extras[f.code] || !(f.diff > 0) || enFc[f.code]) return;
+        lista.push({ sm: f.modelo, model: f.modelo, fam: familia(f.modelo), ok: true, codes: [f.code], rem: 0, sem: f.diff, sig: 0, p1: f.diff, total: f.diff, primero: 999, extra: true, issue: f.issue });
+      });
+    }
     return { lista: lista, soloSig: sig };
   }
 
@@ -586,7 +605,7 @@
   }
 
   // ============================ HISTORIAL (Firestore) ============================
-  var COL_HIST = 'forecast_plan_hist';
+  var COL_HIST = 'forecast_plan_hist', COL_PO = 'forecast_plan_po';
   function firma(fc) {
     var s = JSON.stringify([fc.semanas, fc.filas.map(function (f) { return [f.code, f.q, f.oh]; })]), h = 5381;
     for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
@@ -594,9 +613,9 @@
   }
   function leerHist() {
     if (typeof db === 'undefined' || !db) return Promise.resolve([]);
-    return db.collection(COL_HIST).orderBy('ms', 'desc').limit(10).get().then(function (snap) {
+    return db.collection(COL_HIST).orderBy('ms', 'desc').limit(50).get().then(function (snap) {
       H.lista = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
-      return H.lista;
+      return db.collection(COL_PO).orderBy('ms', 'desc').limit(20).get().then(function (s2) { H.po = s2.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); return H.lista; }, function () { return H.lista; });
     });
   }
   function guardarHist() {
@@ -775,7 +794,7 @@
   }
   function seccion(txt) { return '<div style="font-size:14px;font-weight:700;margin:1.1rem 0 .45rem">' + esc(txt) + '</div>'; }
   // ---- Secciones plegables: se recuerda cuáles dejó abiertas (este navegador) ----
-  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, p1: false, mat: false, trans: true, po: true };
+  var ABR_KEY = 'fpAbiertos_p4', ABR_DEF = { cfg: true, cambios: false, alert: true, fc: false, sub: false, plan: false, p1: false, mat: false, trans: true, hist: false, po: true };
   function abierto(id) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); if (g[id] !== undefined) return !!g[id]; } catch (e) {} return !!ABR_DEF[id]; }
   function toggle(id, v) { try { var g = JSON.parse(localStorage.getItem(ABR_KEY) || '{}'); g[id] = !!v; localStorage.setItem(ABR_KEY, JSON.stringify(g)); } catch (e) {} }
   function det(id, titulo, resumen) {
@@ -792,6 +811,24 @@
     for (var i = 1; i < p.length; i += 2) { var id = p[i], x = SECT[id] || { t: id, r: '' }; out += det(id, x.t, x.r) + (p[i + 1] || '') + FIN; }
     return out;
   }
+  // ---- Familias plegables (clic en el renglón de la familia); se recuerda en este navegador ----
+  var FAM_KEY = 'fpFamCerradas_p4';
+  function famCerr() { try { return JSON.parse(localStorage.getItem(FAM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function famHdr(tabla, fam) { return ' data-fh="' + tabla + '|' + esc(fam) + '" onclick="fpFam(\'' + tabla + '\',\'' + esc(fam) + '\')" title="' + esc(t('famClic')) + '"'; }
+  function famRow(tabla, fam) { return ' data-ft="' + tabla + '|' + esc(fam) + '"'; }
+  function famFlecha() { return '<span class="fpArr" style="display:inline-block;width:12px">▾</span> '; }
+  function aplicarFam(raiz) {
+    var c = famCerr(); raiz = raiz || document;
+    raiz.querySelectorAll('tr[data-ft]').forEach(function (r) { r.style.display = c[r.getAttribute('data-ft')] ? 'none' : ''; });
+    raiz.querySelectorAll('tr[data-fh]').forEach(function (r) { r.style.cursor = 'pointer'; var a = r.querySelector('.fpArr'); if (a) a.textContent = c[r.getAttribute('data-fh')] ? '▸' : '▾'; });
+  }
+  function fam(tabla, f) { var c = famCerr(), k = tabla + '|' + f; if (c[k]) delete c[k]; else c[k] = true; try { localStorage.setItem(FAM_KEY, JSON.stringify(c)); } catch (e) {} aplicarFam(); }
+  function famTodas(tabla, abrir) {
+    var c = famCerr();
+    document.querySelectorAll('tr[data-fh^="' + tabla + '|"]').forEach(function (r) { var k = r.getAttribute('data-fh'); if (abrir) delete c[k]; else c[k] = true; });
+    try { localStorage.setItem(FAM_KEY, JSON.stringify(c)); } catch (e) {} aplicarFam();
+  }
+  function botonesFam(tabla) { return '<div style="font-size:11px;margin:.2rem 0 .35rem"><a href="#" onclick="fpFamTodas(\'' + tabla + '\',true);return false" style="color:#1565c0">⊞ ' + esc(t('abrirFam')) + '</a> · <a href="#" onclick="fpFamTodas(\'' + tabla + '\',false);return false" style="color:#1565c0">⊟ ' + esc(t('cerrarFam')) + '</a></div>'; }
   function celdaPend(g) { return '<td style="' + TD + (g.pend ? ';color:#a85f00;font-weight:600' : ';color:var(--text2)') + '" title="' + esc(S.man ? t('pendTitMan') : t('pendTit')) + '">' + fmt(g.pend) + (g.pendIssue ? '<div style="font-size:10px;font-weight:400">' + esc(g.pendIssue) + '</div>' : '') + '</td>'; }
   function celdaEnvio(it) {
     var D = S.shipDet || { piso: {}, emb: {} }, p = D.piso[it.code] || 0, e = D.emb[it.code] || 0;
@@ -834,6 +871,7 @@
       [[C_OK, t('leyCub')], [C_PA, t('leyPar')], [C_NO, t('leyNo')]].map(function (x) { return '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;background:' + x[0] + '"></span>' + esc(x[1]) + '</span>'; }).join('') +
       '<span style="display:flex;gap:4px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;border:2px solid #c62828"></span>' + esc(t('leyRem')) + '</span><span>' + esc(t('leyCambio')) + '</span></div>';
     var fc = t('fCols');
+    h += botonesFam('fc');
     h += '<div style="overflow:auto;max-height:70vh;border:1px solid var(--border,#334);border-radius:8px"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
       fc.map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') +
       R.semanas.map(function (w, i) { return '<th style="' + TH + ';background:' + (i === R.kPlan ? 'rgba(77,166,255,.35)' : 'var(--bg2,#0f1424)') + ';color:#1565c0" title="' + (i === R.kPlan ? esc(t('estePlan')) : '') + '">W' + w + (i === R.kPlan ? ' ◀' : '') + '</th>'; }).join('') +
@@ -846,12 +884,12 @@
     listaFc.forEach(function (it) {
       if (it.fam !== famAntFc) {
         famAntFc = it.fam; var F = fsum[it.fam], ST = TD + ';background:rgba(21,101,192,.08);color:#1565c0;font-weight:700';
-        h += '<tr><td style="' + ST + ';text-align:left" colspan="3">▾ ' + esc(it.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td><td style="' + ST + '">' + fmt(F.oh) + '</td><td style="' + ST + '">' + fmt(F.env) + '</td><td style="' + ST + '">' + fmt(F.cub) + '</td>' +
+        h += '<tr' + famHdr('fc', it.fam) + '><td style="' + ST + ';text-align:left" colspan="3">' + famFlecha() + esc(it.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td><td style="' + ST + '">' + fmt(F.oh) + '</td><td style="' + ST + '">' + fmt(F.env) + '</td><td style="' + ST + '">' + fmt(F.cub) + '</td>' +
           F.q.map(function (v) { return '<td style="' + ST + '">' + fmt(v) + '</td>'; }).join('') + '<td style="' + ST + '">' + fmt(F.rem) + '</td><td style="' + ST + '">' + fmt(F.falta) + '</td><td style="' + ST + '"></td></tr>';
       }
       tot.oh += it.oh; tot.env += it.envio; tot.cub += it.cubierto; tot.rem += it.rem; tot.falta += it.faltaT;
       var pq = PM ? PM.m[it.code] : null, sube = 0, baja = 0;
-      h += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.code) + '</td><td style="' + TD + ';text-align:left">' + esc(it.model) + '</td>' +
+      h += '<tr' + famRow('fc', it.fam) + '><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.code) + '</td><td style="' + TD + ';text-align:left">' + esc(it.model) + '</td>' +
         '<td style="' + TD + ';text-align:left;color:var(--text2);max-width:220px;overflow:hidden;text-overflow:ellipsis" title="' + esc(it.desc) + '">' + esc(it.desc) + '</td>' +
         '<td style="' + TD + '">' + fmt(it.oh) + '</td>' + celdaEnvio(it) + '<td style="' + TD + ';font-weight:700">' + fmt(it.cubierto) + '</td>';
       it.q.forEach(function (v, i) {
@@ -943,8 +981,8 @@
         t('matCols').map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + (i === 3 ? ' W' + isoWeek(lun0) : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
       var famAnt = null;
       lista.forEach(function (x) {
-        if (esP1 && x.fams[0] !== famAnt) { famAnt = x.fams[0]; hh += '<tr><td colspan="7" style="' + TD + ';text-align:left;background:rgba(21,101,192,.08);color:#1565c0;font-weight:700">▾ ' + esc(x.fams.join(' / ')) + '</td></tr>'; }
-        hh += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(x.pn) + '</td><td style="' + TD + ';text-align:left">' + esc(x.desc) + '</td>' +
+        if (esP1 && x.fams[0] !== famAnt) { famAnt = x.fams[0]; hh += '<tr' + famHdr('p1', x.fams[0]) + '><td colspan="7" style="' + TD + ';text-align:left;background:rgba(21,101,192,.08);color:#1565c0;font-weight:700">' + famFlecha() + esc(x.fams.join(' / ')) + '</td></tr>'; }
+        hh += '<tr' + (esP1 ? famRow('p1', x.fams[0]) : '') + '><td style="' + TD + ';text-align:left;font-weight:600">' + esc(x.pn) + '</td><td style="' + TD + ';text-align:left">' + esc(x.desc) + '</td>' +
           '<td style="' + TD + ';text-align:left;color:var(--text2);white-space:normal;max-width:320px">' + esc(x.modelos.join(' · ')) + '</td>' +
           '<td style="' + TD + '">' + fmt(x.f0) + '</td><td style="' + TD + ';font-weight:700">' + fmt(x.f2) + '</td><td style="' + TD + '">' + fmt(x.inv) + '</td>' +
           '<td style="' + TD + ';font-weight:700;color:#a85f00">' + fmt(x.pedir) + '</td></tr>';
@@ -954,7 +992,7 @@
     var P1L = (M.plantas.P1 && M.plantas.P1.lista) || [];
     h += SEC('p1', '🖨 ' + t('secP1'));
     SECT.p1.r = !M.ok ? '<span style="color:#a85f00">' + esc(t('matErr')) + '</span>' : esc(t('resP1')(P1L.length, fmt(P1L.reduce(function (a, x) { return a + x.pedir; }, 0))));
-    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('p1Nota')) + '</div>' + (M.ok ? tablaMat(P1L, true) : '<div style="color:#a85f00">' + esc(t('matErr')) + '</div>');
+    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('p1Nota')) + '</div>' + (M.ok && P1L.length ? botonesFam('p1') : '') + (M.ok ? tablaMat(P1L, true) : '<div style="color:#a85f00">' + esc(t('matErr')) + '</div>');
     var otras = ['P3', 'P4', 'ALIBER'].filter(function (pl) { return M.plantas[pl] && M.plantas[pl].lista.length; });
     h += SEC('mat', '📦 ' + t('secMat'));
     SECT.mat.r = !M.ok ? '' : esc(otras.map(function (pl) { return pl + ': ' + M.plantas[pl].lista.length; }).join(' · ') || t('matOk'));
@@ -977,7 +1015,7 @@
         else { est = t('trMenos'); col = '#a85f00'; cnt.menos++; }
         filasT += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(f.modelo) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(f.code) + '</td>' +
           '<td style="' + TD + '">' + fmt(f.po) + '</td><td style="' + TD + '">' + fmt(f.ship) + '</td><td style="' + TD + ';font-weight:700;color:#a85f00">' + fmt(f.diff) + '</td><td style="' + TD + ';text-align:left">' + esc(f.issue) + '</td>' +
-          '<td style="' + TD + ';color:#1565c0;font-weight:700">' + (g ? fmt(sem) : '—') + '</td><td style="' + TD + '">' + (g ? fmt(sem + sig) : '—') + '</td><td style="' + TD + ';text-align:left;font-weight:600;color:' + col + '">' + esc(est) + '</td></tr>';
+          '<td style="' + TD + ';color:#1565c0;font-weight:700">' + (g ? fmt(sem) : '—') + '</td><td style="' + TD + '">' + (g ? fmt(sem + sig) : '—') + '</td><td style="' + TD + ';text-align:left;font-weight:600;color:' + col + '">' + esc(est) + ((!codesFc[f.code] && f.diff > 0) ? ' <label style="color:var(--text);font-weight:400;margin-left:6px"><input type="checkbox"' + (S.extras[f.code] ? ' checked' : '') + ' onchange="fpExtra(\'' + esc(f.code) + '\',this.checked)"> ' + esc(t('agregarPO')) + '</label>' : '') + '</td></tr>';
       });
       h += SEC('trans', '🔁 ' + t('secTrans'));
       SECT.trans.r = esc(t('resTrans')(S.man.filas.length, fmt(tMan))) + (cnt.menos || cnt.no ? ' · <span style="color:#c62828;font-weight:700">' + esc(t('resTransAl')(cnt.menos, cnt.no)) + '</span>' : ' · <span style="color:#0a7d35">' + esc(t('resTransOk')) + '</span>');
@@ -985,6 +1023,25 @@
         '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
         t('trCols').map(function (x, i) { return '<th style="' + TH + (i < 2 || i === 5 || i === 8 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + filasT +
         '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('total')) + '</td><td style="' + TD + ';color:#a85f00">' + fmt(tMan) + '</td><td colspan="4" style="' + TD + '"></td></tr></tbody></table></div>';
+    }
+
+    // ---------- Historial ----------
+    var HL = H.lista || [], fmS = S.fc ? firma(S.fc) : '';
+    h += SEC('hist', '🗂 ' + t('secHist'));
+    SECT.hist.r = esc(t('resHist')(HL.length, (H.po || []).length));
+    h += '<div style="font-size:11px;color:var(--text2);margin-bottom:.4rem">' + esc(t('histNota')) + '</div>';
+    if (HL.length) {
+      h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' + t('hCols').map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        HL.map(function (x) {
+          var d = new Date(x.ms), sem = (x.semanas || []), tot = (x.filas || []).reduce(function (a, f) { return a + suma((f.q || []).map(Number)); }, 0), act = x.firma === fmS;
+          return '<tr' + (act ? ' style="background:rgba(21,101,192,.08)"' : '') + '><td style="' + TD + ';text-align:left">' + esc(d.toLocaleDateString('es-MX') + ' ' + d.toTimeString().slice(0, 5)) + '</td><td style="' + TD + ';text-align:left;font-weight:600">' + esc(x.nombre || '') + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(x.por || '') + '</td>' +
+            '<td style="' + TD + '">' + (sem.length ? 'W' + sem[0] + '–W' + sem[sem.length - 1] : '') + '</td><td style="' + TD + '">' + fmt((x.filas || []).length) + '</td><td style="' + TD + '">' + fmt(tot) + '</td>' +
+            '<td style="' + TD + '">' + (act ? '<b style="color:#1565c0">' + esc(t('actual')) + '</b>' : '<a href="#" onclick="fpComparar(\'' + esc(x.id) + '\');return false" style="color:#1565c0">' + esc(t('compararCon')) + '</a>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    if ((H.po || []).length) {
+      h += '<div style="font-weight:700;margin:.7rem 0 .3rem">' + esc(t('histPO')) + '</div><div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' + t('hpCols').map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        H.po.map(function (x) { var d = new Date(x.ms); return '<tr><td style="' + TD + ';text-align:left">' + esc(d.toLocaleDateString('es-MX') + ' ' + d.toTimeString().slice(0, 5)) + '</td><td style="' + TD + ';text-align:left;font-weight:600">' + esc(x.semana || '') + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(x.forecast || '') + '</td><td style="' + TD + '">' + fmt((x.filas || []).length) + '</td><td style="' + TD + '">' + fmt((x.filas || []).reduce(function (a, f) { return a + (Number(f.sem) || 0); }, 0)) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(x.por || '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     }
 
     // ---------- PO Balance (por familia) ----------
@@ -1014,21 +1071,22 @@
       var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.pend = (f.pend || 0) + g.pend; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
       h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
         oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '"' + (i === 4 ? ' title="' + esc(t('pendTit')) + '"' : '') + '>' + esc(x) + (i === 4 ? ' ⓘ' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+      h += botonesFam('po');
       var famAnt = null, num = 0;
       filasPO.forEach(function (g) {
         var esSig = g.sem === 0;
         if (g.fam !== famAnt) {
           famAnt = g.fam; var F = sumaFam[g.fam];
-          h += '<tr style="background:rgba(21,101,192,.08);font-weight:700;color:#1565c0"><td style="' + TD + '"></td><td style="' + TD + ';text-align:left" colspan="2">▾ ' + esc(g.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td>' +
+          h += '<tr' + famHdr('po', g.fam) + ' style="background:rgba(21,101,192,.08);font-weight:700;color:#1565c0"><td style="' + TD + '"></td><td style="' + TD + ';text-align:left" colspan="2">' + famFlecha() + esc(g.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td>' +
             '<td style="' + TD + ';text-align:left">' + wl(R, F.prim) + '</td><td style="' + TD + '">' + fmt(F.pend) + '</td><td style="' + TD + '">' + fmt(F.rem) + '</td><td style="' + TD + '">' + fmt(F.sem) + '</td><td style="' + TD + '">' + fmt(F.sig) + '</td><td style="' + TD + '">' + fmt(F.p1) + '</td><td style="' + TD + '">' + fmt(F.total) + '</td></tr>';
         }
         tt.pend += g.pend; tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.p1 += g.p1; tt.total += g.total;
         if (esSig) {
-          h += '<tr style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left;padding-left:18px">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td>' + celdaPend(g) + '<td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+          h += '<tr' + famRow('po', g.fam) + ' style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left;padding-left:18px">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td>' + celdaPend(g) + '<td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
           return;
         }
         num++;
-        h += '<tr><td style="' + TD + '">' + num + '</td><td style="' + TD + ';text-align:left;font-weight:600;padding-left:18px' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
+        h += '<tr' + famRow('po', g.fam) + '><td style="' + TD + '">' + num + '</td><td style="' + TD + ';text-align:left;font-weight:600;padding-left:18px' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + (g.extra ? ' <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(255,170,0,.25);color:#a85f00">' + esc(t('etiqManual')) + '</span>' : '') + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
           '<td style="' + TD + ';text-align:left">' + wl(R, g.primero) + '</td>' + celdaPend(g) + '<td style="' + TD + (g.rem ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(g.rem) + '</td>' +
           '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
       });
@@ -1037,6 +1095,7 @@
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }
     cont.innerHTML = armar(h);
+    aplicarFam(cont);
   }
 
   function pintarCambios() {
@@ -1217,6 +1276,11 @@
     var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     var file = new File([buf], nombre, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     var marcaMs = Date.now();
+    try {
+      var POg = poBalance(S.res), u = (typeof currentUser !== 'undefined' && currentUser && currentUser.email) ? currentUser.email : '';
+      if (typeof db !== 'undefined' && db) db.collection(COL_PO).add({ ms: marcaMs, semana: wk, forecast: S.nombre || '', por: u, archivo: nombre,
+        filas: POg.lista.map(function (g, i) { return { prioridad: i + 1, sm: g.sm, codes: g.codes, fam: g.fam, sem: Math.round(g.sem), sig: Math.round(g.sig), total: Math.round(g.total), extra: !!g.extra }; }) }).catch(function (e) { console.warn('[Plan Forecast] guardar PO', e); });
+    } catch (e) { console.warn('[Plan Forecast] guardar PO', e); }
     cargarPlanMultiExcel(file);
     // Al terminar de leer, "Producción cuenta desde" = ahora (lo ya enviado ya se restó aquí con SEA OH + ShipQR)
     var intentos = 0, tm = setInterval(function () {
@@ -1250,6 +1314,8 @@
   }
   function quitarManual() { S.man = null; try { localStorage.removeItem(MAN_KEY); } catch (e) {} marco(); if (S.fc) correr(false); }
   window.fpArchivoMan = archivoMan; window.fpQuitarManual = quitarManual;
+  window.fpFam = fam; window.fpFamTodas = famTodas;
+  window.fpExtra = function (code, v) { if (v) S.extras[code] = true; else delete S.extras[code]; try { localStorage.setItem(EXT_KEY, JSON.stringify(S.extras)); } catch (e) {} pintar(); };
   window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
   window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
   window.fpToggle = toggle; window.fpExcel = function () { excel(); }; window.fpExcelPO = function () { excel('po'); }; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };

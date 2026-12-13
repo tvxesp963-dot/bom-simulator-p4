@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.12-r1'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.12-r2'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -339,6 +339,16 @@
       '<div style="font-size:10px;color:var(--text2)">' + esc(sub) + '</div></div>';
   }
 
+  // ---- Plegables: recuerda en este navegador qué partes dejaste abiertas ----
+  var ABI_KEY = 'ptAbiertos';
+  function abiertos() { try { return JSON.parse(localStorage.getItem(ABI_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function ptToggle(el) { var a = abiertos(); a[el.getAttribute('data-k')] = el.open; try { localStorage.setItem(ABI_KEY, JSON.stringify(a)); } catch (e) {} }
+  function ptTodos(abrir) {
+    var a = abiertos();
+    document.querySelectorAll('#ptRes details[data-k]').forEach(function (d) { d.open = !!abrir; a[d.getAttribute('data-k')] = !!abrir; });
+    try { localStorage.setItem(ABI_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+  window.ptToggle = ptToggle; window.ptTodos = ptTodos;
   function pintar() {
     var cont = $('ptRes'); if (!cont) return;
     if (!S.res) { cont.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text2)">' + esc(t('vacio')) + '</div>'; return; }
@@ -354,12 +364,16 @@
     // semanas con demanda
     var act = []; R.semanas.forEach(function (s, w) { if (R.grupos.some(function (g) { return g.fc[w] > 0; })) act.push(w); });
 
+    var AB = abiertos();
+    if (R.grupos.length) h += '<div style="font-size:12px;margin:.4rem 0"><a href="#" onclick="ptTodos(true);return false" style="color:#4da6ff">⊞ ' + esc(lang() === 'en' ? 'Open all' : lang() === 'ko' ? '모두 펼치기' : 'Abrir todos') + '</a> · <a href="#" onclick="ptTodos(false);return false" style="color:#4da6ff">⊟ ' + esc(lang() === 'en' ? 'Close all' : lang() === 'ko' ? '모두 접기' : 'Cerrar todos') + '</a></div>';
     R.grupos.forEach(function (g) {
-      h += '<div style="margin:.9rem 0 .3rem;display:flex;gap:.8rem;flex-wrap:wrap;align-items:baseline">' +
+      h += '<details data-k="' + esc(g.pn) + '" ontoggle="ptToggle(this)"' + (AB[g.pn] ? ' open' : '') + ' style="margin:.35rem 0;padding:.3rem .7rem;border-radius:8px;border:1px solid var(--border,#334)">' +
+        '<summary style="cursor:pointer;list-style:revert">' +
+        '<div style="display:inline-flex;gap:.8rem;flex-wrap:wrap;align-items:baseline">' +
         '<b style="font-size:14px">' + esc(g.pn) + '</b><span style="color:var(--text2)">' + esc(g.desc) + '</span>' +
         '<span style="color:var(--text2)">' + esc(t('inv')) + ': <b style="color:var(--text)">' + fmt(g.inv) + '</b></span>' +
         '<span style="font-weight:700;color:' + (g.falta > 0 ? '#ff4444' : '#00e676') + '">' + (g.falta > 0 ? esc(t('falta')) + ' ' + fmt(g.falta) : esc(t('ok'))) + '</span></div>' +
-        '<div style="font-size:11px;color:var(--text2);margin-bottom:.3rem">' + esc(t('usadoEn')) + ': ' + esc(g.modelos.join(', ')) + '</div>' +
+        '<div style="font-size:11px;color:var(--text2);margin:.15rem 0 .3rem">' + esc(t('usadoEn')) + ': ' + esc(g.modelos.join(', ')) + '</div></summary>' +
         '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr><th style="' + TH + ';text-align:left"></th>' +
         act.map(function (w) { return '<th style="' + TH + '">' + esc(t('semana')) + R.semanas[w] + '</th>'; }).join('') + '<th style="' + TH + '">' + esc(t('total')) + '</th></tr></thead><tbody>';
       var fila = function (nom, arr, tot, estilo, colorFn, bgFn) {
@@ -375,7 +389,7 @@
       var bgEst = function (w) { return g.saldo[w] >= 0 ? 'rgba(0,230,118,.13)' : 'rgba(255,152,0,.16)'; }; // verde = cubierto, naranja = falta cubrir
       h += fila(t('rSaldo'), g.saldo, null, '', function (v) { return v < 0 ? '#ff4444' : '#00e676'; }, bgEst);
       h += fila(t('rPedir'), g.pedir, g.falta, 'font-weight:700', function (v) { return v > 0 ? '#FFBA00' : 'inherit'; }, bgEst);
-      h += '</tbody></table></div>';
+      h += '</tbody></table></div></details>';
     });
     if (!R.grupos.length) h += '<div style="padding:1rem;color:#FFBA00">' + esc(t('sinPulp')) + '</div>';
 
@@ -767,9 +781,11 @@
         }).join('') + '</tbody></table></div>';
     };
     var hay = sig.length > 0, bc = hay ? '#FFBA00' : '#00e676';
-    var h = '<div style="margin-bottom:.8rem;padding:.7rem .9rem;border-radius:10px;border:1px solid ' + bc + ';background:' + (hay ? 'rgba(255,186,0,.08)' : 'rgba(0,230,118,.06)') + '">' +
+    var abC = abiertos()['__cambios']; if (abC === undefined) abC = hay;
+    var h = '<details data-k="__cambios" ontoggle="ptToggle(this)"' + (abC ? ' open' : '') + ' style="margin-bottom:.8rem;padding:.7rem .9rem;border-radius:10px;border:1px solid ' + bc + ';background:' + (hay ? 'rgba(255,186,0,.08)' : 'rgba(0,230,118,.06)') + '">' +
+      '<summary style="cursor:pointer;font-weight:700;font-size:14px;color:' + bc + '">' + esc(hay ? '⚠ ' + th('sig')(sig.length) : th('sinSig')) + '</summary>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
-      '<div style="font-weight:700;font-size:14px;color:' + bc + '">' + esc(hay ? '⚠ ' + th('sig')(sig.length) : th('sinSig')) + '</div>' +
+      '<div></div>' +
       '<div style="font-size:12px;color:var(--text2)">' + esc(th('comp')) + ': <select onchange="ptComparar(this.value)" style="background:var(--bg3,#151c2e);border:1px solid var(--border,#334);color:var(--text,#fff);border-radius:6px;padding:3px 6px">' + opts + '</select></div></div>' +
       '<div style="font-size:11px;color:var(--text2);margin:.3rem 0 .5rem">' + esc(th('regla')) + '</div>';
     if (hay) {
@@ -778,7 +794,7 @@
       }).join('') + '</div>' + tabla(sig);
     }
     if (men.length) h += '<details style="margin-top:.5rem"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">' + esc(th('menores')(men.length)) + '</summary>' + tabla(men) + '</details>';
-    el.innerHTML = h + '</div>';
+    el.innerHTML = h + '</details>';
   }
   // Se llama después de cada cálculo: guarda la carga en el historial (si es nueva) y compara
   function trasCalcular(nuevaCarga) {

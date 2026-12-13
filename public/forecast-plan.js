@@ -16,8 +16,8 @@
   if (window.__fpCargado) return;
   window.__fpCargado = true;
   // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
-  var FP_VERSION = 'v2026.12.12-r12';
-  var FP_VERSION_NOTA = 'Contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  var FP_VERSION = 'v2026.12.13-r13';
+  var FP_VERSION_NOTA = 'Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
   window.FP_VERSION = FP_VERSION;
   try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
@@ -545,9 +545,9 @@
       if (!p0 && !p1 && !it.faltaT) return;
       var sm = it.sm || it.model || it.code;
       var g = por[sm];
-      if (!g) { g = por[sm] = { sm: sm, model: it.model, fam: it.fam || familia(it.model), ok: it.smOk, codes: [], rem: 0, sem: 0, sig: 0, total: 0, primero: 999 }; orden.push(sm); }
+      if (!g) { g = por[sm] = { sm: sm, model: it.model, fam: it.fam || familia(it.model), ok: it.smOk, codes: [], rem: 0, due: 0, adel: 0, sem: 0, sig: 0, total: 0, primero: 999 }; orden.push(sm); }
       if (g.codes.indexOf(it.code) < 0) g.codes.push(it.code);
-      if (p0) { g.rem += p0.rem; g.sem += p0.total; if (p0.primero < g.primero) g.primero = p0.primero; }
+      if (p0) { g.rem += p0.rem; g.due += p0.due || 0; g.adel += p0.adel || 0; g.sem += p0.total; if (p0.primero < g.primero) g.primero = p0.primero; }
       if (p1) g.sig += p1.total;
       g.total += it.faltaT;
     });
@@ -565,7 +565,7 @@
       var enFc = {}, extrasL = []; R.items.forEach(function (it) { enFc[it.code] = true; });
       S.man.filas.forEach(function (f) {
         if (S.extras[f.code] === false || !(f.diff > 0) || enFc[f.code]) return;
-        extrasL.push({ sm: f.modelo, model: f.modelo, fam: familia(f.modelo), ok: true, codes: [f.code], rem: f.diff, sem: f.diff, sig: 0, p1: f.diff, total: f.diff, primero: -1, extra: true, issue: f.issue });
+        extrasL.push({ sm: f.modelo, model: f.modelo, fam: familia(f.modelo), ok: true, codes: [f.code], rem: f.diff, due: 0, adel: 0, sem: f.diff, sig: 0, p1: f.diff, total: f.diff, primero: -1, extra: true, issue: f.issue });
       });
       lista = extrasL.concat(lista);
     }
@@ -858,6 +858,26 @@
     return '<td style="' + TD + '" title="' + esc(t('enPiso')) + ': ' + fmt(p) + ' · ' + esc(t('embarcado')) + ': ' + fmt(e) + '">' + fmt(it.envio) +
       '<div style="font-size:10px;color:var(--text2)">' + (p ? esc(t('enPiso')) + ' ' + fmt(p) : '') + (p && e ? ' · ' : '') + (e ? esc(t('emb')) + ' ' + fmt(e) : '') + '</div></td>';
   }
+  // ---- Desglose del target: Remanente + demanda de Dallas de la semana + adelanto de semanas futuras (todo dentro de la capacidad) ----
+  var DSX = {
+    es: { rem: 'rem.', due: 'sem.', adel: 'adel.', ley: function (w, c, u) { return 'Esta semana (target) = 🟥 Remanente (lo que no salió antes) + 🟦 Demanda de Dallas de ' + w + ' (la cubre el embarque del sábado) + ⬜ Adelanto de semanas futuras. Tope: capacidad ASSY ' + c + ' pzas; lo que no cabe pasa a "Semana siguiente". Usado: ' + u + ' de ' + c + '.'; } },
+    en: { rem: 'rem.', due: 'wk', adel: 'adv.', ley: function (w, c, u) { return 'This week (target) = 🟥 Carry-over (not produced before) + 🟦 Dallas demand for ' + w + ' (covered by Saturday shipment) + ⬜ Advance of future weeks. Cap: ASSY capacity ' + c + ' pcs; what does not fit moves to "Next week". Used: ' + u + ' of ' + c + '.'; } },
+    ko: { rem: '이월', due: '주간', adel: '선행', ley: function (w, c, u) { return '이번 주(목표) = 🟥 이월 (이전 미생산) + 🟦 ' + w + ' Dallas 수요 (토요일 선적분) + ⬜ 향후 주 선행 생산. 상한: ASSY 용량 ' + c + ' pcs; 초과분은 "다음 주"로 이동. 사용: ' + u + ' / ' + c + '.'; } }
+  };
+  function dsx(k) { var l = 'es'; try { l = localStorage.getItem('autoChkLang') || 'es'; } catch (e) {} return (DSX[l] || DSX.es)[k]; }
+  function desg(g) {
+    var p = [];
+    if (g.rem > 0) p.push('<span style="color:#c62828">' + fmt(g.rem) + ' ' + esc(dsx('rem')) + '</span>');
+    if (g.due > 0) p.push('<span style="color:#1565c0">' + fmt(g.due) + ' ' + esc(dsx('due')) + '</span>');
+    if (g.adel > 0) p.push('<span style="color:#607080">' + fmt(g.adel) + ' ' + esc(dsx('adel')) + '</span>');
+    if (!p.length) return '';
+    return '<div style="font-size:10px;font-weight:500;white-space:nowrap;line-height:1.3">' + p.join(' + ') + '</div>';
+  }
+  function leyendaTarget(R, cap, usado) {
+    var col = usado > cap ? '#c62828' : '#0a7d35';
+    return '<div style="font-size:12px;margin:.2rem 0 .5rem;padding:.4rem .7rem;border-radius:8px;background:#f1f6fc;border:1px solid #cfe0f3;color:#33475b">' +
+      esc(dsx('ley')(wl(R, R.kPlan), fmt(cap), fmt(usado))) + ' <b style="color:' + col + '">' + (usado > cap ? '⚠' : '✓') + '</b></div>';
+  }
   function wl(R, i) { return i >= 0 && i < R.semanas.length ? 'W' + R.semanas[i] : '—'; }
 
   function pintar() {
@@ -1075,7 +1095,7 @@
     SECT.po.r = '<span style="color:#1565c0;font-weight:700">' + esc(t('resPO')(PO.lista.length, fmt(PO.lista.reduce(function (a, g) { return a + g.sem; }, 0)))) + '</span>' + contResumenCorto(R);
     if (!PO.lista.length) h += '<div style="color:var(--text2)">' + esc(t('nadaPO')) + '</div>';
     else {
-      var tt = { rem: 0, sem: 0, sig: 0, p1: 0, total: 0, pend: 0 };
+      var tt = { rem: 0, due: 0, adel: 0, sem: 0, sig: 0, p1: 0, total: 0, pend: 0 };
       // Pendiente del plan que hoy está cargado en el Simulador (target − producido de ShipQR, misma lectura del Simulador)
       var pendMan = function (g) {
         var x = { q: 0, issue: [] };
@@ -1093,7 +1113,9 @@
       PO.lista.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
       PO.soloSig.forEach(function (g) { if (!porF[g.fam]) { porF[g.fam] = []; ordenF.push(g.fam); } porF[g.fam].push(g); });
       var filasPO = []; ordenF.forEach(function (f) { porF[f].forEach(function (g) { if (S.man) { var pm = pendMan(g); g.pend = pm.q; g.pendIssue = pm.issue.join(', '); } else { g.pend = pendAnt(g.sm); g.pendIssue = ''; } filasPO.push(g); }); });
-      var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.pend = (f.pend || 0) + g.pend; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
+      var sumaFam = {}; filasPO.forEach(function (g) { var f = sumaFam[g.fam] || (sumaFam[g.fam] = { n: 0, rem: 0, due: 0, adel: 0, sem: 0, sig: 0, p1: 0, total: 0, prim: 999 }); f.n++; f.due += g.due || 0; f.adel += g.adel || 0; f.pend = (f.pend || 0) + g.pend; f.rem += g.rem; f.sem += g.sem; f.sig += g.sig; f.p1 += g.p1; f.total += g.total; if (g.primero < f.prim) f.prim = g.primero; });
+      var capSem = (Number(S.cfg.assyDia) || 0) * (Number(S.cfg.dias) || 0);
+      h += leyendaTarget(R, capSem, PO.lista.reduce(function (a, g) { return a + g.sem; }, 0));
       h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
         oc.map(function (x, i) { return '<th style="' + TH + (i >= 1 && i <= 3 ? ';text-align:left' : '') + '"' + (i === 4 ? ' title="' + esc(t('pendTit')) + '"' : '') + '>' + esc(x) + (i === 4 ? ' ⓘ' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
       h += botonesFam('po');
@@ -1103,9 +1125,9 @@
         if (g.fam !== famAnt) {
           famAnt = g.fam; var F = sumaFam[g.fam];
           h += '<tr' + famHdr('po', g.fam) + ' style="background:rgba(21,101,192,.08);font-weight:700;color:#1565c0"><td style="' + TD + '"></td><td style="' + TD + ';text-align:left" colspan="2">' + famFlecha() + esc(g.fam) + ' <span style="font-weight:400">(' + esc(t('variantes')(F.n)) + ')</span></td>' +
-            '<td style="' + TD + ';text-align:left">' + wl(R, F.prim) + '</td><td style="' + TD + '">' + fmt(F.pend) + '</td><td style="' + TD + '">' + fmt(F.rem) + '</td><td style="' + TD + '">' + fmt(F.sem) + '</td><td style="' + TD + '">' + fmt(F.sig) + '</td><td style="' + TD + '">' + fmt(F.p1) + '</td><td style="' + TD + '">' + fmt(F.total) + '</td></tr>';
+            '<td style="' + TD + ';text-align:left">' + wl(R, F.prim) + '</td><td style="' + TD + '">' + fmt(F.pend) + '</td><td style="' + TD + '">' + fmt(F.rem) + '</td><td style="' + TD + '">' + fmt(F.sem) + desg(F) + '</td><td style="' + TD + '">' + fmt(F.sig) + '</td><td style="' + TD + '">' + fmt(F.p1) + '</td><td style="' + TD + '">' + fmt(F.total) + '</td></tr>';
         }
-        tt.pend += g.pend; tt.rem += g.rem; tt.sem += g.sem; tt.sig += g.sig; tt.p1 += g.p1; tt.total += g.total;
+        tt.pend += g.pend; tt.rem += g.rem; tt.due += g.due || 0; tt.adel += g.adel || 0; tt.sem += g.sem; tt.sig += g.sig; tt.p1 += g.p1; tt.total += g.total;
         if (esSig) {
           h += '<tr' + famRow('po', g.fam) + ' style="color:var(--text2)"><td style="' + TD + '">—</td><td style="' + TD + ';text-align:left;padding-left:18px">' + esc(g.sm) + '</td><td style="' + TD + ';text-align:left">' + esc(g.codes.join(', ')) + '</td><td style="' + TD + ';text-align:left"></td>' + celdaPend(g) + '<td style="' + TD + '">0</td><td style="' + TD + '">0</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
           return;
@@ -1113,9 +1135,9 @@
         num++;
         h += '<tr' + famRow('po', g.fam) + '><td style="' + TD + '">' + num + '</td><td style="' + TD + ';text-align:left;font-weight:600;padding-left:18px' + (g.ok ? '' : ';color:#a85f00') + '">' + esc(g.sm) + (g.extra ? ' <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(255,170,0,.25);color:#a85f00">' + esc(t('etiqManual')) + '</span>' : '') + '</td><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(g.codes.join(', ')) + '</td>' +
           '<td style="' + TD + ';text-align:left">' + wl(R, g.primero) + '</td>' + celdaPend(g) + '<td style="' + TD + (g.rem ? ';color:#c62828' : ';color:var(--text2)') + '">' + fmt(g.rem) + '</td>' +
-          '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
+          '<td style="' + TD + ';font-weight:700;color:#1565c0">' + fmt(g.sem) + desg(g) + '</td><td style="' + TD + '">' + fmt(g.sig) + '</td><td style="' + TD + ';font-weight:600">' + fmt(g.p1) + '</td><td style="' + TD + '">' + fmt(g.total) + '</td></tr>';
       });
-      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#a85f00">' + fmt(tt.pend) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.p1) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
+      h += '<tr style="font-weight:700;background:#f1f4f8"><td style="' + TD + ';text-align:left" colspan="4">' + esc(t('totalSem')) + '</td><td style="' + TD + ';color:#a85f00">' + fmt(tt.pend) + '</td><td style="' + TD + ';color:#c62828">' + fmt(tt.rem) + '</td><td style="' + TD + ';color:#1565c0">' + fmt(tt.sem) + desg(tt) + '</td><td style="' + TD + '">' + fmt(tt.sig) + '</td><td style="' + TD + '">' + fmt(tt.p1) + '</td><td style="' + TD + '">' + fmt(tt.total) + '</td></tr></tbody></table></div>';
       h += '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.7rem"><button class="btn btn-success btn-sm" onclick="fpExcelPO()">' + esc(t('excelPO')) + '</button><button class="btn btn-secondary btn-sm" onclick="fpExcel()">' + esc(t('excel')) + '</button>' +
         '<button class="btn btn-primary" onclick="fpIniciar()" style="font-size:14px;padding:9px 16px">' + esc(t('iniciar')) + '</button></div>';
     }

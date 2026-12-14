@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.14-r3'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.14-r4'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible (pantalla y Excel) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -558,9 +558,9 @@
     var numFmt = function (ws) { Object.keys(ws).forEach(function (k) { if (k[0] !== '!' && ws[k].t === 'n') ws[k].z = '#,##0'; }); };
     var cw = function (ws, w) { ws['!cols'] = w.map(function (x) { return { wch: x }; }); };
     // Resumen
-    var a1 = [['Pulp Tray PN', 'Description', 'Models', 'Forecast', 'Dallas SEA O/H', 'Produced', 'Bottom built', 'Required', 'IMS P4 Inventory', 'Short']];
-    R.grupos.forEach(function (g) { a1.push([g.pn, g.desc, g.modelos.join(', '), g.totFc, g.totSea, g.totProd, g.totBot, g.totNet, g.inv, g.falta]); });
-    var w1 = XLSX.utils.aoa_to_sheet(a1); head(w1, 10); numFmt(w1); cw(w1, [18, 28, 40, 12, 12, 12, 14, 12, 16, 12]); XLSX.utils.book_append_sheet(wb, w1, 'Summary');
+    var a1 = [['Pulp Tray PN', 'Description', 'Models', 'Forecast', 'Dallas SEA O/H total', 'Dallas SEA O/H used', 'Dallas SEA O/H left over', 'Produced', 'Bottom built', 'Required', 'IMS P4 Inventory', 'Short']];
+    R.grupos.forEach(function (g) { a1.push([g.pn, g.desc, g.modelos.join(', '), g.totFc, g.ohDisp, g.totSea, Math.max(0, g.ohDisp - g.totSea), g.totProd, g.totBot, g.totNet, g.inv, g.falta]); });
+    var w1 = XLSX.utils.aoa_to_sheet(a1); head(w1, 12); numFmt(w1); cw(w1, [18, 28, 40, 12, 14, 14, 16, 12, 14, 12, 16, 12]); XLSX.utils.book_append_sheet(wb, w1, 'Summary');
     // Estilos para separar cada código (Pulp Tray PN) en bloques
     var BORDE = { style: 'medium', color: { rgb: '000000' } };
     var estiloFila = function (ws, r, nc, st) { for (var c = 0; c < nc; c++) { var a = XLSX.utils.encode_cell({ r: r, c: c }); if (!ws[a]) ws[a] = { t: 's', v: '' }; ws[a].s = st; } };
@@ -589,7 +589,7 @@
     var marcasN = []; // {r, tipo}
     R.grupos.forEach(function (g) {
       var vacio = []; for (var k = 0; k < nW + 1; k++) vacio.push('');
-      aN.push([g.pn, g.desc + '  |  ' + g.modelos.join(', ')].concat(vacio)); marcasN.push({ r: aN.length - 1, t: 'banda' });
+      aN.push([g.pn, g.desc + '  |  ' + g.modelos.join(', ') + '  |  Dallas SEA O/H total ' + fmt(g.ohDisp) + ' · used ' + fmt(g.totSea) + ' · left over ' + fmt(Math.max(0, g.ohDisp - g.totSea))].concat(vacio)); marcasN.push({ r: aN.length - 1, t: 'banda' });
       var filas = [['Forecast', g.fc, g.totFc, ''], ['(-) Dallas SEA O/H', g.sea, g.totSea, ''], ['(-) Produced', g.prod, g.totProd, ''], ['(-) Bottom built', g.bot, g.totBot, ''], ['Required', g.net, g.totNet, 'resalte'], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'resalte']]
         .filter(function (r) { return !(r[0] === '(-) Bottom built' && !S.desc); });
       filas.forEach(function (r, idx) {

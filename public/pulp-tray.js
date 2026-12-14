@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.14-r5'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible (pantalla y Excel), cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.14-r6'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible (pantalla y Excel), etiquetas que explican cada fila; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -24,7 +24,7 @@
       descBottom: 'Restar el Bottom (Lower Box) ya hecho en IMS — igual que el Simulador',
       desdeCorte: '← Tomado del corte de envío del simulador.', desdeLunes: '← Lunes (no se encontró el corte del simulador).', desde: 'Producido desde', desdeAyuda: 'Cuenta TODO lo producido en ShipQR desde esta fecha y hora (embarcado o no). Por defecto: el último corte de envío del BOM Simulator antes de la primera semana del Forecast (respeta los cortes especiales que muevas en Admin BOM). Puedes cambiarla.', descBottomAyuda: 'El Bottom terminado ya trae su Pulp Tray adentro, por eso no se vuelve a pedir. Desmárcalo para no restarlo.',
       cReq: 'Pulp Tray requerido', cReqS: 'Forecast − producido', cInv: 'Inventario IMS P4', cFalta: 'Falta', cFaltaS: 'Requerido − inventario', cPedir: 'Pedir sugerido', cPedirS: 'con margen (+10% / +1% si pasa de 100,000)',
-      rFc: 'Forecast (pzas de modelo)', rProd: '(−) Ya producido', rBot: '(−) Bottom ya hecho', rSea: '(−) Inventario Dallas (SEA O/H)', rNet: 'Pulp Tray requerido', rSaldo: 'Saldo con inventario', rPedir: 'Pedir esta semana', total: 'Total', faltaC: 'falta ', seaTot: function (a, u, s) { return 'Inventario Dallas (SEA O/H): ' + a + ' · usado ' + u + ' · sobra ' + s; }, deTot: ' de ',
+      rFc: 'Forecast (pzas de modelo)', rProd: '(−) Ya producido', rBot: '(−) Bottom ya hecho', rSea: '(−) Inventario Dallas (SEA O/H)', rNet: 'Pulp Tray requerido', rSaldo: 'Saldo con inventario', rPedir: 'Pedir esta semana', total: 'Total', faltaC: 'falta ', dFc: 'Lo que pide Dallas cada semana (modelos que usan este Pulp Tray). Color: 🟩 cubierto · 🟨 parcial · 🟥 sin cubrir, con SEA O/H + ya producido', dSea: 'Lo que Dallas ya tiene en su almacén; se gasta en orden desde la primera semana', dProd: function (f) { return 'Pallets en ShipQR creados desde el corte del ' + f + ' (embarcados o en piso), sin remplazos'; }, dBot: 'Bottoms ya armados (IMS P4): ya llevan su Pulp Tray, no se vuelve a pedir', dNet: 'Forecast − Dallas − ya producido − bottom = lo que falta cubrir con Pulp Tray', dSaldo: 'Inventario IMS P4 menos lo requerido, acumulado (negativo = no alcanza)', dPedir: 'Lo que hay que conseguir para esa semana', seaTot: function (a, u, s) { return 'Inventario Dallas (SEA O/H): ' + a + ' · usado ' + u + ' · sobra ' + s; }, deTot: ' de ',
       inv: 'Inventario', usadoEn: 'Se usa en', semana: 'S',
       ok: '✓ Alcanza', falta: '✗ Falta',
       sinBomT: function (n) { return 'ℹ ' + n + ' códigos del Forecast no están en el BOM cargado (no se cuentan) — ver'; },
@@ -48,7 +48,7 @@
       descBottom: 'Subtract the Bottom (Lower Box) already built in IMS — same as the Simulator',
       desdeCorte: '← Taken from the simulator shipping cut.', desdeLunes: '← Monday (simulator cut not found).', desde: 'Produced since', desdeAyuda: 'Counts ALL production in ShipQR since this date and time (shipped or not). Default: the last shipping cut of the BOM Simulator before the first Forecast week (it follows the special cuts you move in Admin BOM). You can change it.', descBottomAyuda: 'A finished Bottom already contains its Pulp Tray, so it is not ordered again. Uncheck it to not subtract it.',
       cReq: 'Pulp Tray required', cReqS: 'Forecast − produced', cInv: 'IMS P4 inventory', cFalta: 'Short', cFaltaS: 'Required − inventory', cPedir: 'Suggested order', cPedirS: 'with margin (+10% / +1% above 100,000)',
-      rFc: 'Forecast (model units)', rProd: '(−) Already produced', rBot: '(−) Bottom already built', rSea: '(−) Dallas inventory (SEA O/H)', rNet: 'Pulp Tray required', rSaldo: 'Balance with inventory', rPedir: 'Order this week', total: 'Total', faltaC: 'short ', seaTot: function (a, u, s) { return 'Dallas inventory (SEA O/H): ' + a + ' · used ' + u + ' · left over ' + s; }, deTot: ' of ',
+      rFc: 'Forecast (model units)', rProd: '(−) Already produced', rBot: '(−) Bottom already built', rSea: '(−) Dallas inventory (SEA O/H)', rNet: 'Pulp Tray required', rSaldo: 'Balance with inventory', rPedir: 'Order this week', total: 'Total', faltaC: 'short ', dFc: 'What Dallas needs each week (models that use this Pulp Tray). Color: 🟩 covered · 🟨 partial · 🟥 not covered, with SEA O/H + already produced', dSea: 'What Dallas already has in its warehouse; used in order from the first week', dProd: function (f) { return 'ShipQR pallets created since the cutoff of ' + f + ' (shipped or on the floor), no replacements'; }, dBot: 'Bottoms already built (IMS P4): they already carry their Pulp Tray, not ordered again', dNet: 'Forecast − Dallas − already produced − bottom = what still needs Pulp Tray', dSaldo: 'IMS P4 inventory minus required, cumulative (negative = not enough)', dPedir: 'What must be obtained for that week', seaTot: function (a, u, s) { return 'Dallas inventory (SEA O/H): ' + a + ' · used ' + u + ' · left over ' + s; }, deTot: ' of ',
       inv: 'Inventory', usadoEn: 'Used in', semana: 'W',
       ok: '✓ Enough', falta: '✗ Short',
       sinBomT: function (n) { return 'ℹ ' + n + ' Forecast codes are not in the loaded BOM (not counted) — view'; },
@@ -72,7 +72,7 @@
       descBottom: 'IMS에 이미 만들어진 Bottom(Lower Box) 차감 — 시뮬레이터와 동일',
       desdeCorte: '← 시뮬레이터 출하 마감에서 가져옴.', desdeLunes: '← 월요일 (시뮬레이터 마감 없음).', desde: '생산 집계 시작일', desdeAyuda: '이 날짜·시간 이후 ShipQR의 모든 생산(출하 여부 무관)을 집계합니다. 기본값: Forecast 첫 주 이전 BOM Simulator의 마지막 출하 마감(Admin BOM에서 옮긴 특별 마감 반영). 변경할 수 있습니다.', descBottomAyuda: '완성된 Bottom에는 이미 Pulp Tray가 들어 있어 다시 발주하지 않습니다. 차감하지 않으려면 체크를 해제하세요.',
       cReq: '필요 Pulp Tray', cReqS: 'Forecast − 생산 완료', cInv: 'IMS P4 재고', cFalta: '부족', cFaltaS: '필요 − 재고', cPedir: '권장 발주', cPedirS: '여유 포함 (+10% / 100,000 초과 시 +1%)',
-      rFc: 'Forecast (모델 수량)', rProd: '(−) 이미 생산', rBot: '(−) 이미 만든 Bottom', rSea: '(−) 달라스 재고 (SEA O/H)', rNet: '필요 Pulp Tray', rSaldo: '재고 반영 잔량', rPedir: '이번 주 발주', total: '합계', faltaC: '부족 ', seaTot: function (a, u, s) { return '달라스 재고 (SEA O/H): ' + a + ' · 사용 ' + u + ' · 잔여 ' + s; }, deTot: ' / ',
+      rFc: 'Forecast (모델 수량)', rProd: '(−) 이미 생산', rBot: '(−) 이미 만든 Bottom', rSea: '(−) 달라스 재고 (SEA O/H)', rNet: '필요 Pulp Tray', rSaldo: '재고 반영 잔량', rPedir: '이번 주 발주', total: '합계', faltaC: '부족 ', dFc: '주별 Dallas 수요 (이 Pulp Tray 사용 모델). 색상: 🟩 충족 · 🟨 일부 · 🟥 미충족 (SEA O/H + 이미 생산 기준)', dSea: 'Dallas 창고 보유 재고; 첫 주부터 순서대로 사용', dProd: function (f) { return '컷오프(' + f + ') 이후 ShipQR에 생성된 팔레트 (선적 또는 현장), 교체품 제외'; }, dBot: '이미 만든 Bottom (IMS P4): Pulp Tray 포함, 재주문 안 함', dNet: 'Forecast − Dallas − 이미 생산 − Bottom = Pulp Tray 필요 수량', dSaldo: 'IMS P4 재고 − 필요 수량, 누적 (음수 = 부족)', dPedir: '해당 주에 확보해야 할 수량', seaTot: function (a, u, s) { return '달라스 재고 (SEA O/H): ' + a + ' · 사용 ' + u + ' · 잔여 ' + s; }, deTot: ' / ',
       inv: '재고', usadoEn: '사용 모델', semana: 'W',
       ok: '✓ 충분', falta: '✗ 부족',
       sinBomT: function (n) { return 'ℹ 현재 BOM에 없는 Forecast 코드 ' + n + '개 (계산 제외) — 보기'; },
@@ -377,15 +377,18 @@
         '<div style="font-size:11px;color:var(--text2);margin:.15rem 0 .3rem">' + esc(t('usadoEn')) + ': ' + esc(g.modelos.join(', ')) + '</div></summary>' +
         '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr><th style="' + TH + ';text-align:left"></th><th style="' + TH + ';border-right:2px solid var(--border2,#334)">' + esc(t('total')) + '</th>' +
         act.map(function (w) { return '<th style="' + TH + '">' + esc(t('semana')) + R.semanas[w] + '</th>'; }).join('') + '</tr></thead><tbody>';
+      var DESC = {}; DESC[t('rSea')] = t('dSea'); DESC[t('rProd')] = t('dProd')(new Date(desdeMs()).toLocaleString(lang() === 'en' ? 'en-US' : lang() === 'ko' ? 'ko-KR' : 'es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }));
+      DESC[t('rBot')] = t('dBot'); DESC[t('rNet')] = t('dNet'); DESC[t('rSaldo')] = t('dSaldo'); DESC[t('rPedir')] = t('dPedir'); DESC[t('rFc')] = t('dFc');
+      var etq = function (nom) { var d = DESC[nom]; return esc(nom) + (d ? '<div style="font-size:10px;font-weight:400;color:var(--text3,#8a95a8);max-width:290px;white-space:normal;line-height:1.25">' + esc(d) + '</div>' : ''); };
       var fila = function (nom, arr, tot, estilo, colorFn, bgFn, totTxt) {
-        return '<tr><td style="' + TD + ';text-align:left;' + estilo + '">' + esc(nom) + '</td>' +
+        return '<tr><td style="' + TD + ';text-align:left;' + estilo + '">' + etq(nom) + '</td>' +
           '<td style="' + TD + ';font-weight:700;white-space:nowrap;border-right:2px solid var(--border2,#334);' + estilo + '">' + (totTxt != null ? totTxt : (tot == null ? '' : fmt(tot))) + '</td>' +
           act.map(function (w) { return '<td style="' + TD + ';' + estilo + (colorFn ? ';color:' + colorFn(arr[w]) : '') + (bgFn ? ';background:' + bgFn(w) : '') + '">' + (arr[w] ? fmt(arr[w]) : '–') + '</td>'; }).join('') + '</tr>';
       };
       // Cobertura igual que en Plan Forecast: SEA O/H + ya producido (envío ShipQR) contra el Forecast de cada semana
       var cub = function (w) { return (g.sea[w] || 0) + (g.prod[w] || 0); };
       var bgCob = function (w) { if (!(g.fc[w] > 0)) return ''; var c = cub(w); return c >= g.fc[w] ? 'rgba(0,230,118,.16)' : c > 0 ? 'rgba(255,186,0,.22)' : 'rgba(255,68,68,.14)'; };
-      h += '<tr><td style="' + TD + ';text-align:left;color:var(--text2)">' + esc(t('rFc')) + '</td>' +
+      h += '<tr><td style="' + TD + ';text-align:left;color:var(--text2)">' + etq(t('rFc')) + '</td>' +
         '<td style="' + TD + ';font-weight:700;white-space:nowrap;border-right:2px solid var(--border2,#334);color:var(--text2)">' + fmt(g.totFc) + '</td>' +
         act.map(function (w) {
           var c = cub(w), f = g.fc[w], fal = f > 0 && c > 0 && c < f ? '<div style="font-size:10px;color:#e67e00;font-weight:600">' + esc(t('faltaC')) + fmt(f - c) + '</div>' : '';

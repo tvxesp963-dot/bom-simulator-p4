@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.14-r6'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible (pantalla y Excel), etiquetas que explican cada fila; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.14-r8'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -24,7 +24,7 @@
       descBottom: 'Restar el Bottom (Lower Box) ya hecho en IMS — igual que el Simulador',
       desdeCorte: '← Tomado del corte de envío del simulador.', desdeLunes: '← Lunes (no se encontró el corte del simulador).', desde: 'Producido desde', desdeAyuda: 'Cuenta TODO lo producido en ShipQR desde esta fecha y hora (embarcado o no). Por defecto: el último corte de envío del BOM Simulator antes de la primera semana del Forecast (respeta los cortes especiales que muevas en Admin BOM). Puedes cambiarla.', descBottomAyuda: 'El Bottom terminado ya trae su Pulp Tray adentro, por eso no se vuelve a pedir. Desmárcalo para no restarlo.',
       cReq: 'Pulp Tray requerido', cReqS: 'Forecast − producido', cInv: 'Inventario IMS P4', cFalta: 'Falta', cFaltaS: 'Requerido − inventario', cPedir: 'Pedir sugerido', cPedirS: 'con margen (+10% / +1% si pasa de 100,000)',
-      rFc: 'Forecast (pzas de modelo)', rProd: '(−) Ya producido', rBot: '(−) Bottom ya hecho', rSea: '(−) Inventario Dallas (SEA O/H)', rNet: 'Pulp Tray requerido', rSaldo: 'Saldo con inventario', rPedir: 'Pedir esta semana', total: 'Total', faltaC: 'falta ', dFc: 'Lo que pide Dallas cada semana (modelos que usan este Pulp Tray). Color: 🟩 cubierto · 🟨 parcial · 🟥 sin cubrir, con SEA O/H + ya producido', dSea: 'Lo que Dallas ya tiene en su almacén; se gasta en orden desde la primera semana', dProd: function (f) { return 'Pallets en ShipQR creados desde el corte del ' + f + ' (embarcados o en piso), sin remplazos'; }, dBot: 'Bottoms ya armados (IMS P4): ya llevan su Pulp Tray, no se vuelve a pedir', dNet: 'Forecast − Dallas − ya producido − bottom = lo que falta cubrir con Pulp Tray', dSaldo: 'Inventario IMS P4 menos lo requerido, acumulado (negativo = no alcanza)', dPedir: 'Lo que hay que conseguir para esa semana', seaTot: function (a, u, s) { return 'Inventario Dallas (SEA O/H): ' + a + ' · usado ' + u + ' · sobra ' + s; }, deTot: ' de ',
+      rFc: 'Forecast (pzas de modelo)', rProd: '(−) Ya producido', rBot: '(−) Bottom ya hecho', rSea: '(−) Inventario Dallas (SEA O/H)', rNet: 'Pulp Tray requerido', rSaldo: 'Saldo con inventario', rPedir: 'Pedir esta semana', total: 'Total', faltaC: 'falta ', dFc: 'Lo que pide Dallas cada semana (modelos que usan este Pulp Tray). Color: 🟩 cubierto · 🟨 parcial · 🟥 sin cubrir, con SEA O/H + ya producido', dSea: 'Lo que Dallas ya tiene en su almacén; se gasta en orden desde la primera semana', dProd: function (f) { return 'ShipQR: pallets en piso (cualquier fecha) + embarcados desde el corte del ' + f + ', sin remplazos (igual que Plan Forecast)'; }, cobTit: 'Cobertura del Forecast por código (igual que Plan Forecast)', cCode: 'Código', cModel: 'Modelo', cSea: 'SEA OH', cEnv: '(+) Envío', cCub: '= Cubierto', cPiso: 'En piso ', cEmb: 'Emb. ', cLey: '🟩 cubierto · 🟨 parcial (falta) · 🟥 sin cubrir — con SEA OH + envío de ShipQR', dBot: 'Bottoms ya armados (IMS P4): ya llevan su Pulp Tray, no se vuelve a pedir', dNet: 'Forecast − Dallas − ya producido − bottom = lo que falta cubrir con Pulp Tray', dSaldo: 'Inventario IMS P4 menos lo requerido, acumulado (negativo = no alcanza)', dPedir: 'Lo que hay que conseguir para esa semana', seaTot: function (a, u, s) { return 'Inventario Dallas (SEA O/H): ' + a + ' · usado ' + u + ' · sobra ' + s; }, deTot: ' de ',
       inv: 'Inventario', usadoEn: 'Se usa en', semana: 'S',
       ok: '✓ Alcanza', falta: '✗ Falta',
       sinBomT: function (n) { return 'ℹ ' + n + ' códigos del Forecast no están en el BOM cargado (no se cuentan) — ver'; },
@@ -48,7 +48,7 @@
       descBottom: 'Subtract the Bottom (Lower Box) already built in IMS — same as the Simulator',
       desdeCorte: '← Taken from the simulator shipping cut.', desdeLunes: '← Monday (simulator cut not found).', desde: 'Produced since', desdeAyuda: 'Counts ALL production in ShipQR since this date and time (shipped or not). Default: the last shipping cut of the BOM Simulator before the first Forecast week (it follows the special cuts you move in Admin BOM). You can change it.', descBottomAyuda: 'A finished Bottom already contains its Pulp Tray, so it is not ordered again. Uncheck it to not subtract it.',
       cReq: 'Pulp Tray required', cReqS: 'Forecast − produced', cInv: 'IMS P4 inventory', cFalta: 'Short', cFaltaS: 'Required − inventory', cPedir: 'Suggested order', cPedirS: 'with margin (+10% / +1% above 100,000)',
-      rFc: 'Forecast (model units)', rProd: '(−) Already produced', rBot: '(−) Bottom already built', rSea: '(−) Dallas inventory (SEA O/H)', rNet: 'Pulp Tray required', rSaldo: 'Balance with inventory', rPedir: 'Order this week', total: 'Total', faltaC: 'short ', dFc: 'What Dallas needs each week (models that use this Pulp Tray). Color: 🟩 covered · 🟨 partial · 🟥 not covered, with SEA O/H + already produced', dSea: 'What Dallas already has in its warehouse; used in order from the first week', dProd: function (f) { return 'ShipQR pallets created since the cutoff of ' + f + ' (shipped or on the floor), no replacements'; }, dBot: 'Bottoms already built (IMS P4): they already carry their Pulp Tray, not ordered again', dNet: 'Forecast − Dallas − already produced − bottom = what still needs Pulp Tray', dSaldo: 'IMS P4 inventory minus required, cumulative (negative = not enough)', dPedir: 'What must be obtained for that week', seaTot: function (a, u, s) { return 'Dallas inventory (SEA O/H): ' + a + ' · used ' + u + ' · left over ' + s; }, deTot: ' of ',
+      rFc: 'Forecast (model units)', rProd: '(−) Already produced', rBot: '(−) Bottom already built', rSea: '(−) Dallas inventory (SEA O/H)', rNet: 'Pulp Tray required', rSaldo: 'Balance with inventory', rPedir: 'Order this week', total: 'Total', faltaC: 'short ', dFc: 'What Dallas needs each week (models that use this Pulp Tray). Color: 🟩 covered · 🟨 partial · 🟥 not covered, with SEA O/H + already produced', dSea: 'What Dallas already has in its warehouse; used in order from the first week', dProd: function (f) { return 'ShipQR: pallets on the floor (any date) + shipped since the cutoff of ' + f + ', no replacements (same as Plan Forecast)'; }, cobTit: 'Forecast coverage by code (same as Plan Forecast)', cCode: 'Code', cModel: 'Model', cSea: 'SEA OH', cEnv: '(+) Shipment', cCub: '= Covered', cPiso: 'On floor ', cEmb: 'Shp. ', cLey: '🟩 covered · 🟨 partial (short) · 🟥 not covered — with SEA OH + ShipQR shipment', dBot: 'Bottoms already built (IMS P4): they already carry their Pulp Tray, not ordered again', dNet: 'Forecast − Dallas − already produced − bottom = what still needs Pulp Tray', dSaldo: 'IMS P4 inventory minus required, cumulative (negative = not enough)', dPedir: 'What must be obtained for that week', seaTot: function (a, u, s) { return 'Dallas inventory (SEA O/H): ' + a + ' · used ' + u + ' · left over ' + s; }, deTot: ' of ',
       inv: 'Inventory', usadoEn: 'Used in', semana: 'W',
       ok: '✓ Enough', falta: '✗ Short',
       sinBomT: function (n) { return 'ℹ ' + n + ' Forecast codes are not in the loaded BOM (not counted) — view'; },
@@ -72,7 +72,7 @@
       descBottom: 'IMS에 이미 만들어진 Bottom(Lower Box) 차감 — 시뮬레이터와 동일',
       desdeCorte: '← 시뮬레이터 출하 마감에서 가져옴.', desdeLunes: '← 월요일 (시뮬레이터 마감 없음).', desde: '생산 집계 시작일', desdeAyuda: '이 날짜·시간 이후 ShipQR의 모든 생산(출하 여부 무관)을 집계합니다. 기본값: Forecast 첫 주 이전 BOM Simulator의 마지막 출하 마감(Admin BOM에서 옮긴 특별 마감 반영). 변경할 수 있습니다.', descBottomAyuda: '완성된 Bottom에는 이미 Pulp Tray가 들어 있어 다시 발주하지 않습니다. 차감하지 않으려면 체크를 해제하세요.',
       cReq: '필요 Pulp Tray', cReqS: 'Forecast − 생산 완료', cInv: 'IMS P4 재고', cFalta: '부족', cFaltaS: '필요 − 재고', cPedir: '권장 발주', cPedirS: '여유 포함 (+10% / 100,000 초과 시 +1%)',
-      rFc: 'Forecast (모델 수량)', rProd: '(−) 이미 생산', rBot: '(−) 이미 만든 Bottom', rSea: '(−) 달라스 재고 (SEA O/H)', rNet: '필요 Pulp Tray', rSaldo: '재고 반영 잔량', rPedir: '이번 주 발주', total: '합계', faltaC: '부족 ', dFc: '주별 Dallas 수요 (이 Pulp Tray 사용 모델). 색상: 🟩 충족 · 🟨 일부 · 🟥 미충족 (SEA O/H + 이미 생산 기준)', dSea: 'Dallas 창고 보유 재고; 첫 주부터 순서대로 사용', dProd: function (f) { return '컷오프(' + f + ') 이후 ShipQR에 생성된 팔레트 (선적 또는 현장), 교체품 제외'; }, dBot: '이미 만든 Bottom (IMS P4): Pulp Tray 포함, 재주문 안 함', dNet: 'Forecast − Dallas − 이미 생산 − Bottom = Pulp Tray 필요 수량', dSaldo: 'IMS P4 재고 − 필요 수량, 누적 (음수 = 부족)', dPedir: '해당 주에 확보해야 할 수량', seaTot: function (a, u, s) { return '달라스 재고 (SEA O/H): ' + a + ' · 사용 ' + u + ' · 잔여 ' + s; }, deTot: ' / ',
+      rFc: 'Forecast (모델 수량)', rProd: '(−) 이미 생산', rBot: '(−) 이미 만든 Bottom', rSea: '(−) 달라스 재고 (SEA O/H)', rNet: '필요 Pulp Tray', rSaldo: '재고 반영 잔량', rPedir: '이번 주 발주', total: '합계', faltaC: '부족 ', dFc: '주별 Dallas 수요 (이 Pulp Tray 사용 모델). 색상: 🟩 충족 · 🟨 일부 · 🟥 미충족 (SEA O/H + 이미 생산 기준)', dSea: 'Dallas 창고 보유 재고; 첫 주부터 순서대로 사용', dProd: function (f) { return 'ShipQR: 현장 팔레트 (날짜 무관) + 컷오프(' + f + ') 이후 선적분, 교체품 제외 (Plan Forecast와 동일)'; }, cobTit: '코드별 Forecast 커버리지 (Plan Forecast와 동일)', cCode: '코드', cModel: '모델', cSea: 'SEA OH', cEnv: '(+) 선적', cCub: '= 커버', cPiso: '현장 ', cEmb: '선적 ', cLey: '🟩 충족 · 🟨 일부 (부족) · 🟥 미충족 — SEA OH + ShipQR 선적 기준', dBot: '이미 만든 Bottom (IMS P4): Pulp Tray 포함, 재주문 안 함', dNet: 'Forecast − Dallas − 이미 생산 − Bottom = Pulp Tray 필요 수량', dSaldo: 'IMS P4 재고 − 필요 수량, 누적 (음수 = 부족)', dPedir: '해당 주에 확보해야 할 수량', seaTot: function (a, u, s) { return '달라스 재고 (SEA O/H): ' + a + ' · 사용 ' + u + ' · 잔여 ' + s; }, deTot: ' / ',
       inv: '재고', usadoEn: '사용 모델', semana: 'W',
       ok: '✓ 충분', falta: '✗ 부족',
       sinBomT: function (n) { return 'ℹ 현재 BOM에 없는 Forecast 코드 ' + n + '개 (계산 제외) — 보기'; },
@@ -349,6 +349,31 @@
     try { localStorage.setItem(ABI_KEY, JSON.stringify(a)); } catch (e) {}
   }
   window.ptToggle = ptToggle; window.ptTodos = ptTodos;
+  // Cobertura por código GH90, mismo formato que la tabla del Plan Forecast
+  function tablaCobertura(g, act, R) {
+    var bg = function (f, c) { return !(f > 0) ? '' : c >= f ? 'rgba(0,230,118,.16)' : c > 0 ? 'rgba(255,186,0,.22)' : 'rgba(255,68,68,.14)'; };
+    var tot = { oh: 0, env: 0, fc: act.map(function () { return 0; }), cov: act.map(function () { return 0; }) };
+    var filas = g.items.map(function (it) {
+      var P = (S.prod && S.prod[it.sm]) || { total: 0, piso: 0, emb: 0 }, env = Number(P.total) || 0;
+      tot.oh += it.oh || 0; tot.env += env;
+      var celdas = act.map(function (w, i) {
+        var f = it.fcw[w] || 0, c = (it.sea[w] || 0) + (it.prod[w] || 0); tot.fc[i] += f; tot.cov[i] += Math.min(c, f);
+        return '<td style="' + TD + ';background:' + bg(f, c) + '">' + (f ? fmt(f) : '0') + (f > 0 && c > 0 && c < f ? '<div style="font-size:10px;color:#e67e00;font-weight:600">' + esc(t('faltaC')) + fmt(f - c) + '</div>' : '') + '</td>';
+      }).join('');
+      var det = [];
+      if (P.piso) det.push(t('cPiso') + fmt(P.piso)); if (P.emb) det.push(t('cEmb') + fmt(P.emb));
+      return '<tr><td style="' + TD + ';text-align:left;font-weight:700">' + esc(it.code) + '</td><td style="' + TD + ';text-align:left">' + esc(it.sm) + '</td>' +
+        '<td style="' + TD + '">' + fmt(it.oh || 0) + '</td><td style="' + TD + '">' + fmt(env) + (det.length ? '<div style="font-size:10px;color:var(--text2)">' + esc(det.join(' · ')) + '</div>' : '') + '</td>' +
+        '<td style="' + TD + ';font-weight:700;border-right:2px solid var(--border2,#334)">' + fmt((it.oh || 0) + env) + '</td>' + celdas + '</tr>';
+    });
+    var h = '<div style="font-size:12px;font-weight:700;margin:.5rem 0 .2rem">' + esc(t('cobTit')) + ' <span style="font-weight:400;font-size:11px;color:var(--text2)">' + esc(t('cLey')) + '</span></div>' +
+      '<div style="overflow-x:auto;margin-bottom:.6rem"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>' +
+      [t('cCode'), t('cModel'), t('cSea'), t('cEnv'), t('cCub')].map(function (x, i) { return '<th style="' + TH + (i < 2 ? ';text-align:left' : '') + (i === 4 ? ';border-right:2px solid var(--border2,#334)' : '') + '">' + esc(x) + '</th>'; }).join('') +
+      act.map(function (w) { return '<th style="' + TH + '">' + esc(t('semana')) + R.semanas[w] + '</th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<tr style="font-weight:700;background:rgba(77,166,255,.08)"><td style="' + TD + ';text-align:left" colspan="2">' + esc(g.pn) + '</td><td style="' + TD + '">' + fmt(tot.oh) + '</td><td style="' + TD + '">' + fmt(tot.env) + '</td><td style="' + TD + ';border-right:2px solid var(--border2,#334)">' + fmt(tot.oh + tot.env) + '</td>' +
+      act.map(function (w, i) { return '<td style="' + TD + '">' + fmt(tot.fc[i]) + '</td>'; }).join('') + '</tr>';
+    return h + filas.join('') + '</tbody></table></div>';
+  }
   function pintar() {
     var cont = $('ptRes'); if (!cont) return;
     if (!S.res) { cont.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--text2)">' + esc(t('vacio')) + '</div>'; return; }
@@ -375,6 +400,7 @@
         '<span style="font-weight:700;color:' + (g.falta > 0 ? '#ff4444' : '#00e676') + '">' + (g.falta > 0 ? esc(t('falta')) + ' ' + fmt(g.falta) : esc(t('ok'))) + '</span></div>' +
         '<div style="font-size:12px;margin:.2rem 0 0;color:#4da6ff;font-weight:600">' + esc(t('seaTot')(fmt(g.ohDisp), fmt(g.totSea), fmt(Math.max(0, g.ohDisp - g.totSea)))) + '</div>' +
         '<div style="font-size:11px;color:var(--text2);margin:.15rem 0 .3rem">' + esc(t('usadoEn')) + ': ' + esc(g.modelos.join(', ')) + '</div></summary>' +
+        tablaCobertura(g, act, R) +
         '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr><th style="' + TH + ';text-align:left"></th><th style="' + TH + ';border-right:2px solid var(--border2,#334)">' + esc(t('total')) + '</th>' +
         act.map(function (w) { return '<th style="' + TH + '">' + esc(t('semana')) + R.semanas[w] + '</th>'; }).join('') + '</tr></thead><tbody>';
       var DESC = {}; DESC[t('rSea')] = t('dSea'); DESC[t('rProd')] = t('dProd')(new Date(desdeMs()).toLocaleString(lang() === 'en' ? 'en-US' : lang() === 'ko' ? 'ko-KR' : 'es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }));
@@ -475,10 +501,12 @@
       var modelo = (d.modelo || '').trim(); if (!modelo) return;
       if (!String(d.part_number || '').toUpperCase().startsWith('GH90')) return;
       var cr = (d.created_at && d.created_at.seconds) ? d.created_at.seconds * 1000 : 0;
-      if (cr < ms) return;
+      // Misma regla que Plan Forecast: en piso (sin embarcar) de cualquier fecha + embarcadas desde el corte
+      var enPiso = d.status !== 'SHIPPED';
+      if (!enPiso && cr < ms) return;
       var q = Number(d.quantity) || 0;
-      if (!por[modelo]) por[modelo] = { total: 0 };
-      por[modelo].total += q;
+      if (!por[modelo]) por[modelo] = { total: 0, piso: 0, emb: 0 };
+      por[modelo].total += q; if (enPiso) por[modelo].piso += q; else por[modelo].emb += q;
     });
     S._cp = { key: key, t: Date.now(), d: por };
     return por;
@@ -579,7 +607,23 @@
     var RESALTE = { font: { bold: true }, fill: { fgColor: { rgb: 'DCE9F7' } } };
     var CIERRE = { border: { bottom: BORDE } };
     var SUBTOT = { font: { bold: true }, fill: { fgColor: { rgb: 'EDEDED' } }, border: { top: { style: 'thin', color: { rgb: '000000' } }, bottom: BORDE } };
-    var nW = R.semanas.length, nc2 = 4 + nW + 1;
+    var nW = R.semanas.length, nc2 = 6 + nW;
+    // Mismas etiquetas que en pantalla (Excel en inglés)
+    var corteTxt = new Date(desdeMs()).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    var MEAN = { 'Forecast': T.en.dFc, '(-) Dallas SEA O/H': T.en.dSea, '(-) Produced': T.en.dProd(corteTxt), '(-) Bottom built': T.en.dBot, 'Required': T.en.dNet, 'TOTAL Required': T.en.dNet,
+      'Balance with inventory': T.en.dSaldo, 'Order this week': T.en.dPedir };
+    var mean = function (k) { return MEAN[k] || ''; };
+    var WRAP = { alignment: { wrapText: true, vertical: 'top' }, font: { sz: 9, color: { rgb: '555555' } } };
+    // Color de cobertura (SEA O/H + ya producido) en la fila Forecast: verde cubierto, ámbar parcial (nota con faltante), rosa sin cubrir
+    var pintarCob = function (ws, r, c0, f, sea, prod) {
+      for (var w = 0; w < nW; w++) {
+        if (!(f[w] > 0)) continue;
+        var c = (sea[w] || 0) + (prod[w] || 0), a = XLSX.utils.encode_cell({ r: r, c: c0 + w }); if (!ws[a]) continue;
+        var base = ws[a].s || {}, st = {}; for (var k in base) st[k] = base[k];
+        st.fill = { fgColor: { rgb: c >= f[w] ? 'DFF0DB' : c > 0 ? 'FFE9B3' : 'F8D7DA' } }; ws[a].s = st;
+        if (c > 0 && c < f[w]) ws[a].c = [{ a: 'Pulp Tray', t: 'Short ' + fmt(f[w] - c) }];
+      }
+    };
     // Color tenue por semana: verde = cubierto con inventario, naranja = falta cubrir (renglones Balance y Order this week)
     var estadoSem = function (ws, ms, c0) {
       ms.forEach(function (m) {
@@ -594,62 +638,78 @@
     };
     var CODIGO = { border: { bottom: { style: 'thin', color: { rgb: '888888' } } } };
     var CODIGO_RES = { font: { bold: true }, fill: { fgColor: { rgb: 'EEF4FB' } }, border: { bottom: { style: 'thin', color: { rgb: '888888' } } } };
-    var ncN = 3 + nW;
+    var ncN = 4 + nW;
     // Semanal: un bloque por Pulp Tray PN (banda azul con el código, sus filas y una línea gruesa al cerrar)
-    var aN = [['Pulp Tray PN', 'Item'].concat(R.semanas.map(function (s) { return 'W' + s; }), ['Total'])];
+    var aN = [['Pulp Tray PN', 'Item', 'Meaning', 'Total'].concat(R.semanas.map(function (s) { return 'W' + s; }))];
     var marcasN = []; // {r, tipo}
     R.grupos.forEach(function (g) {
-      var vacio = []; for (var k = 0; k < nW + 1; k++) vacio.push('');
+      var vacio = []; for (var k = 0; k < nW + 2; k++) vacio.push('');
       aN.push([g.pn, g.desc + '  |  ' + g.modelos.join(', ') + '  |  Dallas SEA O/H total ' + fmt(g.ohDisp) + ' · used ' + fmt(g.totSea) + ' · left over ' + fmt(Math.max(0, g.ohDisp - g.totSea))].concat(vacio)); marcasN.push({ r: aN.length - 1, t: 'banda' });
       var filas = [['Forecast', g.fc, g.totFc, ''], ['(-) Dallas SEA O/H', g.sea, g.totSea, ''], ['(-) Produced', g.prod, g.totProd, ''], ['(-) Bottom built', g.bot, g.totBot, ''], ['Required', g.net, g.totNet, 'resalte'], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'resalte']]
         .filter(function (r) { return !(r[0] === '(-) Bottom built' && !S.desc); });
       filas.forEach(function (r, idx) {
-        aN.push([g.pn, r[0]].concat(r[1], [r[2] == null ? '' : r[2]]));
+        var totN = r[2] == null ? '' : (r[0] === '(-) Dallas SEA O/H' ? fmt(r[2]) + ' of ' + fmt(g.ohDisp) : r[2]);
+        aN.push([g.pn, r[0], mean(r[0]), totN].concat(r[1]));
         marcasN.push({ r: aN.length - 1, t: idx === filas.length - 1 ? 'cierre' : r[3], sal: (r[0] === 'Balance with inventory' || r[0] === 'Order this week') ? g.saldo : null, cob: r[0] === 'Forecast' ? { s: g.sea, p: g.prod, f: g.fc } : null });
       });
       aN.push([]); // renglón en blanco entre códigos
     });
-    var wN = XLSX.utils.aoa_to_sheet(aN); numFmt(wN); head(wN, ncN); cw(wN, [18, 40].concat(R.semanas.map(function () { return 10; }), [12]));
+    var wN = XLSX.utils.aoa_to_sheet(aN); numFmt(wN); head(wN, ncN); cw(wN, [18, 26, 60, 16].concat(R.semanas.map(function () { return 10; })));
     marcasN.forEach(function (m) {
       if (m.t === 'banda') estiloFila(wN, m.r, ncN, BANDA);
       else if (m.t === 'resalte') estiloFila(wN, m.r, ncN, RESALTE);
       else if (m.t === 'cierre') estiloFila(wN, m.r, ncN, { font: { bold: true }, fill: { fgColor: { rgb: 'DCE9F7' } }, border: { bottom: BORDE } });
     });
-    estadoSem(wN, marcasN, 2);
+    estadoSem(wN, marcasN, 4);
+    marcasN.forEach(function (m) { var a = XLSX.utils.encode_cell({ r: m.r, c: 2 }); if (m.t !== 'banda' && wN[a] && wN[a].v) { var b = wN[a].s || {}, st = {}; for (var k in b) st[k] = b[k]; st.alignment = WRAP.alignment; st.font = Object.assign({}, b.font || {}, WRAP.font); wN[a].s = st; } });
     // Fila Forecast: cobertura igual que en Plan Forecast (SEA O/H + ya producido): verde cubierto, ámbar parcial, rosa sin cubrir
     marcasN.forEach(function (m) {
       if (!m.cob) return;
       for (var w = 0; w < nW; w++) {
         var f = m.cob.f[w]; if (!(f > 0)) continue;
         var c = (m.cob.s[w] || 0) + (m.cob.p[w] || 0);
-        var a = XLSX.utils.encode_cell({ r: m.r, c: 2 + w }); if (!wN[a]) continue;
+        var a = XLSX.utils.encode_cell({ r: m.r, c: 4 + w }); if (!wN[a]) continue;
         wN[a].s = { fill: { fgColor: { rgb: c >= f ? 'DFF0DB' : c > 0 ? 'FFE9B3' : 'F8D7DA' } } };
         if (c > 0 && c < f) wN[a].c = [{ a: 'Pulp Tray', t: 'Short ' + fmt(f - c) }];
       }
     });
     numFmt(wN); XLSX.utils.book_append_sheet(wb, wN, 'By number');
+    // Coverage: mismo formato que la tabla de cobertura del Plan Forecast (SEA OH + envío ShipQR por código)
+    try {
+      var aC = [['Pulp Tray PN', 'Code', 'Model', 'SEA OH', '(+) Shipment', 'On floor', 'Shipped', '= Covered'].concat(R.semanas.map(function (x) { return 'W' + x; }))], pinC = [];
+      R.grupos.forEach(function (g) {
+        g.items.forEach(function (it) {
+          var P = (S.prod && S.prod[it.sm]) || { total: 0, piso: 0, emb: 0 }, env = Number(P.total) || 0;
+          aC.push([g.pn, it.code, it.sm, it.oh || 0, env, P.piso || 0, P.emb || 0, (it.oh || 0) + env].concat(it.fcw)); pinC.push({ r: aC.length - 1, it: it });
+        });
+        aC.push([]);
+      });
+      var wC = XLSX.utils.aoa_to_sheet(aC); numFmt(wC); head(wC, 8 + nW); cw(wC, [16, 16, 22, 11, 13, 10, 10, 12].concat(R.semanas.map(function () { return 9; })));
+      pinC.forEach(function (m) { pintarCob(wC, m.r, 8, m.it.fcw, m.it.sea, m.it.prod); });
+      XLSX.utils.book_append_sheet(wb, wC, 'Coverage');
+    } catch (e) { console.warn('[Pulp Tray] Coverage', e); }
     // Weekly: un bloque por Pulp Tray PN. Dentro, cada código GH90 del Forecast con sus propias semanas; al final el total del Pulp Tray.
-    var a2 = [['Pulp Tray PN', 'Forecast Code (GH90)', 'BOM Model', 'Item'].concat(R.semanas.map(function (s) { return 'W' + s; }), ['Total'])];
+    var a2 = [['Pulp Tray PN', 'Forecast Code (GH90)', 'BOM Model', 'Item', 'Meaning', 'Total'].concat(R.semanas.map(function (s) { return 'W' + s; }))];
     var marcas = [];
     var vac = function (n) { var a = []; for (var k = 0; k < n; k++) a.push(''); return a; };
     var suma = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
     R.grupos.forEach(function (g) {
-      a2.push([g.pn, g.desc + '   |   IMS P4 inventory: ' + fmt(g.inv)].concat(vac(nW + 3))); marcas.push({ r: a2.length - 1, t: 'banda' });
+      a2.push([g.pn, g.desc + '   |   IMS P4 inventory: ' + fmt(g.inv) + '   |   Dallas SEA O/H total ' + fmt(g.ohDisp) + ' · used ' + fmt(g.totSea) + ' · left over ' + fmt(Math.max(0, g.ohDisp - g.totSea))].concat(vac(nW + 4))); marcas.push({ r: a2.length - 1, t: 'banda' });
       g.items.forEach(function (it) {
         var lin = [['Forecast', it.fcw, it.tot, ''], ['(-) Dallas SEA O/H', it.sea, it.seaT, ''], ['(-) Produced', it.prod, it.prodT, ''], ['(-) Bottom built', it.bot, it.botT, ''], ['Required', it.net, suma(it.net), 'res']]
           .filter(function (r) { return !(r[0] === '(-) Bottom built' && !S.desc); });
         lin.forEach(function (r, idx) {
-          a2.push([g.pn, it.code, it.sm, r[0]].concat(r[1], [r[2]]));
-          marcas.push({ r: a2.length - 1, t: idx === lin.length - 1 ? 'codigoFin' : (r[3] === 'res' ? 'codigoRes' : '') });
+          a2.push([g.pn, it.code, it.sm, r[0], mean(r[0]), r[0] === '(-) Dallas SEA O/H' ? fmt(r[2]) + ' of ' + fmt(it.oh || 0) : r[2]].concat(r[1]));
+          marcas.push({ r: a2.length - 1, t: idx === lin.length - 1 ? 'codigoFin' : (r[3] === 'res' ? 'codigoRes' : ''), cob: r[0] === 'Forecast' ? it : null });
         });
       });
       [['TOTAL Required', g.net, g.totNet, 'res'], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'res']].forEach(function (r, idx) {
-        a2.push([g.pn, 'TOTAL ' + g.pn, '', r[0]].concat(r[1], [r[2] == null ? '' : r[2]]));
+        a2.push([g.pn, 'TOTAL ' + g.pn, '', r[0], mean(r[0]), r[2] == null ? '' : r[2]].concat(r[1]));
         marcas.push({ r: a2.length - 1, t: idx === 2 ? 'cierre' : (r[3] === 'res' ? 'resalte' : ''), sal: (r[0] === 'Balance with inventory' || r[0] === 'Order this week') ? g.saldo : null });
       });
       a2.push([]);
     });
-    var w2 = XLSX.utils.aoa_to_sheet(a2); numFmt(w2); head(w2, nc2); cw(w2, [18, 22, 24, 24].concat(R.semanas.map(function () { return 10; }), [12]));
+    var w2 = XLSX.utils.aoa_to_sheet(a2); numFmt(w2); head(w2, nc2); cw(w2, [18, 22, 24, 24, 60, 16].concat(R.semanas.map(function () { return 10; })));
     marcas.forEach(function (m) {
       if (m.t === 'banda') estiloFila(w2, m.r, nc2, BANDA);
       else if (m.t === 'resalte') estiloFila(w2, m.r, nc2, RESALTE);
@@ -657,7 +717,8 @@
       else if (m.t === 'codigoFin') estiloFila(w2, m.r, nc2, CODIGO_RES);
       else if (m.t === 'cierre') estiloFila(w2, m.r, nc2, { font: { bold: true }, fill: { fgColor: { rgb: 'DCE9F7' } }, border: { bottom: BORDE } });
     });
-    estadoSem(w2, marcas, 4);
+    estadoSem(w2, marcas, 6);
+    marcas.forEach(function (m) { if (m.cob) pintarCob(w2, m.r, 6, m.cob.fcw, m.cob.sea, m.cob.prod); var a = XLSX.utils.encode_cell({ r: m.r, c: 4 }); if (m.t !== 'banda' && w2[a] && w2[a].v) { var b = w2[a].s || {}, st = {}; for (var k in b) st[k] = b[k]; st.alignment = WRAP.alignment; st.font = Object.assign({}, b.font || {}, WRAP.font); w2[a].s = st; } });
     numFmt(w2); XLSX.utils.book_append_sheet(wb, w2, 'By model');
     // By model: agrupado por Pulp Tray PN, con subtotal y el Bottom (GH96) de cada modelo
     var a3 = [['Forecast Code', 'Description', 'BOM Model', 'Pulp Tray PN', 'Forecast', 'Dallas SEA O/H', 'Produced', 'Bottom built', 'Required', 'Bottom PN (IMS)', 'Bottom in IMS', 'Bottom status']];

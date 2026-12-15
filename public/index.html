@@ -5687,8 +5687,13 @@ function renderCortesEspeciales() {
   const wrap = document.getElementById('cortesEspecialesWrap');
   if (!wrap) return;
   try { if (adminAuthed && typeof prepararListaCorreos === 'function') prepararListaCorreos(); } catch (e) {}
-  const proximos = generarCortesAutomaticos(new Date(), 8);
-  const selHtml = proximos.map(c => `<option value="${c.getTime()}">${formatCorteLabel(c).replace('📦 Envío ', '')}</option>`).join('');
+  // [2026-12-15] También salen los cortes de las últimas 3 semanas (marcados "pasado"), para poder mover
+  // un corte que ya pasó pero cuyo envío no salió (ej. sábado 12-dic → viernes 18-dic). Por defecto queda el próximo.
+  const ahoraSel = new Date(), desdeSel = new Date(ahoraSel); desdeSel.setDate(desdeSel.getDate() - 21);
+  const pasados = generarCortesAutomaticos(desdeSel, 12).filter(c => c <= ahoraSel);
+  const proximos = generarCortesAutomaticos(ahoraSel, 8);
+  const optSel = (c, pas, sel) => `<option value="${c.getTime()}"${sel ? ' selected' : ''}>${formatCorteLabel(c).replace('📦 Envío ', '')}${pas ? ' (pasado)' : ''}</option>`;
+  const selHtml = pasados.map(c => optSel(c, true, false)).join('') + proximos.map((c, i) => optSel(c, false, i === 0)).join('');
   const activas = window.cortesEspeciales || [];
   const listaHtml = activas.length ? activas.map((ce, idx) => `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--border2);font-size:12px">

@@ -5729,18 +5729,32 @@ function guardarCorteEspecial() {
   const [hh, mm] = hora.split(':').map(Number);
   const nuevo = new Date(fecha + 'T00:00:00');
   nuevo.setHours(hh, mm, 0, 0);
-  window.cortesEspeciales = (window.cortesEspeciales || []).filter(c => c.original !== original);
-  window.cortesEspeciales.push({ original, nuevo: nuevo.getTime() });
-  guardarCortesEspecialesFirebase();
-  renderCortesEspeciales();
-  refrescarVistasPorCorte();
+  // [2026-12-15] Antes de guardar se lee la lista ACTUAL de Firebase y se le agrega el cambio,
+  // para que nunca se pierda otro corte especial (antes se guardaba la lista que tenía la pestaña).
+  cambiarCortesEspeciales(function (lista) {
+    lista = lista.filter(c => c.original !== original);
+    lista.push({ original, nuevo: nuevo.getTime() });
+    return lista;
+  });
 }
 
 function quitarCorteEspecial(idx) {
-  window.cortesEspeciales.splice(idx, 1);
-  guardarCortesEspecialesFirebase();
-  renderCortesEspeciales();
-  refrescarVistasPorCorte();
+  const quitar = (window.cortesEspeciales || [])[idx];
+  if (!quitar) return;
+  cambiarCortesEspeciales(function (lista) { return lista.filter(c => c.original !== quitar.original); });
+}
+
+function cambiarCortesEspeciales(fn) {
+  const aplicar = function (base) {
+    window.cortesEspeciales = fn((Array.isArray(base) ? base : []).slice());
+    guardarCortesEspecialesFirebase();
+    renderCortesEspeciales();
+    refrescarVistasPorCorte();
+  };
+  if (!db) { aplicar(window.cortesEspeciales); return; }
+  db.collection('bom_simulator_p4').doc('cortes_especiales').get({ source: 'server' })
+    .then(function (doc) { aplicar(doc.exists && Array.isArray(doc.data().lista) ? doc.data().lista : []); })
+    .catch(function () { aplicar(window.cortesEspeciales); });
 }
 window.renderCortesEspeciales = renderCortesEspeciales;
 

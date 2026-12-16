@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.16-r4'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — alerta visible del próximo pedido mínimo (pantalla, imagen y WhatsApp/correo); toma solo el Forecast ya cargado en Plan Forecast (también al refrescar); fix: año correcto de cada semana del Forecast al calcular Pedir a más tardar; Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.16-r5'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — WhatsApp se abre en WhatsApp Web (navegador) en vez de la app de Windows; alerta visible del próximo pedido mínimo (pantalla, imagen y WhatsApp/correo); toma solo el Forecast ya cargado en Plan Forecast (también al refrescar); fix: año correcto de cada semana del Forecast al calcular Pedir a más tardar; Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -1105,7 +1105,7 @@
     };
     // Mismo método del Cable DLC: celular = menú compartir con imagen; computadora = copia la imagen y abre WhatsApp con el texto
     ov.querySelector('[data-x=wa]').onclick = function () {
-      var abrir = function (m) { window.open('https://wa.me/?text=' + encodeURIComponent(rs.texto), '_blank'); if (m) msg(m, 'ok'); };
+      var abrir = function (m) { window.open('https://web.whatsapp.com/send?text=' + encodeURIComponent(rs.texto), '_blank'); if (m) msg(m, 'ok'); };
       if (!imgBlob) { abrir(''); return; }
       var f = new File([imgBlob], nomImg, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) {

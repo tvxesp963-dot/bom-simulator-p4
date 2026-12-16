@@ -16,8 +16,8 @@
   if (window.__fpCargado) return;
   window.__fpCargado = true;
   // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
-  var FP_VERSION = 'v2026.12.15-r2';
-  var FP_VERSION_NOTA = 'Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  var FP_VERSION = 'v2026.12.16-r1';
+  var FP_VERSION_NOTA = 'Etiqueta visible "este plan" bajo la semana del plan; Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
   window.FP_VERSION = FP_VERSION;
   try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
@@ -41,7 +41,7 @@
       secFc: 'Forecast y cobertura (SEA OH + envío ShipQR)',
       fCols: ['Row Labels', 'Top Model', 'Descripción', 'SEA OH', '(+) Envío', '= Cubierto'], fRem: 'Remanente', fFalta: 'Falta total', fCambio: 'Cambio', total: 'Total',
       leyCub: 'Cubierto', leyPar: 'Cubre una parte', leyNo: 'No cubierto (se produce)', leyRem: 'Remanente: ya debió llegar', leyCambio: '▲▼ = cambió vs Forecast anterior (pasa el mouse para ver el antes)',
-      faltaX: function (n) { return 'falta ' + n; }, antes: 'Antes', estePlan: '← este plan',
+      faltaX: function (n) { return 'falta ' + n; }, antes: 'Antes', estePlan: '← este plan', estePlanCorto: 'este plan',
       secAlert: 'Alertas', alertOk: '✓ Con esta capacidad se cubre todo el Forecast a tiempo.',
       alertRem: function (n) { return 'Remanente de semanas anteriores: ' + n + ' pzas (entra primero en el plan).'; },
       alertLate: function (w, n, lim) { return w + ': no llegan a tiempo ' + n + ' pzas · limita ' + lim; },
@@ -104,7 +104,7 @@
       secFc: 'Forecast and coverage (SEA OH + ShipQR shipment)',
       fCols: ['Row Labels', 'Top Model', 'Description', 'SEA OH', '(+) Shipment', '= Covered'], fRem: 'Carry-over', fFalta: 'Total short', fCambio: 'Change', total: 'Total',
       leyCub: 'Covered', leyPar: 'Partly covered', leyNo: 'Not covered (to produce)', leyRem: 'Carry-over: should have arrived', leyCambio: '▲▼ = changed vs previous Forecast (hover to see before)',
-      faltaX: function (n) { return 'short ' + n; }, antes: 'Before', estePlan: '← this plan',
+      faltaX: function (n) { return 'short ' + n; }, antes: 'Before', estePlan: '← this plan', estePlanCorto: 'this plan',
       secAlert: 'Alerts', alertOk: '✓ With this capacity the whole Forecast is covered on time.',
       alertRem: function (n) { return 'Carry-over from previous weeks: ' + n + ' pcs (goes first in the plan).'; },
       alertLate: function (w, n, lim) { return w + ': ' + n + ' pcs will not arrive on time · limited by ' + lim; },
@@ -167,7 +167,7 @@
       secFc: 'Forecast 및 커버리지 (SEA OH + ShipQR 출하)',
       fCols: ['Row Labels', 'Top Model', '설명', 'SEA OH', '(+) 출하', '= 커버'], fRem: '이월', fFalta: '총 부족', fCambio: '변경', total: '합계',
       leyCub: '커버됨', leyPar: '일부 커버', leyNo: '미커버 (생산 필요)', leyRem: '이월: 이미 도착했어야 함', leyCambio: '▲▼ = 이전 Forecast 대비 변경 (마우스를 올리면 이전 값)',
-      faltaX: function (n) { return '부족 ' + n; }, antes: '이전', estePlan: '← 이번 계획',
+      faltaX: function (n) { return '부족 ' + n; }, antes: '이전', estePlan: '← 이번 계획', estePlanCorto: '이번 계획',
       secAlert: '경고', alertOk: '✓ 이 생산능력으로 Forecast 전체를 제때 커버합니다.',
       alertRem: function (n) { return '이전 주차 이월: ' + n + '개 (계획에서 우선 처리).'; },
       alertLate: function (w, n, lim) { return w + ': ' + n + '개 납기 지연 · 제약: ' + lim; },
@@ -937,7 +937,7 @@
     h += botonesFam('fc');
     h += '<div style="overflow:auto;max-height:70vh;border:1px solid var(--border,#334);border-radius:8px"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
       fc.map(function (x, i) { return '<th style="' + TH + (i < 3 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') +
-      R.semanas.map(function (w, i) { return '<th style="' + TH + ';background:' + (i === R.kPlan ? 'rgba(77,166,255,.35)' : 'var(--bg2,#0f1424)') + ';color:#1565c0" title="' + (i === R.kPlan ? esc(t('estePlan')) : '') + '">W' + w + (i === R.kPlan ? ' ◀' : '') + '</th>'; }).join('') +
+      R.semanas.map(function (w, i) { return '<th style="' + TH + ';background:' + (i === R.kPlan ? 'rgba(77,166,255,.35)' : 'var(--bg2,#0f1424)') + ';color:#1565c0" title="' + (i === R.kPlan ? esc(t('estePlan')) : '') + '">W' + w + (i === R.kPlan ? ' ◀<div style="font-size:10px;font-weight:600;color:#1565c0">' + esc(t('estePlanCorto')) + '</div>' : '') + '</th>'; }).join('') +
       '<th style="' + TH + '">' + esc(t('fRem')) + '</th><th style="' + TH + '">' + esc(t('fFalta')) + '</th><th style="' + TH + ';text-align:left">' + esc(t('fCambio')) + '</th></tr></thead><tbody>';
     var tot = { oh: 0, env: 0, cub: 0, rem: 0, falta: 0, q: R.semanas.map(function () { return 0; }) };
     // Agrupado por familia (la familia más urgente primero) con subtotal

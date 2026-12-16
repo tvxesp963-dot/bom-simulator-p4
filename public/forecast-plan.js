@@ -16,8 +16,8 @@
   if (window.__fpCargado) return;
   window.__fpCargado = true;
   // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
-  var FP_VERSION = 'v2026.12.13-r13';
-  var FP_VERSION_NOTA = 'Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  var FP_VERSION = 'v2026.12.15-r2';
+  var FP_VERSION_NOTA = 'Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
   window.FP_VERSION = FP_VERSION;
   try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
@@ -37,6 +37,7 @@
       comp: 'Comparando contra', regla: 'Significativo = cambia 20% o más y al menos 1,000 pzas.', sinSig: '✓ Sin cambios significativos', sig: function (n) { return '⚠ ' + n + ' cambios significativos'; },
       sube: '▲ Sube', baja: '▼ Baja', nuevo: '★ Nuevo', desap: '✕ Desaparece', igual: '= Igual', todas: 'Todas', menores: function (n) { return 'Ver cambios menores (' + n + ')'; },
       cCols: ['Cambio', 'Código', 'Modelo', 'Semana', 'Antes', 'Ahora', 'Dif.'],
+      soloSig: 'Solo cambios significativos', cCod: 'Familia / Código / Modelo', cTotal: 'Dif. total', nCod: function (n) { return n + ' código' + (n === 1 ? '' : 's'); }, enTodas: 'todas las semanas', cAyuda: 'Cada semana: arriba el Forecast anterior (gris), abajo el actual. Rojo = sube, verde = baja.', sinCambios: 'Sin cambios.',
       secFc: 'Forecast y cobertura (SEA OH + envío ShipQR)',
       fCols: ['Row Labels', 'Top Model', 'Descripción', 'SEA OH', '(+) Envío', '= Cubierto'], fRem: 'Remanente', fFalta: 'Falta total', fCambio: 'Cambio', total: 'Total',
       leyCub: 'Cubierto', leyPar: 'Cubre una parte', leyNo: 'No cubierto (se produce)', leyRem: 'Remanente: ya debió llegar', leyCambio: '▲▼ = cambió vs Forecast anterior (pasa el mouse para ver el antes)',
@@ -99,6 +100,7 @@
       comp: 'Comparing against', regla: 'Significant = changes 20% or more and at least 1,000 pcs.', sinSig: '✓ No significant changes', sig: function (n) { return '⚠ ' + n + ' significant changes'; },
       sube: '▲ Up', baja: '▼ Down', nuevo: '★ New', desap: '✕ Gone', igual: '= Same', todas: 'All', menores: function (n) { return 'View minor changes (' + n + ')'; },
       cCols: ['Change', 'Code', 'Model', 'Week', 'Before', 'Now', 'Diff.'],
+      soloSig: 'Significant changes only', cCod: 'Family / Code / Model', cTotal: 'Total diff.', nCod: function (n) { return n + ' code' + (n === 1 ? '' : 's'); }, enTodas: 'all weeks', cAyuda: 'Each week: previous Forecast on top (gray), current below. Red = up, green = down.', sinCambios: 'No changes.',
       secFc: 'Forecast and coverage (SEA OH + ShipQR shipment)',
       fCols: ['Row Labels', 'Top Model', 'Description', 'SEA OH', '(+) Shipment', '= Covered'], fRem: 'Carry-over', fFalta: 'Total short', fCambio: 'Change', total: 'Total',
       leyCub: 'Covered', leyPar: 'Partly covered', leyNo: 'Not covered (to produce)', leyRem: 'Carry-over: should have arrived', leyCambio: '▲▼ = changed vs previous Forecast (hover to see before)',
@@ -161,6 +163,7 @@
       comp: '비교 대상', regla: '주요 변경 = 20% 이상 그리고 1,000개 이상 변경.', sinSig: '✓ 주요 변경 없음', sig: function (n) { return '⚠ 주요 변경 ' + n + '건'; },
       sube: '▲ 증가', baja: '▼ 감소', nuevo: '★ 신규', desap: '✕ 삭제', igual: '= 동일', todas: '전체', menores: function (n) { return '작은 변경 보기 (' + n + ')'; },
       cCols: ['변경', '코드', '모델', '주차', '이전', '현재', '차이'],
+      soloSig: '주요 변경만', cCod: '패밀리 / 코드 / 모델', cTotal: '총 차이', nCod: function (n) { return '코드 ' + n + '개'; }, enTodas: '전체 주차', cAyuda: '각 주차: 위는 이전 Forecast(회색), 아래는 현재. 빨강 = 증가, 초록 = 감소.', sinCambios: '변경 없음.',
       secFc: 'Forecast 및 커버리지 (SEA OH + ShipQR 출하)',
       fCols: ['Row Labels', 'Top Model', '설명', 'SEA OH', '(+) 출하', '= 커버'], fRem: '이월', fFalta: '총 부족', fCambio: '변경', total: '합계',
       leyCub: '커버됨', leyPar: '일부 커버', leyNo: '미커버 (생산 필요)', leyRem: '이월: 이미 도착했어야 함', leyCambio: '▲▼ = 이전 Forecast 대비 변경 (마우스를 올리면 이전 값)',
@@ -681,6 +684,23 @@
     out.sort(function (p, q) { return Math.abs(q.ahora - q.antes) - Math.abs(p.ahora - p.antes); });
     return out;
   }
+  // Agrupa los cambios por familia y código, con las semanas en columnas (orden del Forecast actual)
+  function pivotCambios(lista) {
+    var orden = S.fc.semanas.map(function (w) { return 'W' + w; }), usadas = {}, porFam = {}, fams = [];
+    lista.forEach(function (c) {
+      var f = familia(c.model || c.code), F = porFam[f];
+      if (!F) { F = porFam[f] = { fam: f, codes: {}, lista: [], tot: {}, diff: 0, esp: { antes: 0, ahora: 0 } }; fams.push(F); }
+      var C = F.codes[c.code];
+      if (!C) { C = F.codes[c.code] = { code: c.code, model: c.model, cel: {}, diff: 0, esp: null }; F.lista.push(C); }
+      var d = c.ahora - c.antes; C.diff += d; F.diff += d;
+      if (c.tipo === 'nuevo' || c.tipo === 'desap') { C.esp = c; F.esp.antes += c.antes; F.esp.ahora += c.ahora; return; }
+      usadas[c.sem] = 1; C.cel[c.sem] = c;
+      var T0 = F.tot[c.sem] || (F.tot[c.sem] = { antes: 0, ahora: 0 }); T0.antes += c.antes; T0.ahora += c.ahora;
+    });
+    fams.sort(function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
+    fams.forEach(function (F) { F.lista.sort(function (a, b) { return a.code < b.code ? -1 : a.code > b.code ? 1 : 0; }); });
+    return { semanas: orden.filter(function (w) { return usadas[w]; }), fams: fams };
+  }
 
   // ============================ PANTALLA ============================
   function ponerPestana() {
@@ -1160,14 +1180,34 @@
     var fechaC = function (x) { var d = new Date(x.ms); return d.toLocaleDateString('es-MX') + ' ' + d.toTimeString().slice(0, 5); };
     var opts = pv.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === prev.id ? ' selected' : '') + '>' + esc(x.nombre || '?') + ' (' + esc(fechaC(x)) + ')</option>'; }).join('');
     var tabla = function (lista) {
-      return '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr>' +
-        t('cCols').map(function (c, i) { return '<th style="' + TH + (i < 4 ? ';text-align:left' : '') + '">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        lista.map(function (c) {
-          var d = c.ahora - c.antes, pct = c.antes > 0 ? ' (' + (d > 0 ? '+' : '') + Math.round(d / c.antes * 100) + '%)' : '';
-          return '<tr><td style="' + TD + ';text-align:left;color:' + col[c.tipo] + ';font-weight:600">' + esc(t(c.tipo)) + '</td><td style="' + TD + ';text-align:left">' + esc(c.code) + '</td><td style="' + TD + ';text-align:left">' + esc(c.model) + '</td>' +
-            '<td style="' + TD + ';text-align:left">' + esc(c.sem || t('todas')) + '</td><td style="' + TD + '">' + fmt(c.antes) + '</td><td style="' + TD + '">' + fmt(c.ahora) + '</td>' +
-            '<td style="' + TD + ';font-weight:600;color:' + col[c.tipo] + '">' + (d > 0 ? '+' : '') + fmt(d) + pct + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
+      if (!lista.length) return '<div style="font-size:12px;color:var(--text2)">' + esc(t('sinCambios')) + '</div>';
+      var P = pivotCambios(lista), nW = P.semanas.length;
+      var colD = function (d) { return d > 0 ? '#c62828' : (d < 0 ? '#0a7d35' : 'var(--text2)'); };
+      var sg = function (d) { return (d > 0 ? '+' : '') + fmt(d); };
+      var celda = function (x, fuerte) {
+        if (!x) return '<td style="' + TD + '"></td>';
+        var d = x.ahora - x.antes, bg = d > 0 ? '#fdecec' : (d < 0 ? '#e8f5e9' : ''), pct = x.antes > 0 ? ' (' + (d > 0 ? '+' : '') + Math.round(d / x.antes * 100) + '%)' : '';
+        return '<td style="' + TD + (bg ? ';background:' + bg : '') + '" title="' + esc(t('antes') + ': ' + fmt(x.antes) + ' → ' + fmt(x.ahora) + ' = ' + sg(d) + pct) + '">' +
+          '<div style="font-size:10px;color:#8a93a3">' + fmt(x.antes) + '</div><div style="font-weight:' + (fuerte ? 700 : 600) + ';color:' + colD(d) + '">' + fmt(x.ahora) + '</div></td>';
+      };
+      var h = botonesFam('cmb') + '<div style="font-size:11px;color:var(--text2);margin-bottom:.3rem">' + esc(t('cAyuda')) + '</div>' +
+        '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr><th style="' + TH + ';text-align:left">' + esc(t('cCod')) + '</th>' +
+        P.semanas.map(function (w) { return '<th style="' + TH + ';text-align:center">' + esc(w) + '</th>'; }).join('') + '<th style="' + TH + '">' + esc(t('cTotal')) + '</th></tr></thead><tbody>';
+      P.fams.forEach(function (F) {
+        var espTxt = (F.esp.antes || F.esp.ahora) ? ' · ★/✕ ' + fmt(F.esp.antes) + ' → ' + fmt(F.esp.ahora) : '';
+        h += '<tr' + famHdr('cmb', F.fam) + ' style="background:#eef2ff;font-weight:700"><td style="' + TD + ';text-align:left;color:#1e3a8a">' + famFlecha() + esc(F.fam) + ' <span style="font-weight:400;color:var(--text2)">(' + esc(t('nCod')(F.lista.length)) + esc(espTxt) + ')</span></td>' +
+          P.semanas.map(function (w) { return celda(F.tot[w], true); }).join('') + '<td style="' + TD + ';font-weight:700;color:' + colD(F.diff) + '">' + sg(F.diff) + '</td></tr>';
+        F.lista.forEach(function (C) {
+          h += '<tr' + famRow('cmb', F.fam) + '><td style="' + TD + ';text-align:left;padding-left:22px">' + esc(C.code) + '<div style="font-size:10px;color:var(--text2)">' + esc(C.model) + '</div></td>';
+          if (C.esp) {
+            var e = C.esp;
+            h += '<td colspan="' + Math.max(nW, 1) + '" style="' + TD + ';text-align:center;background:' + (e.tipo === 'nuevo' ? '#e3f0fd;color:#1565c0' : '#eeeeee;color:var(--text)') + ';font-weight:600">' +
+              esc(t(e.tipo)) + ' · ' + esc(t('enTodas')) + ': ' + fmt(e.antes) + ' → ' + fmt(e.ahora) + '</td>';
+          } else h += P.semanas.map(function (w) { return celda(C.cel[w], false); }).join('');
+          h += '<td style="' + TD + ';font-weight:600;color:' + colD(C.diff) + '">' + sg(C.diff) + '</td></tr>';
+        });
+      });
+      return h + '</tbody></table></div>';
     };
     var hay = sig.length > 0, bc = hay ? '#a85f00' : '#0a7d35';
     var h = det('cambios', '🔄 ' + t('secCambios'), '<span style="color:' + bc + ';font-weight:700">' + esc(hay ? t('sig')(sig.length) : t('sinSig')) + '</span>') + '<div>' +
@@ -1176,9 +1216,12 @@
       '<div style="font-size:11px;color:var(--text2);margin:.3rem 0 .5rem">' + esc(t('regla')) + '</div>';
     if (hay) h += '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">' + ['sube', 'baja', 'nuevo', 'desap'].map(function (k) {
       return '<div style="min-width:110px;padding:.35rem .7rem;border-radius:8px;background:var(--bg3,#151c2e)"><div style="font-size:11px;color:var(--text2)">' + esc(t(k)) + '</div><div style="font-size:20px;font-weight:700;color:' + col[k] + '">' + cnt[k] + '</div></div>';
-    }).join('') + '</div>' + tabla(sig);
-    if (men.length) h += '<details style="margin-top:.5rem"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">' + esc(t('menores')(men.length)) + '</summary>' + tabla(men) + '</details>';
+    }).join('') + '</div>';
+    var solo = H.soloSig !== false;
+    h += '<label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-bottom:.4rem;cursor:pointer"><input type="checkbox"' + (solo ? ' checked' : '') + ' onchange="fpSoloSig(this.checked)"> ' + esc(t('soloSig')) + (men.length ? ' <span style="color:var(--text2)">(' + esc(t('menores')(men.length)) + ')</span>' : '') + '</label>';
+    h += tabla(solo ? sig : cs);
     el.innerHTML = h + '</div>' + FIN;
+    aplicarFam(el);
   }
 
   // ============================ ACCIONES ============================
@@ -1461,6 +1504,30 @@
     try { excelArmar(modo); msg(t('excelOk'), 'ok'); }
     catch (e) { console.error('[Plan Forecast] Excel', e); msg(t('excelErr') + (e && e.message ? e.message : e), 'err'); }
   }
+  // Hoja "Forecast changes": mismo formato que la pantalla (familia, código, semanas con Before / Now)
+  function hojaCambios() {
+    var prev = previos().length ? prevActual() : null; if (!prev) return null;
+    var cs = comparar(prev), solo = H.soloSig !== false, lista = solo ? cs.filter(function (c) { return c.sig; }) : cs;
+    var P = pivotCambios(lista);
+    var hd = ['Family', 'Code', 'Model'];
+    P.semanas.forEach(function (w) { hd.push(w + ' Before', w + ' Now'); }); hd.push('Total diff.', 'Note');
+    var aoa = [['Forecast changes · ' + FP_VERSION + ' · Current: ' + (S.nombre || '') + ' · Compared against: ' + (prev.nombre || '') + ' · ' + (solo ? 'Significant only (20% and 1,000 pcs)' : 'All changes')], hd], fRows = [], cel = [];
+    P.fams.forEach(function (F) {
+      var r = [F.fam, '', F.lista.length + (F.lista.length === 1 ? ' code' : ' codes')];
+      P.semanas.forEach(function (w) { var x = F.tot[w]; r.push(x ? x.antes : '', x ? x.ahora : ''); });
+      r.push(F.diff, (F.esp.antes || F.esp.ahora) ? 'New/Gone: ' + fmt(F.esp.antes) + ' -> ' + fmt(F.esp.ahora) : ''); fRows.push(aoa.length); aoa.push(r);
+      F.lista.forEach(function (C) {
+        var r2 = ['', C.code, C.model];
+        P.semanas.forEach(function (w, k) { var x = C.cel[w]; r2.push(x ? x.antes : '', x ? x.ahora : ''); if (x) cel.push({ r: aoa.length, c: 4 + k * 2, d: x.ahora - x.antes }); });
+        r2.push(C.diff, C.esp ? (C.esp.tipo === 'nuevo' ? 'New' : 'Gone') + ' (all weeks): ' + fmt(C.esp.antes) + ' -> ' + fmt(C.esp.ahora) : ''); aoa.push(r2);
+      });
+    });
+    var ws = XLSX.utils.aoa_to_sheet(aoa); estilos(ws, hd.length, 1);
+    fRows.forEach(function (r) { for (var c = 0; c < hd.length; c++) { var a = XLSX.utils.encode_cell({ r: r, c: c }); if (ws[a]) ws[a].s = { font: { bold: true, color: { rgb: '1E3A8A' } }, fill: { fgColor: { rgb: 'EEF2FF' } }, numFmt: '#,##0' }; } });
+    cel.forEach(function (x) { var a = XLSX.utils.encode_cell({ r: x.r, c: x.c }); if (ws[a]) ws[a].s = { fill: { fgColor: { rgb: x.d > 0 ? 'FDECEC' : 'E8F5E9' } }, font: { bold: true, color: { rgb: x.d > 0 ? 'B42318' : '1B7F3B' } }, numFmt: '#,##0' }; });
+    ws['!cols'] = [{ wch: 10 }, { wch: 14 }, { wch: 18 }].concat(P.semanas.reduce(function (a) { return a.concat([{ wch: 10 }, { wch: 10 }]); }, []), [{ wch: 11 }, { wch: 30 }]);
+    return ws;
+  }
   function excelArmar(modo) {
     var R = S.res, wb = XLSX.utils.book_new(), lun0 = masDias(new Date(S.planSatMs), -5), wk = 'W' + isoWeek(lun0);
     var p = libroPO(R), w1 = XLSX.utils.aoa_to_sheet(p.aoa); estilos(w1, 7, 2); w1['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 14 }, { wch: 10 }];
@@ -1488,6 +1555,7 @@
     ['P1', 'P3', 'P4', 'ALIBER'].forEach(function (pl) { ((Mx.plantas[pl] && Mx.plantas[pl].lista) || []).forEach(function (x) { a4.push([pl, x.fams.join(' / '), x.pn, x.desc, x.modelos.join(', '), x.f0, x.f2, x.inv, x.pedir]); }); });
     var w4 = XLSX.utils.aoa_to_sheet(a4); estilos(w4, 9, 0); w4['!cols'] = [{ wch: 8 }, { wch: 10 }, { wch: 14 }, { wch: 32 }, { wch: 40 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, w4, 'Materials 2 weeks');
+    try { var hc = hojaCambios(); if (hc) XLSX.utils.book_append_sheet(wb, hc, 'Forecast changes'); } catch (e) { console.warn('[Plan Forecast] Forecast changes', e); }
     XLSX.writeFile(wb, 'Plan Forecast ' + wk + ' - ' + sello() + '.xlsx');
   }
 
@@ -1545,7 +1613,7 @@
   window.fpExtra = function (code, v) { if (v) delete S.extras[code]; else S.extras[code] = false; try { localStorage.setItem(EXT_KEY, JSON.stringify(S.extras)); } catch (e) {} pintar(); };
   window.fpIdioma = idioma; window.fpArchivo = archivo; window.fpRecalcular = function () { correr(true); };
   window.fpCfg = cfg; window.fpCfgZk = cfgZk; window.fpSemana = semana; window.fpDesde = desde;
-  window.fpToggle = toggle; window.fpExcel = function () { excel(); }; window.fpExcelPO = function () { excel('po'); }; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); };
+  window.fpToggle = toggle; window.fpExcel = function () { excel(); }; window.fpExcelPO = function () { excel('po'); }; window.fpIniciar = iniciar; window.fpComparar = function (id) { H.compId = id; pintar(); pintarCambios(); }; window.fpSoloSig = function (v) { H.soloSig = !!v; pintarCambios(); };
   window.__fpCore = { leerForecast: leerForecast, calcular: calcular, poBalance: poBalance, isoWeek: isoWeek, planSatDefault: planSatDefault, lunesDeSemana: lunesDeSemana, envioPorCodigo: envioPorCodigo }; // para pruebas
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ponerPestana); else ponerPestana();
 })();

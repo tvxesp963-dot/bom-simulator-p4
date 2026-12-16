@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.16-r1'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.16-r2'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — fix: año correcto de cada semana del Forecast al calcular Pedir a más tardar; Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -184,13 +184,26 @@
   function leadSem() { var n = 1; try { var v = localStorage.getItem(LEAD_KEY); if (v !== null && v !== '') n = parseInt(v, 10); } catch (e) {} return (isFinite(n) && n >= 0 && n <= 8) ? n : 1; }
   function isoWeekPT(d) { var x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var dn = x.getUTCDay() || 7; x.setUTCDate(x.getUTCDate() + 4 - dn); var y0 = new Date(Date.UTC(x.getUTCFullYear(), 0, 1)); return Math.ceil(((x - y0) / 86400000 + 1) / 7); }
   // Lo de la semana W de Dallas se produce la semana anterior (sale el sábado); el pedido va leadSem() semanas antes de producir
-  function pedirPor(sem) {
-    var l = lunesDeSemana(sem), o = new Date(l.getFullYear(), l.getMonth(), l.getDate() - 7 * (1 + leadSem()));
+  // Lunes de cada semana del Forecast en orden: la 1a cerca de hoy y cada una después de la anterior (cruza el cambio de año)
+  function lunesFc(R) {
+    if (R._lun) return R._lun;
+    var calc = function (yy, n) { var j4 = new Date(yy, 0, 4), dow = (j4.getDay() + 6) % 7; var l1 = new Date(yy, 0, 4 - dow); return new Date(l1.getFullYear(), l1.getMonth(), l1.getDate() + (n - 1) * 7); };
+    var out = [], prev = null;
+    R.semanas.forEach(function (n) {
+      var d;
+      if (!prev) d = lunesDeSemana(n);
+      else { var y = prev.getFullYear(); d = calc(y, n); if (d.getTime() <= prev.getTime()) d = calc(y + 1, n); }
+      out.push(d); prev = d;
+    });
+    R._lun = out; return out;
+  }
+  function pedirPor(R, w) {
+    var l = lunesFc(R)[w], o = new Date(l.getFullYear(), l.getMonth(), l.getDate() - 7 * (1 + leadSem()));
     var h = new Date(); h.setHours(0, 0, 0, 0); var lh = new Date(h.getFullYear(), h.getMonth(), h.getDate() - ((h.getDay() + 6) % 7));
     return { w: 'W' + isoWeekPT(o), tarde: o.getTime() <= lh.getTime() };
   }
-  function pedirPorTxt(sem) { var p = pedirPor(sem); return (p.tarde ? '⚠ ' : '') + p.w; }
-  function primerPedido(g, R) { for (var w = 0; w < g.pedir.length; w++) if (g.pedir[w] > 0) return { q: g.pedir[w], p: pedirPor(R.semanas[w]) }; return null; }
+  function pedirPorTxt(R, w) { var p = pedirPor(R, w); return (p.tarde ? '⚠ ' : '') + p.w; }
+  function primerPedido(g, R) { for (var w = 0; w < g.pedir.length; w++) if (g.pedir[w] > 0) return { q: g.pedir[w], p: pedirPor(R, w) }; return null; }
 
   function calcular(fc, bom, produc, mapeo, opts) {
     opts = opts || {}; mapeo = mapeo || {}; produc = produc || {};
@@ -461,7 +474,7 @@
       h += fila(t('rPedir'), g.pedir, g.falta, 'font-weight:700', function (v) { return v > 0 ? '#FFBA00' : 'inherit'; }, bgEst);
       var pp0 = primerPedido(g, R);
       h += '<tr><td style="' + TD + ';text-align:left;font-weight:700">' + etq(t('rPedirPor')) + '</td><td style="' + TD + ';font-weight:700;border-right:2px solid var(--border2,#334)' + (pp0 && pp0.p.tarde ? ';color:#ff4444' : '') + '">' + (pp0 ? esc((pp0.p.tarde ? '⚠ ' : '') + pp0.p.w) : '–') + '</td>' +
-        act.map(function (w) { if (!(g.pedir[w] > 0)) return '<td style="' + TD + '">–</td>'; var p = pedirPor(R.semanas[w]); return '<td style="' + TD + ';font-weight:700;color:' + (p.tarde ? '#ff4444' : '#FFBA00') + '">' + esc((p.tarde ? '⚠ ' : '') + p.w) + '</td>'; }).join('') + '</tr>';
+        act.map(function (w) { if (!(g.pedir[w] > 0)) return '<td style="' + TD + '">–</td>'; var p = pedirPor(R, w); return '<td style="' + TD + ';font-weight:700;color:' + (p.tarde ? '#ff4444' : '#FFBA00') + '">' + esc((p.tarde ? '⚠ ' : '') + p.w) + '</td>'; }).join('') + '</tr>';
       h += '</tbody></table></div></details>';
     });
     if (!R.grupos.length) h += '<div style="padding:1rem;color:#FFBA00">' + esc(t('sinPulp')) + '</div>';
@@ -647,7 +660,7 @@
     var corteTxt = new Date(desdeMs()).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     var MEAN = { 'Forecast': T.en.dFc, '(-) Dallas SEA O/H': T.en.dSea, '(-) Produced': T.en.dProd(corteTxt), '(-) Bottom built': T.en.dBot, 'Required': T.en.dNet, 'TOTAL Required': T.en.dNet,
       'Balance with inventory': T.en.dSaldo, 'Order this week': T.en.dPedir, 'Order by (week)': T.en.dPedirPor(T.en.leadSem(leadSem())), '(-) Orders in transit': T.en.dCamino };
-    var ordenPor = function (g) { return g.pedir.map(function (v, w) { return v > 0 ? pedirPorTxt(R.semanas[w]) : ''; }); };
+    var ordenPor = function (g) { return g.pedir.map(function (v, w) { return v > 0 ? pedirPorTxt(R, w) : ''; }); };
     var vacioW = function () { return R.semanas.map(function () { return '–'; }); };
     var mean = function (k) { return MEAN[k] || ''; };
     var WRAP = { alignment: { wrapText: true, vertical: 'top' }, font: { sz: 9, color: { rgb: '555555' } } };
@@ -682,7 +695,7 @@
     R.grupos.forEach(function (g) {
       var vacio = []; for (var k = 0; k < nW + 2; k++) vacio.push('');
       aN.push([g.pn, g.desc + '  |  ' + g.modelos.join(', ') + '  |  Dallas SEA O/H total ' + fmt(g.ohDisp) + ' · used ' + fmt(g.totSea) + ' · left over ' + fmt(Math.max(0, g.ohDisp - g.totSea))].concat(vacio)); marcasN.push({ r: aN.length - 1, t: 'banda' });
-      var filas = [['Forecast', g.fc, g.totFc, ''], ['(-) Dallas SEA O/H', g.sea, g.totSea, ''], ['(-) Produced', g.prod, g.totProd, ''], ['(-) Bottom built', g.bot, g.totBot, ''], ['Required', g.net, g.totNet, 'resalte'], ['(-) Orders in transit', vacioW(), '–', ''], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'resalte'], ['Order by (week)', ordenPor(g), (primerPedido(g, R) ? pedirPorTxt(R.semanas[g.pedir.findIndex(function (v) { return v > 0; })]) : '–'), '']]
+      var filas = [['Forecast', g.fc, g.totFc, ''], ['(-) Dallas SEA O/H', g.sea, g.totSea, ''], ['(-) Produced', g.prod, g.totProd, ''], ['(-) Bottom built', g.bot, g.totBot, ''], ['Required', g.net, g.totNet, 'resalte'], ['(-) Orders in transit', vacioW(), '–', ''], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'resalte'], ['Order by (week)', ordenPor(g), (primerPedido(g, R) ? pedirPorTxt(R, g.pedir.findIndex(function (v) { return v > 0; })) : '–'), '']]
         .filter(function (r) { return !(r[0] === '(-) Bottom built' && !S.desc); });
       filas.forEach(function (r, idx) {
         var totN = r[2] == null ? '' : (r[0] === '(-) Dallas SEA O/H' ? fmt(r[2]) + ' of ' + fmt(g.ohDisp) : r[2]);

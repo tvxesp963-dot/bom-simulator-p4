@@ -16,8 +16,8 @@
   if (window.__fpCargado) return;
   window.__fpCargado = true;
   // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
-  var FP_VERSION = 'v2026.12.16-r1';
-  var FP_VERSION_NOTA = 'Etiqueta visible "este plan" bajo la semana del plan; Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  var FP_VERSION = 'v2026.12.16-r2';
+  var FP_VERSION_NOTA = 'Pulp Tray: pedir a más tardar = semana de producción − entrega del proveedor (misma regla y ajuste que la pestaña Pulp Tray); Etiqueta visible "este plan" bajo la semana del plan; Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
   window.FP_VERSION = FP_VERSION;
   try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
@@ -49,11 +49,11 @@
       pCols: ['Producción', 'Sale', 'Cubre', 'Remanente', 'Pide Dallas', 'ASSY', 'Adelantado', 'Top de inventario', 'Bot de inventario', 'Top ZK', 'Bot ZK', 'Top rígidas', 'Bot rígidas', 'Rígidas usadas', 'Strip que hace P1', 'Bundle que hace P3', 'Pulp Tray a pedir', 'No llega a tiempo'],
       masSem: function (n) { return '…y ' + n + ' semanas más con atraso (ver Plan semanal).'; },
       secSub: 'Sub-ítems del pre-kit ya hechos (IMS)', subNota: 'Se gastan primero, en el orden del plan. Un mismo N° de parte que usan varios modelos se cuenta una sola vez. Bundle en P3 es solo informativo (lo disponible para ASSY es el de P4 / ShipQR).',
-      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'Bundle en P3', 'Pulp Tray', 'Strip: P1 debe producir desde', 'Bundle: P3 debe producir desde', 'Pulp Tray: pedir desde'],
+      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'Bundle en P3', 'Pulp Tray', 'Strip: P1 debe producir desde', 'Bundle: P3 debe producir desde', 'Pulp Tray: pedir a más tardar'],
       dudoso: function (x) { return x === 'varios' ? '⚠ varias piezas en el BOM (no se descuenta)' : '— no está en el BOM'; }, alcanza: 'alcanza todo el horizonte',
       alertStrip: function (w, n) { return 'Strip: P1 debe producir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza).'; },
       alertBun: function (w, n) { return 'Bundle: P3 debe producir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza).'; },
-      alertPulp: function (w, n) { return 'Pulp Tray: pedir ' + n + ' pzas para la semana ' + w + ' (el inventario ya no alcanza para los Bottom que se hacen en máquina).'; },
+      alertPulp: function (w, n, o) { return 'Pulp Tray: pedir ' + n + ' pzas para la semana ' + w + ', a más tardar ' + o + ' (el inventario ya no alcanza para los Bottom que se hacen en máquina).'; },
       imsEdad: function (m) { return 'Inventario IMS actualizado hace ' + m + ' min'; }, imsNunca: 'Inventario IMS sin sincronizar: presiona "Sync IMS" arriba y luego Recalcular',
       secPO: 'PO Balance de la semana (entra al flujo actual)',
       oCols: ['#', 'Familia / Top Model', 'Code(s)', 'Semana Dallas más urgente', 'Pendiente plan anterior', 'Remanente', 'Esta semana (target)', 'Semana siguiente', 'Impresión P1 (2 semanas)', 'PO Balance total'],
@@ -112,11 +112,11 @@
       pCols: ['Production', 'Ships', 'Covers', 'Carry-over', 'Dallas needs', 'ASSY', 'Built ahead', 'Top from stock', 'Bot from stock', 'Top ZK', 'Bot ZK', 'Top rigid', 'Bot rigid', 'Rigid used', 'Strip made by P1', 'Bundle made by P3', 'Pulp Tray to order', 'Late'],
       masSem: function (n) { return '…and ' + n + ' more late weeks (see Weekly plan).'; },
       secSub: 'Pre-kit sub-items already built (IMS)', subNota: 'Used first, in plan order. A part number shared by several models is counted once. Bundle in P3 is informative only (what ASSY can use is the P4 / ShipQR stock).',
-      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'Bundle in P3', 'Pulp Tray', 'Strip: P1 must produce from', 'Bundle: P3 must produce from', 'Pulp Tray: order from'],
+      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'Bundle in P3', 'Pulp Tray', 'Strip: P1 must produce from', 'Bundle: P3 must produce from', 'Pulp Tray: order by'],
       dudoso: function (x) { return x === 'varios' ? '⚠ several parts in the BOM (not subtracted)' : '— not in the BOM'; }, alcanza: 'covers the whole horizon',
       alertStrip: function (w, n) { return 'Strip: P1 must produce ' + n + ' pcs for week ' + w + ' (stock no longer covers).'; },
       alertBun: function (w, n) { return 'Bundle: P3 must produce ' + n + ' pcs for week ' + w + ' (stock no longer covers).'; },
-      alertPulp: function (w, n) { return 'Pulp Tray: order ' + n + ' pcs for week ' + w + ' (stock no longer covers the Bottoms made on machine).'; },
+      alertPulp: function (w, n, o) { return 'Pulp Tray: order ' + n + ' pcs for week ' + w + ', by ' + o + ' at the latest (stock no longer covers the Bottoms made on machine).'; },
       imsEdad: function (m) { return 'IMS inventory updated ' + m + ' min ago'; }, imsNunca: 'IMS inventory not synced: press "Sync IMS" above, then Recalculate',
       secPO: 'PO Balance of the week (goes into the current flow)',
       oCols: ['#', 'Family / Top Model', 'Code(s)', 'Most urgent Dallas week', 'Pending previous plan', 'Carry-over', 'This week (target)', 'Next week', 'P1 printing (2 weeks)', 'Total PO Balance'],
@@ -175,11 +175,11 @@
       pCols: ['생산', '출하', '커버', '이월', '달라스 필요', 'ASSY', '선행 생산', '재고 Top', '재고 Bot', 'Top ZK', 'Bot ZK', 'Top 리지드', 'Bot 리지드', '리지드 사용', 'P1 생산 Strip', 'P3 생산 Bundle', 'Pulp Tray 발주', '지연'],
       masSem: function (n) { return '…지연 주차 ' + n + '개 더 (주간 계획 참고).'; },
       secSub: '이미 만든 프리키트 부품 (IMS)', subNota: '계획 순서대로 먼저 사용합니다. 여러 모델이 같은 품번을 쓰면 한 번만 계산합니다. P3의 Bundle은 참고용입니다 (ASSY가 쓸 수 있는 것은 P4 / ShipQR 재고).',
-      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'P3 Bundle', 'Pulp Tray', 'Strip: P1 생산 시작', 'Bundle: P3 생산 시작', 'Pulp Tray: 발주 시작'],
+      sCols: ['Top Model', 'Top (Gift Box)', 'Bot (Lower Box)', 'Strip', 'Bundle P4', 'P3 Bundle', 'Pulp Tray', 'Strip: P1 생산 시작', 'Bundle: P3 생산 시작', 'Pulp Tray: 발주 기한'],
       dudoso: function (x) { return x === 'varios' ? '⚠ BOM에 부품이 여러 개 (차감 안 함)' : '— BOM에 없음'; }, alcanza: '전체 기간 커버',
       alertStrip: function (w, n) { return 'Strip: P1이 ' + w + ' 주차용으로 ' + n + '개 생산 필요 (재고 부족).'; },
       alertBun: function (w, n) { return 'Bundle: P3가 ' + w + ' 주차용으로 ' + n + '개 생산 필요 (재고 부족).'; },
-      alertPulp: function (w, n) { return 'Pulp Tray: ' + w + ' 주차용으로 ' + n + '개 발주 필요 (설비 생산 Bottom용 재고 부족).'; },
+      alertPulp: function (w, n, o) { return 'Pulp Tray: ' + w + ' 주차용으로 ' + n + '개 발주 필요, 기한 ' + o + ' (설비 생산 Bottom용 재고 부족).'; },
       imsEdad: function (m) { return 'IMS 재고 ' + m + '분 전 업데이트'; }, imsNunca: 'IMS 재고 동기화 안 됨: 위의 "Sync IMS"를 누른 후 다시 계산하세요',
       secPO: '이번 주 PO Balance (기존 흐름으로 들어감)',
       oCols: ['#', '패밀리 / Top Model', '코드', '가장 급한 달라스 주차', '이전 계획 미완료', '이월', '이번 주 (목표)', '다음 주', 'P1 인쇄 (2주)', 'PO Balance 합계'],
@@ -898,6 +898,13 @@
     return '<div style="font-size:12px;margin:.2rem 0 .5rem;padding:.4rem .7rem;border-radius:8px;background:#f1f6fc;border:1px solid #cfe0f3;color:#33475b">' +
       esc(dsx('ley')(wl(R, R.kPlan), fmt(cap), fmt(usado))) + ' <b style="color:' + col + '">' + (usado > cap ? '⚠' : '✓') + '</b></div>';
   }
+  // Pulp Tray: pedir a más tardar = lunes de la semana de producción j − entrega del proveedor (misma llave que la pestaña Pulp Tray)
+  function leadPulp() { var n = 1; try { var v = localStorage.getItem('ptLeadSem'); if (v !== null && v !== '') n = parseInt(v, 10); } catch (e) {} return (isFinite(n) && n >= 0 && n <= 8) ? n : 1; }
+  function pulpPedirPor(j) {
+    var lun = masDias(masDias(new Date(S.planSatMs), 7 * j), -5), o = masDias(lun, -7 * leadPulp()); o.setHours(0, 0, 0, 0);
+    var h = new Date(); h.setHours(0, 0, 0, 0); var lh = masDias(h, -((h.getDay() + 6) % 7));
+    return (o.getTime() <= lh.getTime() ? '⚠ ' : '') + 'W' + isoWeek(o);
+  }
   function wl(R, i) { return i >= 0 && i < R.semanas.length ? 'W' + R.semanas[i] : '—'; }
 
   function pintar() {
@@ -914,7 +921,7 @@
     var s1 = R.plan.filter(function (s) { return s.stripFalta > 0; })[0], b1 = R.plan.filter(function (s) { return s.bunFalta > 0; })[0];
     if (s1) al.push(t('alertStrip')(wl(R, s1.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * s1.j), -5)) + ')', fmt(s1.stripFalta)));
     var p1x = R.plan.filter(function (s) { return s.pulpFalta > 0; })[0];
-    if (p1x) al.push(t('alertPulp')(wl(R, p1x.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * p1x.j), -5)) + ')', fmt(p1x.pulpFalta)));
+    if (p1x) al.push(t('alertPulp')(wl(R, p1x.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * p1x.j), -5)) + ')', fmt(p1x.pulpFalta), pulpPedirPor(p1x.j)));
     if (b1) al.push(t('alertBun')(wl(R, b1.cov) + ' (prod. W' + isoWeek(masDias(masDias(new Date(S.planSatMs), 7 * b1.j), -5)) + ')', fmt(b1.bunFalta)));
     var tarde = R.plan.filter(function (s) { return s.late > 0; });
     tarde.slice(0, 4).forEach(function (s) { al.push(t('alertLate')(wl(R, s.cov), fmt(s.late), s.lim === 'ASSY' ? t('limASSY') : t('limMedio'))); });
@@ -997,13 +1004,17 @@
       for (var j = 0; j < R.plan.length; j++) if (R.plan[j][campo][code]) return 'W' + isoWeek(masDias(masDias(sat00, 7 * j), -5)) + ' (' + fmt(R.plan[j][campo][code]) + ')';
       return '';
     };
+    var desdePulp = function (code) {
+      for (var j = 0; j < R.plan.length; j++) if (R.plan[j].pulpPor[code]) return pulpPedirPor(j) + ' (' + fmt(R.plan[j].pulpPor[code]) + ')';
+      return '';
+    };
     var celda = function (x) { if (!x) return '—'; if (!x.key) return '<span style="color:#a85f00">' + esc(t('dudoso')(x.dudoso)) + '</span>'; return '<b>' + fmt(R.inv0[x.key]) + '</b> <span style="font-size:10px;color:var(--text2)">' + esc(x.pn) + '</span>'; };
     h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;width:max-content"><thead><tr>' +
       sc.map(function (x, i) { return '<th style="' + TH + (i === 0 ? ';text-align:left' : '') + '">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
     R.items.forEach(function (it) {
       if (!it.smOk || vistosSm[it.sm] || !it.faltaT) return; vistosSm[it.sm] = true;
       var sb = R.subDe[it.code] || {}, codes = R.items.filter(function (x) { return x.sm === it.sm; }).map(function (x) { return x.code; });
-      var hS = '', hB = '', hP = ''; codes.forEach(function (c) { hS = hS || desdeSem(c, 'stripPor'); hB = hB || desdeSem(c, 'bunPor'); hP = hP || desdeSem(c, 'pulpPor'); });
+      var hS = '', hB = '', hP = ''; codes.forEach(function (c) { hS = hS || desdeSem(c, 'stripPor'); hB = hB || desdeSem(c, 'bunPor'); hP = hP || desdePulp(c); });
       h += '<tr><td style="' + TD + ';text-align:left;font-weight:600">' + esc(it.sm) + '</td><td style="' + TD + '">' + celda(sb.top) + '</td><td style="' + TD + '">' + celda(sb.bot) + '</td>' +
         '<td style="' + TD + '">' + celda(sb.strip) + '</td><td style="' + TD + '">' + celda(sb.bun) + '</td><td style="' + TD + ';color:var(--text2)">' + (sb.bun && sb.bun.key ? fmt(invP3(sb.bun.pn)) : '—') + '</td><td style="' + TD + '">' + celda(sb.pulp) + '</td>' +
         '<td style="' + TD + (hS ? ';color:#a85f00' : ';color:#0a7d35') + '">' + esc(hS || (sb.strip && sb.strip.key ? t('alcanza') : '—')) + '</td>' +
@@ -1547,9 +1558,9 @@
     });
     w2['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 36 }, { wch: 10 }, { wch: 10 }, { wch: 10 }].concat(R.semanas.map(function () { return { wch: 9 }; }), [{ wch: 11 }, { wch: 11 }]);
     XLSX.utils.book_append_sheet(wb, w2, 'Forecast coverage');
-    var hp = ['Production', 'Ships', 'Covers', 'Carry-over', 'Dallas needs', 'ASSY', 'Built ahead', 'Top from stock', 'Bot from stock', 'Top ZK', 'Bot ZK', 'Top rigid', 'Bot rigid', 'Strip by P1', 'Bundle by P3', 'Pulp Tray to order', 'Late'];
+    var hp = ['Production', 'Ships', 'Covers', 'Carry-over', 'Dallas needs', 'ASSY', 'Built ahead', 'Top from stock', 'Bot from stock', 'Top ZK', 'Bot ZK', 'Top rigid', 'Bot rigid', 'Strip by P1', 'Bundle by P3', 'Pulp Tray to order', 'Pulp Tray order by', 'Late'];
     var a3 = [hp], sat0 = new Date(S.planSatMs);
-    R.plan.forEach(function (s) { var sat = masDias(sat0, 7 * s.j); a3.push(['W' + isoWeek(masDias(sat, -5)), fechaISO(sat), wl(R, s.cov), s.remIn, s.pide, s.assy, s.adel, s.topInv, s.botInv, s.topZk, s.botZk, s.topRig, s.botRig, s.stripFalta, s.bunFalta, s.pulpFalta, s.late]); });
+    R.plan.forEach(function (s) { var sat = masDias(sat0, 7 * s.j); a3.push(['W' + isoWeek(masDias(sat, -5)), fechaISO(sat), wl(R, s.cov), s.remIn, s.pide, s.assy, s.adel, s.topInv, s.botInv, s.topZk, s.botZk, s.topRig, s.botRig, s.stripFalta, s.bunFalta, s.pulpFalta, s.pulpFalta > 0 ? pulpPedirPor(s.j) : '', s.late]); });
     var w3 = XLSX.utils.aoa_to_sheet(a3); estilos(w3, hp.length, 0); XLSX.utils.book_append_sheet(wb, w3, 'Weekly plan');
     var Mx = S.mat || { plantas: {} }, a4 = [['Plant', 'Family', 'Part no.', 'Material', 'Used by', 'Short plan week', 'Short 2 weeks', 'Stock', 'To order']];
     ['P1', 'P3', 'P4', 'ALIBER'].forEach(function (pl) { ((Mx.plantas[pl] && Mx.plantas[pl].lista) || []).forEach(function (x) { a4.push([pl, x.fams.join(' / '), x.pn, x.desc, x.modelos.join(', '), x.f0, x.f2, x.inv, x.pedir]); }); });

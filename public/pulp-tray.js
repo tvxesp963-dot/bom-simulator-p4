@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.14-r8'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.16-r1'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -24,7 +24,8 @@
       descBottom: 'Restar el Bottom (Lower Box) ya hecho en IMS — igual que el Simulador',
       desdeCorte: '← Tomado del corte de envío del simulador.', desdeLunes: '← Lunes (no se encontró el corte del simulador).', desde: 'Producido desde', desdeAyuda: 'Cuenta TODO lo producido en ShipQR desde esta fecha y hora (embarcado o no). Por defecto: el último corte de envío del BOM Simulator antes de la primera semana del Forecast (respeta los cortes especiales que muevas en Admin BOM). Puedes cambiarla.', descBottomAyuda: 'El Bottom terminado ya trae su Pulp Tray adentro, por eso no se vuelve a pedir. Desmárcalo para no restarlo.',
       cReq: 'Pulp Tray requerido', cReqS: 'Forecast − producido', cInv: 'Inventario IMS P4', cFalta: 'Falta', cFaltaS: 'Requerido − inventario', cPedir: 'Pedir sugerido', cPedirS: 'con margen (+10% / +1% si pasa de 100,000)',
-      rFc: 'Forecast (pzas de modelo)', rProd: '(−) Ya producido', rBot: '(−) Bottom ya hecho', rSea: '(−) Inventario Dallas (SEA O/H)', rNet: 'Pulp Tray requerido', rSaldo: 'Saldo con inventario', rPedir: 'Pedir esta semana', total: 'Total', faltaC: 'falta ', dFc: 'Lo que pide Dallas cada semana (modelos que usan este Pulp Tray). Color: 🟩 cubierto · 🟨 parcial · 🟥 sin cubrir, con SEA O/H + ya producido', dSea: 'Lo que Dallas ya tiene en su almacén; se gasta en orden desde la primera semana', dProd: function (f) { return 'ShipQR: pallets en piso (cualquier fecha) + embarcados desde el corte del ' + f + ', sin remplazos (igual que Plan Forecast)'; }, cobTit: 'Cobertura del Forecast por código (igual que Plan Forecast)', cCode: 'Código', cModel: 'Modelo', cSea: 'SEA OH', cEnv: '(+) Envío', cCub: '= Cubierto', cPiso: 'En piso ', cEmb: 'Emb. ', cLey: '🟩 cubierto · 🟨 parcial (falta) · 🟥 sin cubrir — con SEA OH + envío de ShipQR', dBot: 'Bottoms ya armados (IMS P4): ya llevan su Pulp Tray, no se vuelve a pedir', dNet: 'Forecast − Dallas − ya producido − bottom = lo que falta cubrir con Pulp Tray', dSaldo: 'Inventario IMS P4 menos lo requerido, acumulado (negativo = no alcanza)', dPedir: 'Lo que hay que conseguir para esa semana', seaTot: function (a, u, s) { return 'Inventario Dallas (SEA O/H): ' + a + ' · usado ' + u + ' · sobra ' + s; }, deTot: ' de ',
+      rFc: 'Forecast (pzas de modelo)', rProd: '(−) Ya producido', rBot: '(−) Bottom ya hecho', rSea: '(−) Inventario Dallas (SEA O/H)', rNet: 'Pulp Tray requerido', rSaldo: 'Saldo con inventario', rPedir: 'Pedir esta semana', total: 'Total', faltaC: 'falta ', dFc: 'Lo que pide Dallas cada semana (modelos que usan este Pulp Tray). Color: 🟩 cubierto · 🟨 parcial · 🟥 sin cubrir, con SEA O/H + ya producido', dSea: 'Lo que Dallas ya tiene en su almacén; se gasta en orden desde la primera semana', dProd: function (f) { return 'ShipQR: pallets en piso (cualquier fecha) + embarcados desde el corte del ' + f + ', sin remplazos (igual que Plan Forecast)'; }, cobTit: 'Cobertura del Forecast por código (igual que Plan Forecast)', cCode: 'Código', cModel: 'Modelo', cSea: 'SEA OH', cEnv: '(+) Envío', cCub: '= Cubierto', cPiso: 'En piso ', cEmb: 'Emb. ', cLey: '🟩 cubierto · 🟨 parcial (falta) · 🟥 sin cubrir — con SEA OH + envío de ShipQR', dBot: 'Bottoms ya armados (IMS P4): ya llevan su Pulp Tray, no se vuelve a pedir', dNet: 'Forecast − Dallas − ya producido − bottom = lo que falta cubrir con Pulp Tray', dSaldo: 'Inventario IMS P4 menos lo requerido, acumulado (negativo = no alcanza)', dPedir: 'Lo que hay que conseguir para esa semana',
+      rPedirPor: 'Pedir a más tardar', dPedirPor: function (n) { return 'Semana para hacer el pedido: 1 semana de producción (sale el sábado) + ' + n + ' de entrega del proveedor. ⚠ = ya se debe pedir'; }, rCamino: '(−) Pedidos en camino', dCamino: 'Pendiente: todavía no hay dónde registrarlos (se propone IMS P4)', lead: 'Entrega del proveedor de Pulp Tray', leadSem: function (n) { return n + ' semana' + (n === 1 ? '' : 's'); }, leadAyuda: 'Se usa igual en Pulp Tray y en Plan Forecast para calcular cuándo pedir.', primero: 'pedir', seaTot: function (a, u, s) { return 'Inventario Dallas (SEA O/H): ' + a + ' · usado ' + u + ' · sobra ' + s; }, deTot: ' de ',
       inv: 'Inventario', usadoEn: 'Se usa en', semana: 'S',
       ok: '✓ Alcanza', falta: '✗ Falta',
       sinBomT: function (n) { return 'ℹ ' + n + ' códigos del Forecast no están en el BOM cargado (no se cuentan) — ver'; },
@@ -48,7 +49,8 @@
       descBottom: 'Subtract the Bottom (Lower Box) already built in IMS — same as the Simulator',
       desdeCorte: '← Taken from the simulator shipping cut.', desdeLunes: '← Monday (simulator cut not found).', desde: 'Produced since', desdeAyuda: 'Counts ALL production in ShipQR since this date and time (shipped or not). Default: the last shipping cut of the BOM Simulator before the first Forecast week (it follows the special cuts you move in Admin BOM). You can change it.', descBottomAyuda: 'A finished Bottom already contains its Pulp Tray, so it is not ordered again. Uncheck it to not subtract it.',
       cReq: 'Pulp Tray required', cReqS: 'Forecast − produced', cInv: 'IMS P4 inventory', cFalta: 'Short', cFaltaS: 'Required − inventory', cPedir: 'Suggested order', cPedirS: 'with margin (+10% / +1% above 100,000)',
-      rFc: 'Forecast (model units)', rProd: '(−) Already produced', rBot: '(−) Bottom already built', rSea: '(−) Dallas inventory (SEA O/H)', rNet: 'Pulp Tray required', rSaldo: 'Balance with inventory', rPedir: 'Order this week', total: 'Total', faltaC: 'short ', dFc: 'What Dallas needs each week (models that use this Pulp Tray). Color: 🟩 covered · 🟨 partial · 🟥 not covered, with SEA O/H + already produced', dSea: 'What Dallas already has in its warehouse; used in order from the first week', dProd: function (f) { return 'ShipQR: pallets on the floor (any date) + shipped since the cutoff of ' + f + ', no replacements (same as Plan Forecast)'; }, cobTit: 'Forecast coverage by code (same as Plan Forecast)', cCode: 'Code', cModel: 'Model', cSea: 'SEA OH', cEnv: '(+) Shipment', cCub: '= Covered', cPiso: 'On floor ', cEmb: 'Shp. ', cLey: '🟩 covered · 🟨 partial (short) · 🟥 not covered — with SEA OH + ShipQR shipment', dBot: 'Bottoms already built (IMS P4): they already carry their Pulp Tray, not ordered again', dNet: 'Forecast − Dallas − already produced − bottom = what still needs Pulp Tray', dSaldo: 'IMS P4 inventory minus required, cumulative (negative = not enough)', dPedir: 'What must be obtained for that week', seaTot: function (a, u, s) { return 'Dallas inventory (SEA O/H): ' + a + ' · used ' + u + ' · left over ' + s; }, deTot: ' of ',
+      rFc: 'Forecast (model units)', rProd: '(−) Already produced', rBot: '(−) Bottom already built', rSea: '(−) Dallas inventory (SEA O/H)', rNet: 'Pulp Tray required', rSaldo: 'Balance with inventory', rPedir: 'Order this week', total: 'Total', faltaC: 'short ', dFc: 'What Dallas needs each week (models that use this Pulp Tray). Color: 🟩 covered · 🟨 partial · 🟥 not covered, with SEA O/H + already produced', dSea: 'What Dallas already has in its warehouse; used in order from the first week', dProd: function (f) { return 'ShipQR: pallets on the floor (any date) + shipped since the cutoff of ' + f + ', no replacements (same as Plan Forecast)'; }, cobTit: 'Forecast coverage by code (same as Plan Forecast)', cCode: 'Code', cModel: 'Model', cSea: 'SEA OH', cEnv: '(+) Shipment', cCub: '= Covered', cPiso: 'On floor ', cEmb: 'Shp. ', cLey: '🟩 covered · 🟨 partial (short) · 🟥 not covered — with SEA OH + ShipQR shipment', dBot: 'Bottoms already built (IMS P4): they already carry their Pulp Tray, not ordered again', dNet: 'Forecast − Dallas − already produced − bottom = what still needs Pulp Tray', dSaldo: 'IMS P4 inventory minus required, cumulative (negative = not enough)', dPedir: 'What must be obtained for that week',
+      rPedirPor: 'Order by', dPedirPor: function (n) { return 'Week to place the order: 1 production week (ships Saturday) + ' + n + ' supplier lead time. ⚠ = order now'; }, rCamino: '(−) Orders in transit', dCamino: 'Pending: there is no place to register them yet (IMS P4 proposed)', lead: 'Pulp Tray supplier lead time', leadSem: function (n) { return n + ' week' + (n === 1 ? '' : 's'); }, leadAyuda: 'Used the same way in Pulp Tray and Plan Forecast to know when to order.', primero: 'order', seaTot: function (a, u, s) { return 'Dallas inventory (SEA O/H): ' + a + ' · used ' + u + ' · left over ' + s; }, deTot: ' of ',
       inv: 'Inventory', usadoEn: 'Used in', semana: 'W',
       ok: '✓ Enough', falta: '✗ Short',
       sinBomT: function (n) { return 'ℹ ' + n + ' Forecast codes are not in the loaded BOM (not counted) — view'; },
@@ -72,7 +74,8 @@
       descBottom: 'IMS에 이미 만들어진 Bottom(Lower Box) 차감 — 시뮬레이터와 동일',
       desdeCorte: '← 시뮬레이터 출하 마감에서 가져옴.', desdeLunes: '← 월요일 (시뮬레이터 마감 없음).', desde: '생산 집계 시작일', desdeAyuda: '이 날짜·시간 이후 ShipQR의 모든 생산(출하 여부 무관)을 집계합니다. 기본값: Forecast 첫 주 이전 BOM Simulator의 마지막 출하 마감(Admin BOM에서 옮긴 특별 마감 반영). 변경할 수 있습니다.', descBottomAyuda: '완성된 Bottom에는 이미 Pulp Tray가 들어 있어 다시 발주하지 않습니다. 차감하지 않으려면 체크를 해제하세요.',
       cReq: '필요 Pulp Tray', cReqS: 'Forecast − 생산 완료', cInv: 'IMS P4 재고', cFalta: '부족', cFaltaS: '필요 − 재고', cPedir: '권장 발주', cPedirS: '여유 포함 (+10% / 100,000 초과 시 +1%)',
-      rFc: 'Forecast (모델 수량)', rProd: '(−) 이미 생산', rBot: '(−) 이미 만든 Bottom', rSea: '(−) 달라스 재고 (SEA O/H)', rNet: '필요 Pulp Tray', rSaldo: '재고 반영 잔량', rPedir: '이번 주 발주', total: '합계', faltaC: '부족 ', dFc: '주별 Dallas 수요 (이 Pulp Tray 사용 모델). 색상: 🟩 충족 · 🟨 일부 · 🟥 미충족 (SEA O/H + 이미 생산 기준)', dSea: 'Dallas 창고 보유 재고; 첫 주부터 순서대로 사용', dProd: function (f) { return 'ShipQR: 현장 팔레트 (날짜 무관) + 컷오프(' + f + ') 이후 선적분, 교체품 제외 (Plan Forecast와 동일)'; }, cobTit: '코드별 Forecast 커버리지 (Plan Forecast와 동일)', cCode: '코드', cModel: '모델', cSea: 'SEA OH', cEnv: '(+) 선적', cCub: '= 커버', cPiso: '현장 ', cEmb: '선적 ', cLey: '🟩 충족 · 🟨 일부 (부족) · 🟥 미충족 — SEA OH + ShipQR 선적 기준', dBot: '이미 만든 Bottom (IMS P4): Pulp Tray 포함, 재주문 안 함', dNet: 'Forecast − Dallas − 이미 생산 − Bottom = Pulp Tray 필요 수량', dSaldo: 'IMS P4 재고 − 필요 수량, 누적 (음수 = 부족)', dPedir: '해당 주에 확보해야 할 수량', seaTot: function (a, u, s) { return '달라스 재고 (SEA O/H): ' + a + ' · 사용 ' + u + ' · 잔여 ' + s; }, deTot: ' / ',
+      rFc: 'Forecast (모델 수량)', rProd: '(−) 이미 생산', rBot: '(−) 이미 만든 Bottom', rSea: '(−) 달라스 재고 (SEA O/H)', rNet: '필요 Pulp Tray', rSaldo: '재고 반영 잔량', rPedir: '이번 주 발주', total: '합계', faltaC: '부족 ', dFc: '주별 Dallas 수요 (이 Pulp Tray 사용 모델). 색상: 🟩 충족 · 🟨 일부 · 🟥 미충족 (SEA O/H + 이미 생산 기준)', dSea: 'Dallas 창고 보유 재고; 첫 주부터 순서대로 사용', dProd: function (f) { return 'ShipQR: 현장 팔레트 (날짜 무관) + 컷오프(' + f + ') 이후 선적분, 교체품 제외 (Plan Forecast와 동일)'; }, cobTit: '코드별 Forecast 커버리지 (Plan Forecast와 동일)', cCode: '코드', cModel: '모델', cSea: 'SEA OH', cEnv: '(+) 선적', cCub: '= 커버', cPiso: '현장 ', cEmb: '선적 ', cLey: '🟩 충족 · 🟨 일부 (부족) · 🟥 미충족 — SEA OH + ShipQR 선적 기준', dBot: '이미 만든 Bottom (IMS P4): Pulp Tray 포함, 재주문 안 함', dNet: 'Forecast − Dallas − 이미 생산 − Bottom = Pulp Tray 필요 수량', dSaldo: 'IMS P4 재고 − 필요 수량, 누적 (음수 = 부족)', dPedir: '해당 주에 확보해야 할 수량',
+      rPedirPor: '발주 기한', dPedirPor: function (n) { return '발주 주차: 생산 1주 (토요일 출하) + 공급업체 리드타임 ' + n + '. ⚠ = 지금 발주'; }, rCamino: '(−) 입고 예정 발주', dCamino: '보류: 아직 등록할 곳이 없음 (IMS P4 제안)', lead: 'Pulp Tray 공급업체 리드타임', leadSem: function (n) { return n + '주'; }, leadAyuda: 'Pulp Tray와 Plan Forecast에서 발주 시점 계산에 동일하게 사용됩니다.', primero: '발주', seaTot: function (a, u, s) { return '달라스 재고 (SEA O/H): ' + a + ' · 사용 ' + u + ' · 잔여 ' + s; }, deTot: ' / ',
       inv: '재고', usadoEn: '사용 모델', semana: 'W',
       ok: '✓ 충분', falta: '✗ 부족',
       sinBomT: function (n) { return 'ℹ 현재 BOM에 없는 Forecast 코드 ' + n + '개 (계산 제외) — 보기'; },
@@ -175,6 +178,19 @@
     if (c.length === 1) return { row: c[0], why: '' };
     return { row: null, why: c.length ? 'Several Lower Box rows' : 'Bottom not found in BOM' };
   }
+  function familiaPT(model) { var m = /^SM-([A-Z]+\d{3,4})/.exec(norm(model)); if (m) return m[1]; var w = norm(model).split(/[\s-]+/)[0]; return w || '?'; }
+  // Entrega del proveedor de Pulp Tray (semanas). Misma llave que lee Plan Forecast.
+  var LEAD_KEY = 'ptLeadSem';
+  function leadSem() { var n = 1; try { var v = localStorage.getItem(LEAD_KEY); if (v !== null && v !== '') n = parseInt(v, 10); } catch (e) {} return (isFinite(n) && n >= 0 && n <= 8) ? n : 1; }
+  function isoWeekPT(d) { var x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); var dn = x.getUTCDay() || 7; x.setUTCDate(x.getUTCDate() + 4 - dn); var y0 = new Date(Date.UTC(x.getUTCFullYear(), 0, 1)); return Math.ceil(((x - y0) / 86400000 + 1) / 7); }
+  // Lo de la semana W de Dallas se produce la semana anterior (sale el sábado); el pedido va leadSem() semanas antes de producir
+  function pedirPor(sem) {
+    var l = lunesDeSemana(sem), o = new Date(l.getFullYear(), l.getMonth(), l.getDate() - 7 * (1 + leadSem()));
+    var h = new Date(); h.setHours(0, 0, 0, 0); var lh = new Date(h.getFullYear(), h.getMonth(), h.getDate() - ((h.getDay() + 6) % 7));
+    return { w: 'W' + isoWeekPT(o), tarde: o.getTime() <= lh.getTime() };
+  }
+  function pedirPorTxt(sem) { var p = pedirPor(sem); return (p.tarde ? '⚠ ' : '') + p.w; }
+  function primerPedido(g, R) { for (var w = 0; w < g.pedir.length; w++) if (g.pedir[w] > 0) return { q: g.pedir[w], p: pedirPor(R.semanas[w]) }; return null; }
 
   function calcular(fc, bom, produc, mapeo, opts) {
     opts = opts || {}; mapeo = mapeo || {}; produc = produc || {};
@@ -192,12 +208,12 @@
       if (!p) { sinPulp.push({ code: f.code, desc: f.desc, sm: sm, tot: tot }); return; }
       var z = function () { var a = []; for (var i = 0; i < nW; i++) a.push(0); return a; };
       items.push({ code: f.code, desc: f.desc, sm: sm, pn: String(p.pn).trim(), pdesc: p.desc || '', pinv: Number(p.inv) || 0,
-        fcw: f.q.slice(), net: f.q.slice(), prod: z(), prodT: 0, bot: z(), botT: 0, sea: z(), seaT: 0, oh: f.oh || 0, botPn: '', botInv: 0, botMsg: '', tot: tot });
+        fcw: f.q.slice(), net: f.q.slice(), prod: z(), prodT: 0, bot: z(), botT: 0, sea: z(), seaT: 0, oh: f.oh || 0, botPn: '', botInv: 0, botMsg: '', tot: tot, idx: items.length });
     });
 
     // Producido (y Bottom hecho) se descuenta UNA vez por modelo, desde las primeras semanas
     var porSm = {}; items.forEach(function (it) { (porSm[it.sm] = porSm[it.sm] || []).push(it); });
-    var sobra = {}, botDisp = {};
+    var sobra = {}, botPool = {}, botOrden = [];
     Object.keys(porSm).forEach(function (sm) {
       var g = porSm[sm];
       g.forEach(function (it) { if (it.oh > 0) consumir([it], it.oh, 'sea'); }); // 1º: inventario Dallas (SEA O/H) del propio código
@@ -208,9 +224,19 @@
       g.forEach(function (it) { it.botPn = b.row ? String(b.row.pn).trim() : ''; it.botInv = b.row ? Number(b.row.inv) || 0 : 0; it.botMsg = b.why; });
       if (opts.descBottom && b.row) { // el mismo Bottom (mismo PN) puede servir a varios modelos: su inventario se usa UNA sola vez
         var kb = norm(String(b.row.pn).trim());
-        if (botDisp[kb] === undefined) botDisp[kb] = Number(b.row.inv) || 0;
-        botDisp[kb] -= consumir(g, botDisp[kb], 'bot');
+        if (!botPool[kb]) { botPool[kb] = { inv: Number(b.row.inv) || 0, items: [] }; botOrden.push(kb); }
+        g.forEach(function (it) { botPool[kb].items.push(it); });
       }
+    });
+    // Bottom ya hecho: un N° de parte = un solo inventario, repartido con la prioridad del Plan Forecast
+    // (semana por semana; dentro de la semana, la familia más urgente primero y luego el orden del Forecast)
+    var primW = function (it) { for (var w = 0; w < nW; w++) if (it.net[w] > 0) return w; return 999; };
+    var famP = {};
+    items.forEach(function (it) { it.fam = familiaPT(it.sm); var f = primW(it); if (famP[it.fam] === undefined || f < famP[it.fam]) famP[it.fam] = f; });
+    botOrden.forEach(function (kb) {
+      var P = botPool[kb];
+      P.items.sort(function (a, b) { return (famP[a.fam] - famP[b.fam]) || (a.fam < b.fam ? -1 : a.fam > b.fam ? 1 : 0) || (a.idx - b.idx); });
+      consumir(P.items, P.inv, 'bot');
     });
 
     // Agrupar por Pulp Tray (el inventario se resta UNA vez por número de parte)
@@ -309,6 +335,9 @@
       '<span id="ptNombre" style="color:var(--text2)">' + (S.nombre ? esc(t('archivo')) + ': <b style="color:var(--text)">' + esc(S.nombre) + '</b>' : '') + '</span></div>' +
       '<label style="display:flex;gap:6px;align-items:center;margin:.2rem 0" title="' + esc(t('descBottomAyuda')) + '"><input type="checkbox" id="ptDesc" onchange="ptToggleDesc(this.checked)"' + (S.desc ? ' checked' : '') + '> ' + esc(t('descBottom')) + '</label>' +
       '<div style="font-size:11px;color:var(--text2);margin:0 0 .5rem 22px">' + esc(t('descBottomAyuda')) + '</div>' +
+      '<label style="display:flex;gap:6px;align-items:center;margin:.2rem 0">' + esc(t('lead')) + ': <select id="ptLead" onchange="ptLead(this.value)" style="background:var(--bg3,#151c2e);color:var(--text);border:1px solid var(--border,#334);border-radius:6px;padding:3px 6px">' +
+        [0, 1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (n === leadSem() ? ' selected' : '') + '>' + esc(t('leadSem')(n)) + '</option>'; }).join('') + '</select></label>' +
+      '<div style="font-size:11px;color:var(--text2);margin:0 0 .5rem 2px">' + esc(t('leadAyuda')) + '</div>' +
       '<label style="display:flex;gap:8px;align-items:center;margin:.2rem 0;flex-wrap:wrap" title="' + esc(t('desdeAyuda')) + '">' + esc(t('desde')) + ': <input type="datetime-local" id="ptDesde" value="' + (S.fc ? fechaHora(new Date(desdeMs())) : '') + '" onchange="ptDesde(this.value)" style="background:var(--bg3,#151c2e);border:1px solid var(--border,#334);color:var(--text,#fff);border-radius:6px;padding:4px 6px"></label>' +
       '<div style="font-size:11px;color:var(--text2);margin:0 0 .5rem 2px">' + esc(t('desdeAyuda')) + ' <b id="ptDesdeFuente" style="color:#4da6ff"></b></div>' +
       '<div style="font-size:12px;color:var(--text2);margin-bottom:.6rem">' + esc(t('ims')) + ': <span id="ptEdad">' + edadIMS() + '</span></div>' +
@@ -405,6 +434,7 @@
         act.map(function (w) { return '<th style="' + TH + '">' + esc(t('semana')) + R.semanas[w] + '</th>'; }).join('') + '</tr></thead><tbody>';
       var DESC = {}; DESC[t('rSea')] = t('dSea'); DESC[t('rProd')] = t('dProd')(new Date(desdeMs()).toLocaleString(lang() === 'en' ? 'en-US' : lang() === 'ko' ? 'ko-KR' : 'es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }));
       DESC[t('rBot')] = t('dBot'); DESC[t('rNet')] = t('dNet'); DESC[t('rSaldo')] = t('dSaldo'); DESC[t('rPedir')] = t('dPedir'); DESC[t('rFc')] = t('dFc');
+      DESC[t('rPedirPor')] = t('dPedirPor')(t('leadSem')(leadSem())); DESC[t('rCamino')] = t('dCamino');
       var etq = function (nom) { var d = DESC[nom]; return esc(nom) + (d ? '<div style="font-size:10px;font-weight:400;color:var(--text3,#8a95a8);max-width:290px;white-space:normal;line-height:1.25">' + esc(d) + '</div>' : ''); };
       var fila = function (nom, arr, tot, estilo, colorFn, bgFn, totTxt) {
         return '<tr><td style="' + TD + ';text-align:left;' + estilo + '">' + etq(nom) + '</td>' +
@@ -425,8 +455,13 @@
       if (S.desc) h += fila(t('rBot'), g.bot, g.totBot, 'color:var(--text2)');
       h += fila(t('rNet'), g.net, g.totNet, 'font-weight:700;background:rgba(77,166,255,.08)');
       var bgEst = function (w) { return g.saldo[w] >= 0 ? 'rgba(0,230,118,.13)' : 'rgba(255,152,0,.16)'; }; // verde = cubierto, naranja = falta cubrir
+      h += '<tr><td style="' + TD + ';text-align:left;color:var(--text3,#8a95a8)">' + etq(t('rCamino')) + '</td><td style="' + TD + ';color:var(--text3,#8a95a8);border-right:2px solid var(--border2,#334)">–</td>' +
+        act.map(function () { return '<td style="' + TD + ';color:var(--text3,#8a95a8)">–</td>'; }).join('') + '</tr>';
       h += fila(t('rSaldo'), g.saldo, null, '', function (v) { return v < 0 ? '#ff4444' : '#00e676'; }, bgEst);
       h += fila(t('rPedir'), g.pedir, g.falta, 'font-weight:700', function (v) { return v > 0 ? '#FFBA00' : 'inherit'; }, bgEst);
+      var pp0 = primerPedido(g, R);
+      h += '<tr><td style="' + TD + ';text-align:left;font-weight:700">' + etq(t('rPedirPor')) + '</td><td style="' + TD + ';font-weight:700;border-right:2px solid var(--border2,#334)' + (pp0 && pp0.p.tarde ? ';color:#ff4444' : '') + '">' + (pp0 ? esc((pp0.p.tarde ? '⚠ ' : '') + pp0.p.w) : '–') + '</td>' +
+        act.map(function (w) { if (!(g.pedir[w] > 0)) return '<td style="' + TD + '">–</td>'; var p = pedirPor(R.semanas[w]); return '<td style="' + TD + ';font-weight:700;color:' + (p.tarde ? '#ff4444' : '#FFBA00') + '">' + esc((p.tarde ? '⚠ ' : '') + p.w) + '</td>'; }).join('') + '</tr>';
       h += '</tbody></table></div></details>';
     });
     if (!R.grupos.length) h += '<div style="padding:1rem;color:#FFBA00">' + esc(t('sinPulp')) + '</div>';
@@ -611,7 +646,9 @@
     // Mismas etiquetas que en pantalla (Excel en inglés)
     var corteTxt = new Date(desdeMs()).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     var MEAN = { 'Forecast': T.en.dFc, '(-) Dallas SEA O/H': T.en.dSea, '(-) Produced': T.en.dProd(corteTxt), '(-) Bottom built': T.en.dBot, 'Required': T.en.dNet, 'TOTAL Required': T.en.dNet,
-      'Balance with inventory': T.en.dSaldo, 'Order this week': T.en.dPedir };
+      'Balance with inventory': T.en.dSaldo, 'Order this week': T.en.dPedir, 'Order by (week)': T.en.dPedirPor(T.en.leadSem(leadSem())), '(-) Orders in transit': T.en.dCamino };
+    var ordenPor = function (g) { return g.pedir.map(function (v, w) { return v > 0 ? pedirPorTxt(R.semanas[w]) : ''; }); };
+    var vacioW = function () { return R.semanas.map(function () { return '–'; }); };
     var mean = function (k) { return MEAN[k] || ''; };
     var WRAP = { alignment: { wrapText: true, vertical: 'top' }, font: { sz: 9, color: { rgb: '555555' } } };
     // Color de cobertura (SEA O/H + ya producido) en la fila Forecast: verde cubierto, ámbar parcial (nota con faltante), rosa sin cubrir
@@ -645,7 +682,7 @@
     R.grupos.forEach(function (g) {
       var vacio = []; for (var k = 0; k < nW + 2; k++) vacio.push('');
       aN.push([g.pn, g.desc + '  |  ' + g.modelos.join(', ') + '  |  Dallas SEA O/H total ' + fmt(g.ohDisp) + ' · used ' + fmt(g.totSea) + ' · left over ' + fmt(Math.max(0, g.ohDisp - g.totSea))].concat(vacio)); marcasN.push({ r: aN.length - 1, t: 'banda' });
-      var filas = [['Forecast', g.fc, g.totFc, ''], ['(-) Dallas SEA O/H', g.sea, g.totSea, ''], ['(-) Produced', g.prod, g.totProd, ''], ['(-) Bottom built', g.bot, g.totBot, ''], ['Required', g.net, g.totNet, 'resalte'], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'resalte']]
+      var filas = [['Forecast', g.fc, g.totFc, ''], ['(-) Dallas SEA O/H', g.sea, g.totSea, ''], ['(-) Produced', g.prod, g.totProd, ''], ['(-) Bottom built', g.bot, g.totBot, ''], ['Required', g.net, g.totNet, 'resalte'], ['(-) Orders in transit', vacioW(), '–', ''], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'resalte'], ['Order by (week)', ordenPor(g), (primerPedido(g, R) ? pedirPorTxt(R.semanas[g.pedir.findIndex(function (v) { return v > 0; })]) : '–'), '']]
         .filter(function (r) { return !(r[0] === '(-) Bottom built' && !S.desc); });
       filas.forEach(function (r, idx) {
         var totN = r[2] == null ? '' : (r[0] === '(-) Dallas SEA O/H' ? fmt(r[2]) + ' of ' + fmt(g.ohDisp) : r[2]);
@@ -703,9 +740,9 @@
           marcas.push({ r: a2.length - 1, t: idx === lin.length - 1 ? 'codigoFin' : (r[3] === 'res' ? 'codigoRes' : ''), cob: r[0] === 'Forecast' ? it : null });
         });
       });
-      [['TOTAL Required', g.net, g.totNet, 'res'], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'res']].forEach(function (r, idx) {
+      [['TOTAL Required', g.net, g.totNet, 'res'], ['Balance with inventory', g.saldo, null, ''], ['Order this week', g.pedir, g.falta, 'res'], ['Order by (week)', ordenPor(g), '', '']].forEach(function (r, idx) {
         a2.push([g.pn, 'TOTAL ' + g.pn, '', r[0], mean(r[0]), r[2] == null ? '' : r[2]].concat(r[1]));
-        marcas.push({ r: a2.length - 1, t: idx === 2 ? 'cierre' : (r[3] === 'res' ? 'resalte' : ''), sal: (r[0] === 'Balance with inventory' || r[0] === 'Order this week') ? g.saldo : null });
+        marcas.push({ r: a2.length - 1, t: idx === 3 ? 'cierre' : (r[3] === 'res' ? 'resalte' : ''), sal: (r[0] === 'Balance with inventory' || r[0] === 'Order this week') ? g.saldo : null });
       });
       a2.push([]);
     });
@@ -950,7 +987,8 @@
       '🇲🇽 Requerido: ' + fmt(tReq) + ' · Inventario IMS P4: ' + fmt(tInv) + ' · Falta: ' + fmt(tFalta) + '\n' +
       '🇺🇸 Required: ' + fmt(tReq) + ' · IMS P4 inventory: ' + fmt(tInv) + ' · Short: ' + fmt(tFalta) + '\n' +
       '🇰🇷 필요량: ' + fmt(tReq) + ' · IMS P4 재고: ' + fmt(tInv) + ' · 부족: ' + fmt(tFalta) + '\n' +
-      R.grupos.map(function (g) { return '• ' + g.pn + ': ' + (g.falta > 0 ? '❌ ' + fmt(g.falta) : '✅ OK'); }).join('\n') +
+      R.grupos.map(function (g) { var pp = primerPedido(g, R); return '• ' + g.pn + ': ' + (g.falta > 0 ? '❌ ' + fmt(g.falta) : '✅ OK') + (pp ? ' · 1º/1st/첫 ' + fmt(pp.q) + ' → ' + (pp.p.tarde ? '⚠ ' : '') + pp.p.w : ''); }).join('\n') +
+      '\n🚚 Pulp Tray: ' + leadSem() + ' sem./wk/주 + 1 prod.' +
       (S.nombre ? '\nForecast: ' + S.nombre : '');
     return { tReq: tReq, tInv: tInv, tFalta: tFalta, fecha: fecha, texto: texto, asunto: 'Pulp Tray Report · Reporte Pulp Tray · ' + fecha };
   }
@@ -1047,6 +1085,7 @@
 
 
   window.ptIdioma = idioma; window.ptArchivo = archivo; window.ptRecalcular = function () { correr(true); };
+  window.ptLead = function (v) { try { localStorage.setItem(LEAD_KEY, String(parseInt(v, 10) || 0)); } catch (e) {} pintar(); }; window.ptLeadSem = leadSem;
   window.ptAsignar = asignar; window.ptToggleDesc = toggleDesc; window.ptDesde = cambiarDesde; window.ptExcel = function () { excel(); };
   window.ptDeshacerNA = deshacerNA;
   window.ptFijar = fijar; window.ptComparar = compararCon;

@@ -8,8 +8,8 @@
    ES / EN / KO (comparte el idioma del Autochequeo).
    ============================================================================ */
 (function () {
-  var PT_VERSION = 'v2026.12.16-r2'; // se ve junto al título; subir en cada cambio
-  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — fix: año correcto de cada semana del Forecast al calcular Pedir a más tardar; Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
+  var PT_VERSION = 'v2026.12.16-r3'; // se ve junto al título; subir en cada cambio
+  try { console.log('[Pulp Tray] ' + PT_VERSION + ' — toma solo el Forecast ya cargado en Plan Forecast (también al refrescar); fix: año correcto de cada semana del Forecast al calcular Pedir a más tardar; Bottom compartido por N° de parte con la prioridad del Plan Forecast; renglón Pedir a más tardar (1 semana de producción + entrega del proveedor ajustable, misma regla que Plan Forecast); renglón Pedidos en camino (pendiente); inventario total de Dallas visible (pantalla y Excel), misma regla de envío y tabla de cobertura que Plan Forecast; etiquetas que explican cada fila (pantalla y Excel), Total al inicio en Excel; cobertura por semana como en Plan Forecast (verde cubierto, ámbar parcial con faltante, rosa sin cubrir) y columna Total al inicio; secciones plegables; se corre también desde Plan Forecast; Row Labels en cualquier columna'); } catch (e) {}
   'use strict';
   if (window.__pulpTrayCargado) return;
   window.__pulpTrayCargado = true;
@@ -320,6 +320,14 @@
     if (typeof BOM === 'undefined' || !BOM.length) { c.innerHTML = '<div style="padding:1.5rem;color:#FFBA00;font-weight:600">' + esc(t('sinBom')) + '</div>'; return; }
     if (restaurarFijo()) { marco(); correr(false); return; } // Forecast fijado: se recupera al refrescar
     marco();
+    // Sin Forecast en esta pestaña: usa el que ya está cargado en Plan Forecast (o el último guardado), sin volver a cargarlo
+    if (!S.fc && typeof window.fpForecastActual === 'function') {
+      window.fpForecastActual().then(function (x) {
+        if (S.fc || !x || !x.fc || !x.fc.filas.length) return;
+        S.fc = x.fc; S.nombre = x.nombre; S.desde = null; S.res = null; H.compId = '';
+        marco(); correr(false);
+      }, function () {});
+    }
   }
   function banderas() {
     var l = lang();

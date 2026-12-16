@@ -16,8 +16,8 @@
   if (window.__fpCargado) return;
   window.__fpCargado = true;
   // ===== VERSIÓN: subir en cada cambio para confirmar en pantalla que ya se aplicó (Ctrl+F5) =====
-  var FP_VERSION = 'v2026.12.16-r2';
-  var FP_VERSION_NOTA = 'Pulp Tray: pedir a más tardar = semana de producción − entrega del proveedor (misma regla y ajuste que la pestaña Pulp Tray); Etiqueta visible "este plan" bajo la semana del plan; Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
+  var FP_VERSION = 'v2026.12.16-r3';
+  var FP_VERSION_NOTA = 'El Pulp Tray toma solo el Forecast ya cargado (también al refrescar); Pulp Tray: pedir a más tardar = semana de producción − entrega del proveedor (misma regla y ajuste que la pestaña Pulp Tray); Etiqueta visible "este plan" bajo la semana del plan; Cambios vs Forecast anterior por familia con semanas en columnas (antes / ahora) y hoja en Excel; Target desglosado: remanente + demanda de la semana + adelanto, con tope de capacidad; contenedor: pallets y peso vs 56 pallets/56,130 lb por contenedor (ajustable); al cargar el Forecast corre también el Pulp Tray; remanente/pendiente semana anterior prioridad 1 dentro de la capacidad; familias plegables; historial; transición manual';
   window.FP_VERSION = FP_VERSION;
   try { console.log('[Plan Forecast] ' + FP_VERSION + ' — ' + FP_VERSION_NOTA); } catch (e) {}
 
@@ -751,6 +751,26 @@
     }).catch(function (e) { H.cargando = false; H.err = e && e.message ? e.message : String(e); pintarCambios(); });
   }
 
+  // Forecast para el Pulp Tray: el que está en pantalla o el último guardado en Firestore (no cambia nada del Plan Forecast).
+  // Solo renglones GH90 (Unit Box y los demás GH90), igual que lee el Pulp Tray su propio Excel.
+  function fcParaPulp(src) {
+    var por = {}, filas = [];
+    (src.filas || []).concat(src.dormidos || []).forEach(function (f) {
+      var code = norm(f.code); if (code.indexOf('GH90-') !== 0) return;
+      var q = (f.q || []).map(function (v) { v = Number(v); return isFinite(v) && v > 0 ? v : 0; }), oh = Number(f.oh) || 0;
+      var ex = por[code];
+      if (ex) { q.forEach(function (v, j) { ex.q[j] += v; }); ex.oh += oh; }
+      else { ex = por[code] = { code: code, desc: f.desc || '', q: q, oh: oh }; filas.push(ex); }
+    });
+    return { semanas: (src.semanas || []).slice(), filas: filas, omitidos: 0 };
+  }
+  window.fpForecastActual = function () {
+    if (S.fc) return Promise.resolve({ fc: fcParaPulp(S.fc), nombre: S.nombre || '' });
+    return leerHist().then(function (l) {
+      if (!l || !l.length) return null;
+      return { fc: fcParaPulp(l[0]), nombre: l[0].nombre || '' };
+    }, function () { return null; });
+  };
   function banderas() {
     var l = lang();
     var f = function (x, c) { return '<button onclick="fpIdioma(\'' + x + '\')" style="border:' + (x === l ? '2px solid #1565c0' : '1px solid transparent') + ';background:none;border-radius:4px;padding:1px;cursor:pointer"><img src="https://flagcdn.com/w40/' + c + '.png" alt="' + c.toUpperCase() + '" style="width:28px;height:20px;border-radius:3px;display:block"></button>'; };

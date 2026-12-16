@@ -1001,6 +1001,21 @@ window.simPrioridadPorModelo = window.simPrioridadPorModelo || {};
 window.simProduccionDesde = window.simProduccionDesde || null;   // [CORTE] la producción cuenta solo con tarimas CREADAS desde esta hora (ISO). Null = regla anterior
 window.simPlanCargadoEn = window.simPlanCargadoEn || null;   // fecha/hora en que se cargó el Excel del plan (piso cuenta lo enviado desde entonces)
 window.simPOBalancePorModelo = window.simPOBalancePorModelo || {};   // PO Balance abierto por modelo (columna PO Balance del Excel)
+// [2026-12-15 RESTO-PO] Si ya se produjo el envío (Ship) y el PO Balance es mayor, el modelo NO queda completo:
+// su target pasa a ser el PO completo (producir todo el PO). Aquí se guarda la cantidad original del envío (solo en memoria;
+// lo que se guarda/comparte es siempre la cantidad original del Excel).
+window.simEnvioOriginalPorModelo = window.simEnvioOriginalPorModelo || {};
+function aplicarRestoPO(prod) {
+  prod = prod || window.simProducidoManualPorModelo || {};
+  var po = window.simPOBalancePorModelo || {}, orig = window.simEnvioOriginalPorModelo;
+  (multiModelosActivos || []).forEach(function (sm) {
+    var p = Number(po[sm]);
+    var envio = (orig[sm] != null) ? orig[sm] : (simTargetsPorModelo[sm] || 0);
+    if (p > 0 && envio > 0 && p > envio && (prod[sm] || 0) >= envio) { orig[sm] = envio; simTargetsPorModelo[sm] = p; }
+    else if (orig[sm] != null) { simTargetsPorModelo[sm] = orig[sm]; delete orig[sm]; }
+  });
+}
+window.aplicarRestoPO = aplicarRestoPO;
 window.simFechaEntregaPorModelo = window.simFechaEntregaPorModelo || {};
 // Qué máquinas pueden correr cada CÓDIGO de medio proceso (GH69) — editable a mano
 // por código (no por modelo GH90, porque varios modelos comparten el mismo GH69).
@@ -1049,7 +1064,7 @@ function guardarPlanCompleto() {
   try {
     localStorage.setItem('planCompleto_p4', JSON.stringify({
       modelos: multiModelosActivos,
-      targets: simTargetsPorModelo,
+      targets: Object.assign({}, simTargetsPorModelo, window.simEnvioOriginalPorModelo || {}),   // [RESTO-PO] se guarda el envío original
       prioridades: window.simPrioridadPorModelo || {},
       fechas: window.simFechaEntregaPorModelo || {},
       poBalance: window.simPOBalancePorModelo || {},
@@ -1482,6 +1497,7 @@ try {
 } catch (e) {}
 function actualizarProducidoManual(sm, valor) {
   window.simProducidoManualPorModelo[sm] = parseInt(valor) || 0;
+  try { aplicarRestoPO(window.simProducidoManualPorModelo); } catch (eR) {}
   try { localStorage.setItem('simProducidoManual_p4', JSON.stringify(window.simProducidoManualPorModelo)); } catch (e) {}
   renderPlanSemanal();
   // El panel "Analizar varios modelos" lee el mismo Producido pero no se
@@ -1563,7 +1579,7 @@ function cargarPlanMultiExcel(file) {
       multiModelosActivos = [];
       window.simPrioridadPorModelo = {};
       window.simFechaEntregaPorModelo = {};
-      window.simPOBalancePorModelo = {};
+      window.simPOBalancePorModelo = {}; window.simEnvioOriginalPorModelo = {};
       window.simPlanCargadoEn = new Date().toISOString();   // marca de carga: piso cuenta como enviado lo que salga desde este momento
       window.simPlanArchivo = (file && file.name) || null;
       window.simProduccionDesde = _ultimoCierreEnvio(new Date()).toISOString();   // [CORTE] por defecto = último cierre de envío (viernes 1:00 pm); se ajusta con el campo "Producción cuenta desde"
@@ -1614,7 +1630,7 @@ function cargarPlanMultiExcel(file) {
         }
 
         if (!multiModelosActivos.includes(sm)) multiModelosActivos.push(sm);
-        simTargetsPorModelo[sm] = target;
+        simTargetsPorModelo[sm] = target; delete window.simEnvioOriginalPorModelo[sm];
         if (poBalance !== null) window.simPOBalancePorModelo[sm] = poBalance; else delete window.simPOBalancePorModelo[sm];
         window.simPrioridadPorModelo[sm] = isNaN(prioridad) ? (idx + 1) : prioridad;
 
@@ -1659,7 +1675,7 @@ function nuevoPlanDesdeCero() {
   multiModelosActivos = [];
   window.simPrioridadPorModelo = {};
   window.simFechaEntregaPorModelo = {};
-  window.simPOBalancePorModelo = {};
+  window.simPOBalancePorModelo = {}; window.simEnvioOriginalPorModelo = {};
   window.simPlanCargadoEn = null;
   window.simProduccionDesde = null;
   window.simPlanArchivo = null;
@@ -1731,7 +1747,7 @@ function quitarModeloMulti(sm) {
 }
 
 function actualizarTargetMulti(sm, valor) {
-  simTargetsPorModelo[sm] = parseInt(valor) || 0;
+  simTargetsPorModelo[sm] = parseInt(valor) || 0; delete window.simEnvioOriginalPorModelo[sm];
   guardarPlanCompleto();
   renderMultiModelos();
   if (typeof renderCons === 'function') renderCons();
@@ -5851,6 +5867,7 @@ async function sincronizarProducidoDesdeMES(auto) {
     window.simProducidoManualPorModelo[sm] = d ? d.total : 0;
     window.simProducidoDesglosePorModelo[sm] = d ? { cicloActual: d.cicloActual, arrastre: d.arrastre } : { cicloActual: 0, arrastre: 0 };
   });
+  try { aplicarRestoPO(window.simProducidoManualPorModelo); } catch (eR) { console.warn('resto PO', eR); }
   try { localStorage.setItem('simProducidoManual_p4', JSON.stringify(window.simProducidoManualPorModelo)); } catch (e) {}
   renderPlanSemanal();
   // Mismo motivo que en actualizarProducidoManual: refrescar también el panel
@@ -8290,7 +8307,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261129-2230';
+const BUILD_BOM='idx-20261215-1800';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {
@@ -8413,7 +8430,7 @@ async function publicarPlanPiso(auto) {
       const fecha = (window.simFechaEntregaPorModelo && window.simFechaEntregaPorModelo[sm]) || '';
       const porDiaA = [];
       semanas.forEach(sw => (sw.dias || []).forEach(d => { (d.asignaciones || []).forEach(a => { if (a.sm !== sm || !(a.qty > 0)) return; const f = d.fecha, fIso = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0'); porDiaA.push({ f: fIso, q: Math.round(a.qty) }); }); }));
-      return { sm, porDia: porDiaA, prioridad: prio(sm), code: (strip && strip.pn) || (bundle && bundle.pn) || '', fecha, target, poBalance: (window.simPOBalancePorModelo && window.simPOBalancePorModelo[sm] != null) ? window.simPOBalancePorModelo[sm] : null, producido, pendiente, cap, materiales, pn, desc, req, falta, disp, invTotal,
+      return { sm, envio: (window.simEnvioOriginalPorModelo && window.simEnvioOriginalPorModelo[sm] != null) ? window.simEnvioOriginalPorModelo[sm] : null, porDia: porDiaA, prioridad: prio(sm), code: (strip && strip.pn) || (bundle && bundle.pn) || '', fecha, target, poBalance: (window.simPOBalancePorModelo && window.simPOBalancePorModelo[sm] != null) ? window.simPOBalancePorModelo[sm] : null, producido, pendiente, cap, materiales, pn, desc, req, falta, disp, invTotal,
                listo: pendiente > 0 && cap !== null && cap > 0, orden: null, confirmado: sm === confVigente };
     });
     // Numeración igual que iniciarParpadeoPlanListo(): de mayor a menor pzas listas
@@ -9977,7 +9994,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.14-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.15-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

@@ -215,7 +215,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.15-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -277,9 +277,9 @@ Object.assign(T.es,{resBtn:'📝 Resumen del día',resTit:'Resumen del día · E
 Object.assign(T.en,{resBtn:'📝 Daily summary',resTit:'Daily summary · ASSY1 Assembly',resBloq:'Stopped for missing material',resNoBloq:'✓ No model stopped by material',resNota:'Produced = ShipQR pallets. Pending = Target − Produced. Snapshot of when this summary is opened.',resTotal:'Total'});
 Object.assign(T.ko,{resBtn:'📝 일일 요약',resTit:'일일 요약 · ASSY1 조립',resBloq:'자재 부족으로 정지',resNoBloq:'✓ 자재 부족으로 정지된 모델 없음',resNota:'생산 = ShipQR 팔레트. 잔량 = 목표 − 생산. 이 요약을 연 시점의 기준입니다.',resTotal:'합계'});
 
-Object.assign(T.es,{ovCub:'⛔ PO cubierto · no producir más',ovSobre:'⚠ SOBREPRODUCCIÓN',ovPzs:'sobre el PO',ovAviso:'ALERTA DE SOBREPRODUCCIÓN: modelos que ya cubrieron o pasaron su PO Balance. No producir más:'});
-Object.assign(T.en,{ovCub:'⛔ PO covered · do not produce more',ovSobre:'⚠ OVERPRODUCTION',ovPzs:'over the PO',ovAviso:'OVERPRODUCTION ALERT: models that already covered or exceeded their PO Balance. Do not produce more:'});
-Object.assign(T.ko,{ovCub:'⛔ PO 충족 · 추가 생산 금지',ovSobre:'⚠ 과잉생산',ovPzs:'PO 초과',ovAviso:'과잉생산 경고: PO 잔량을 이미 채웠거나 초과한 모델입니다. 추가 생산 금지:'});
+Object.assign(T.es,{restoPO:'✓ Envío {f} cumplido ({e}) · ahora resto del PO',ovCub:'⛔ PO cubierto · no producir más',ovSobre:'⚠ SOBREPRODUCCIÓN',ovPzs:'sobre el PO',ovAviso:'ALERTA DE SOBREPRODUCCIÓN: modelos que ya cubrieron o pasaron su PO Balance. No producir más:'});
+Object.assign(T.en,{restoPO:'✓ Shipment {f} done ({e}) · now rest of PO',ovCub:'⛔ PO covered · do not produce more',ovSobre:'⚠ OVERPRODUCTION',ovPzs:'over the PO',ovAviso:'OVERPRODUCTION ALERT: models that already covered or exceeded their PO Balance. Do not produce more:'});
+Object.assign(T.ko,{restoPO:'✓ {f} 출하 완료 ({e}) · 이제 PO 잔량',ovCub:'⛔ PO 충족 · 추가 생산 금지',ovSobre:'⚠ 과잉생산',ovPzs:'PO 초과',ovAviso:'과잉생산 경고: PO 잔량을 이미 채웠거나 초과한 모델입니다. 추가 생산 금지:'});
 var lang = 'es';
 try { lang = localStorage.getItem('pisoLang') || 'es'; } catch (e) {}
 if (!T[lang]) lang = 'es';
@@ -745,6 +745,9 @@ function pintar(){
     prod += env;
     // Si salió más de lo que pedía el envío (ej. 9,700 de 7,800), ese envío realmente fue de esa cantidad
     if (env > (m0.target || 0)) { m = Object.assign({}, m0); m.target = env; }
+    // [2026-12-15 RESTO-PO] Envío cumplido pero el PO Balance es mayor: NO es completo, se produce todo el PO.
+    // (El BOM Simulator ya lo publica así con 'envio' = cantidad original; esto cubre el rato entre publicaciones.)
+    if ((m.envio === null || m.envio === undefined) && m.poBalance !== null && m.poBalance !== undefined && Number(m.poBalance) > (m.target || 0) && (m.target || 0) > 0 && prod >= (m.target || 0)) { m = Object.assign({}, m); m.envio = m.target; m.target = Number(m.poBalance); }
     var pend = Math.max(0, (m.target || 0) - prod);
     // PO Balance por producir (en vivo) = PO abierto publicado − producido sin embarcar.
     // PO final = lo que queda por producir del PO después de cubrir el envío (= PO por producir − pendiente del envío).
@@ -849,7 +852,8 @@ function pintar(){
       poTot += f.po;
       var k = f.m.fecha || '';
       if (!gs[k]) gs[k] = { fecha: k, qty: 0, falta: 0, extra: 0, env: 0 };
-      gs[k].qty += f.m.target || 0; gs[k].falta += f.pend; gs[k].extra += Math.max(0, f.prod - (f.m.target || 0)); gs[k].env += f.env || 0;
+      var tgE = (f.m.envio !== null && f.m.envio !== undefined) ? Number(f.m.envio) : (f.m.target || 0);   // [RESTO-PO]
+      gs[k].qty += tgE; gs[k].falta += Math.max(0, tgE - f.prod); gs[k].extra += Math.max(0, f.prod - tgE); gs[k].env += f.env || 0;
     });
     var lista = Object.keys(gs).sort(function(a, b){ return (a || '9999').localeCompare(b || '9999'); })
       .map(function(k){ return gs[k]; }).filter(function(g){ return g.falta > 0; });
@@ -857,7 +861,7 @@ function pintar(){
     // Se muestra como envío estimado en FECHA_RESTO_PO; lo ya producido de más en esos modelos se descuenta.
     var rq = 0, rp = 0, rDet = [];
     conPO.forEach(function(f){
-      var po = Number(f.m.poBalance), tg = f.m.target || 0;
+      var po = Number(f.m.poBalance), tg = (f.m.envio !== null && f.m.envio !== undefined) ? Number(f.m.envio) : (f.m.target || 0);
       var extra = Math.max(0, po - tg), ya = Math.min(extra, Math.max(0, f.prod - tg));
       rq += extra; rp += ya;
       if (extra - ya > 0) rDet.push(f.m.sm + ': ' + n(extra - ya));
@@ -933,7 +937,7 @@ function pintar(){
       return '<span class="chip ' + cls + '"' + tip + '>' + cuerpo + '</span>';
     }).join('');
   };
-  var ovTag = function(f){ return f.ov === null ? '' : (f.ov > 0 ? '<div class="ovtag">' + t('ovSobre') + ' +' + n(f.ov) + ' ' + t('ovPzs') + '</div>' : '<div class="ovtag cub">' + t('ovCub') + '</div>'); };
+  var ovTag = function(f){ return ((f.m.envio !== null && f.m.envio !== undefined && f.pend > 0) ? '<div class="ovtag cub" style="background:rgba(52,152,219,.15);border-color:#3498db;color:#5dade2">' + t('restoPO').replace('{e}', n(Number(f.m.envio))).replace('{f}', fechaEnvio(f.m.fecha)) + '</div>' : '') + (f.ov === null ? '' : (f.ov > 0 ? '<div class="ovtag">' + t('ovSobre') + ' +' + n(f.ov) + ' ' + t('ovPzs') + '</div>' : '<div class="ovtag cub">' + t('ovCub') + '</div>')); };
   var envTag = function(f){ return f.env > 0 ? '<span class="envtag" title="' + esc(t('cEnvTip')) + '">✈ ' + n(f.env) + '</span>' : ''; };
   var poCells = function(f){ return '<td class="r" style="font-weight:700">' + (f.po === null ? '—' : n(Number(f.m.poBalance))) + '</td><td class="r colpo">' + (f.po === null ? '—' : n(f.po)) + '</td><td class="r colpf">' + (f.poFin === null ? '—' : n(f.poFin)) + '</td>'; };
   var bar = function(f, color){ return '<div class="bar"><div style="width:' + f.pct + '%;background:' + color + '"></div></div><div class="code">' + f.pct + '%</div>'; };

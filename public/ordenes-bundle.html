@@ -108,14 +108,14 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
 
 <script>
 /* ============================================================================
-   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r1
+   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r2
    - Requerido = plan publicado del Bundle (bom_simulator_p4/plan_piso_bundle, lo publica el BOM Simulator)
    - Órdenes en ordenes_bundle_p3 · Número BD + AAMMDD + consecutivo del día
    - Prioridad 1,2,3… con ▲▼; piso-bundle.html ordena su cola con esta prioridad
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.17-r1';
+var VERSION='v2026.12.17-r2';
 var T={
  es:{title:'Órdenes Bundle P3 · B1 · B2 · Pre kit',sub:'Requerido = plan del Bundle publicado por el BOM Simulator · Producido = producción capturada en el MES P3 (por N° de parte) desde que se creó la orden',piso:'← Piso Bundle',
   abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',imprimirAb:'🖨️ Imprimir abiertas',ruta:'⚙ Ruta de aprobación',manual:'+ Orden manual',
@@ -230,10 +230,14 @@ function producidos(){
   Object.keys(porPn).forEach(function(pn){
     var lst=porPn[pn].slice().sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); });
     var desde=lst.reduce(function(m,o){ var f=o.creadaFecha||'9999'; return f<m?f:m; },'9999');
-    var tot=regs.filter(function(r){ return up(r.parte)===pn && (r.fecha||'')>=desde; }).reduce(function(s,r){ return s+(Number(r.prod)||0); },0);
+    var ids={}; lst.forEach(function(o){ ids[o.id]=1; out[o.id]=0; });
+    // 1) lo que el operador capturó eligiendo la orden en el MES P3 (ordenId) va directo a esa orden
+    regs.forEach(function(r){ if(r.ordenId && ids[r.ordenId] && up(r.parte)===pn) out[r.ordenId]+=Number(r.prod)||0; });
+    // 2) lo capturado sin orden se reparte por N° de parte, en orden de creación
+    var tot=regs.filter(function(r){ return !(r.ordenId && ids[r.ordenId]) && up(r.parte)===pn && (r.fecha||'')>=desde; }).reduce(function(s,r){ return s+(Number(r.prod)||0); },0);
     lst.forEach(function(o){
-      if(o.estado==='CERRADA'){ var q=Math.min(tot,o.prodCierre!=null?o.prodCierre:o.cant); out[o.id]=q; tot-=q; return; }
-      var q2=Math.min(tot,o.cant||0); out[o.id]=q2; tot-=q2;
+      if(o.estado==='CERRADA'){ if(o.prodCierre!=null){ out[o.id]=o.prodCierre; return; } }
+      var cab=Math.max(0,(o.cant||0)-out[o.id]), q2=Math.min(tot,cab); out[o.id]+=q2; tot-=q2;
     });
     if(tot>0 && lst.length){ var ult=lst.filter(function(o){ return o.estado!=='CERRADA'; }).pop(); if(ult) out[ult.id]+=tot; } // de más: a la última abierta
   });

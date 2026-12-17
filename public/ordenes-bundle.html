@@ -108,14 +108,14 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
 
 <script>
 /* ============================================================================
-   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r4
+   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r6
    - Requerido = plan publicado del Bundle (bom_simulator_p4/plan_piso_bundle, lo publica el BOM Simulator)
    - Órdenes en ordenes_bundle_p3 · Número BD + AAMMDD + consecutivo del día
    - Prioridad 1,2,3… con ▲▼; piso-bundle.html ordena su cola con esta prioridad
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.17-r4';
+var VERSION='v2026.12.17-r6';
 var T={
  es:{title:'Órdenes Bundle P3 · B1 · B2 · Pre kit',sub:'Requerido = plan del Bundle publicado por el BOM Simulator · Producido = producción capturada en el MES P3 (por N° de parte) desde que se creó la orden',piso:'← Piso Bundle',
   abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',imprimirAb:'🖨️ Imprimir abiertas',ruta:'⚙ Ruta de aprobación',manual:'+ Orden manual',
@@ -138,7 +138,7 @@ var T={
   hLibero:'Liberó',hLider:'Líder de línea',hCalidad:'Calidad',hAlmacen:'Almacén',hTalon:'Talón · Control de producción',hProd:'Producido',hTurno:'Turno',hFirma:'Firma',hNotas:'Notas',
   login:'Inicia sesión',correo:'Correo',pass:'Contraseña',entrar:'Entrar',errLogin:'Correo o contraseña incorrectos',
   forgot:'¿Olvidaste tu contraseña? Da clic aquí para restablecerla',rstT:'Restablecer contraseña',rstS:'Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.',rstB:'Enviar enlace',rstOk:'Listo. Revisa tu correo y también la carpeta de SPAM.',rstErr:'No se pudo enviar. Revisa el correo escrito.',
-  errGuardar:'No se pudo guardar (permiso o red)',genTit:'Plan publicado {f}: {n} renglones del piso sin orden',genSub:'¿Continuar y generar sus órdenes (quedan Por liberar), o revisarlos uno por uno?',genOk:'✓ Continuar: generar {n} órdenes',genRev:'🔎 Revisar',libTodas:'✓ Liberar todas ({n})',libTodasQ:'¿Liberar {n} órdenes?',plBajo:'⚠ El plan bajó: ahora pide {p} y a las órdenes de esta parte les faltan {f}.',plFuera:'⚠ Este código ya no está en el plan publicado.',plSube:'⚠ El plan subió: ahora pide {p} y a las órdenes de esta parte les faltan {f}.',plAjustar:'Ajustar a {q}',plDejar:'Dejar así',plCerrar:'🔒 Cerrar orden',plBanner:'⚠ El plan cambió: {n} órdenes necesitan tu decisión',salir:'Salir',loc:'es-MX'},
+  errGuardar:'No se pudo guardar (permiso o red)',genTit:'Plan publicado {f}: {n} renglones del piso sin orden',genSub:'¿Continuar y generar sus órdenes (quedan Por liberar), o revisarlos uno por uno?',genOk:'✓ Continuar: generar {n} órdenes',genRev:'🔎 Revisar',libTodas:'✓ Liberar todas ({n})',libTodasQ:'¿Liberar {n} órdenes?',dupTit:'⚠ {n} órdenes repetidas del mismo N° de parte (el modelo está en B1 y B2)',dupSub:'El plan muestra el modelo en cada línea donde puede correr, pero es una sola necesidad. Se queda una orden por N° de parte (con todas sus líneas) y se rechazan las repetidas sin producción.',dupBtn:'🧹 Quitar órdenes duplicadas ({n})',dupQ:'¿Rechazar {n} órdenes duplicadas? Queda una por N° de parte.',dupYa:'Ese N° de parte ya tiene la orden {n} abierta ({q} pzas). Edita esa orden en lugar de crear otra.',plBajo:'⚠ El plan bajó: ahora pide {p} y a las órdenes de esta parte les faltan {f}.',plFuera:'⚠ Este código ya no está en el plan publicado.',plSube:'⚠ El plan subió: ahora pide {p} y a las órdenes de esta parte les faltan {f}.',plAjustar:'Ajustar a {q}',plDejar:'Dejar así',plCerrar:'🔒 Cerrar orden',plBanner:'⚠ El plan cambió: {n} órdenes necesitan tu decisión',salir:'Salir',loc:'es-MX'},
  en:{title:'Bundle P3 Orders · B1 · B2 · Pre kit',sub:'Required = Bundle plan published by the BOM Simulator · Produced = production entered in MES P3 (by part number) since the order was created',piso:'← Bundle floor',
   abiertas:'Open',cerradas:'Closed',todas:'All',lineas:'All lines',excel:'📊 Excel',imprimirAb:'🖨️ Print open',ruta:'⚙ Approval route',manual:'+ Manual order',
   kReq:'Required (plan)',kLib:'With released order',kProd:'Produced',kFalta:'Left to produce',
@@ -160,7 +160,7 @@ var T={
   hLibero:'Released by',hLider:'Line leader',hCalidad:'Quality',hAlmacen:'Warehouse',hTalon:'Stub · Production control',hProd:'Produced',hTurno:'Shift',hFirma:'Signature',hNotas:'Notes',
   login:'Sign in',correo:'Email',pass:'Password',entrar:'Sign in',errLogin:'Wrong email or password',
   forgot:'Forgot your password? Click here to reset it',rstT:'Reset password',rstS:'Enter your email and we will send you a link to create a new password.',rstB:'Send link',rstOk:'Done. Check your email and also your SPAM folder.',rstErr:'Could not send. Check the email you typed.',
-  errGuardar:'Could not save (permission or network)',genTit:'Plan published {f}: {n} floor rows without an order',genSub:'Continue and create their orders (they stay To release), or review them one by one?',genOk:'✓ Continue: create {n} orders',genRev:'🔎 Review',libTodas:'✓ Release all ({n})',libTodasQ:'Release {n} orders?',plBajo:'⚠ The plan went down: it now needs {p} and the orders for this part still need {f}.',plFuera:'⚠ This part is no longer in the published plan.',plSube:'⚠ The plan went up: it now needs {p} and the orders for this part still need {f}.',plAjustar:'Adjust to {q}',plDejar:'Keep as is',plCerrar:'🔒 Close order',plBanner:'⚠ The plan changed: {n} orders need your decision',salir:'Sign out',loc:'en-US'},
+  errGuardar:'Could not save (permission or network)',genTit:'Plan published {f}: {n} floor rows without an order',genSub:'Continue and create their orders (they stay To release), or review them one by one?',genOk:'✓ Continue: create {n} orders',genRev:'🔎 Review',libTodas:'✓ Release all ({n})',libTodasQ:'Release {n} orders?',dupTit:'⚠ {n} repeated orders for the same part (model is on B1 and B2)',dupSub:'The plan shows the model on every line that can run it, but it is one need. One order per part stays (with all its lines) and the repeated ones with no production are rejected.',dupBtn:'🧹 Remove duplicate orders ({n})',dupQ:'Reject {n} duplicate orders? One per part stays.',dupYa:'That part already has open order {n} ({q} pcs). Edit that order instead of creating another.',plBajo:'⚠ The plan went down: it now needs {p} and the orders for this part still need {f}.',plFuera:'⚠ This part is no longer in the published plan.',plSube:'⚠ The plan went up: it now needs {p} and the orders for this part still need {f}.',plAjustar:'Adjust to {q}',plDejar:'Keep as is',plCerrar:'🔒 Close order',plBanner:'⚠ The plan changed: {n} orders need your decision',salir:'Sign out',loc:'en-US'},
  ko:{title:'번들 P3 작업지시 · B1 · B2 · Pre kit',sub:'필요 = BOM Simulator가 게시한 번들 계획 · 생산 = 작업지시 생성 이후 MES P3에 입력된 생산 (부품 번호 기준)',piso:'← 번들 현장',
   abiertas:'진행 중',cerradas:'마감',todas:'전체',lineas:'전체 라인',excel:'📊 Excel',imprimirAb:'🖨️ 진행 중 인쇄',ruta:'⚙ 승인 경로',manual:'+ 수동 작업지시',
   kReq:'필요 (계획)',kLib:'승인된 작업지시',kProd:'생산',kFalta:'남은 생산',
@@ -182,7 +182,7 @@ var T={
   hLibero:'승인자',hLider:'라인 리더',hCalidad:'품질',hAlmacen:'창고',hTalon:'절취부 · 생산 관리',hProd:'생산',hTurno:'근무조',hFirma:'서명',hNotas:'비고',
   login:'로그인',correo:'이메일',pass:'비밀번호',entrar:'로그인',errLogin:'이메일 또는 비밀번호가 올바르지 않습니다',
   forgot:'비밀번호를 잊으셨나요? 여기를 눌러 재설정하세요',rstT:'비밀번호 재설정',rstS:'이메일을 입력하면 새 비밀번호를 만들 수 있는 링크를 보내드립니다.',rstB:'링크 보내기',rstOk:'완료. 이메일과 스팸 폴더도 확인하세요.',rstErr:'전송하지 못했습니다. 입력한 이메일을 확인하세요.',
-  errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
+  errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',dupTit:'⚠ 같은 부품의 중복 작업지시 {n}건 (모델이 B1과 B2에 있음)',dupSub:'계획은 생산 가능한 각 라인에 모델을 표시하지만 필요량은 하나입니다. 부품당 작업지시 하나(모든 라인 포함)만 남기고 생산 없는 중복은 반려합니다.',dupBtn:'🧹 중복 작업지시 정리 ({n})',dupQ:'중복 작업지시 {n}건을 반려할까요? 부품당 하나만 남습니다.',dupYa:'이 부품은 이미 진행 중인 작업지시 {n}이(가) 있습니다 ({q}개). 새로 만들지 말고 해당 작업지시를 수정하세요.',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
 };
 var MATL={es:{SHEET_TOP:'Sheet Top',CB_TOP_R:'Chip Board Top Ranurado',CB_TOP_V:'Chip Board Top Virgen',SHEET_LOW:'Sheet Lower Box',CB_BOT_R:'Chip Board Bot Ranurado',CB_BOT_V:'Chip Board Bot Virgen',PULP:'Pulp Tray',SETPAD:'Set Pad',GALLETA:'Galleta',STICKER:'Sticker'},
  en:{SHEET_TOP:'Sheet Top',CB_TOP_R:'Chip Board Top Slotted',CB_TOP_V:'Chip Board Top Virgin',SHEET_LOW:'Sheet Lower Box',CB_BOT_R:'Chip Board Bot Slotted',CB_BOT_V:'Chip Board Bot Virgin',PULP:'Pulp Tray',SETPAD:'Set Pad',GALLETA:'Galleta',STICKER:'Sticker'},
@@ -226,13 +226,18 @@ function requeridos(){
 /* ---------- Renglones del piso: uno por N° de parte + línea (igual que se ve en el Piso Bundle) ---------- */
 function filasPlan(){
   var out=[]; if(!plan||!plan.colas) return out;
+  var por={};
   MAQS.forEach(function(m){ (plan.colas[m]||[]).forEach(function(c,i){ var pn=up(c.pn), q=Math.round(Number(c.pendiente)||0); if(!pn||q<=0) return;
-    out.push({k:pn+'|'+m,pn:pn,linea:m,cant:q,modelos:(c.modelos||[c.sm]).filter(Boolean),fecha:c.fecha||'',prio:c.prioridad||999,i:i}); }); });
+    var f=por[pn];
+    if(!f){ f=por[pn]={k:pn,pn:pn,linea:m,lineas:[],cant:q,modelos:(c.modelos||[c.sm]).filter(Boolean),fecha:c.fecha||'',prio:c.prioridad||999,i:i}; out.push(f); }
+    if(f.lineas.indexOf(m)<0) f.lineas.push(m);
+    if(q>f.cant) f.cant=q; // misma necesidad en varias líneas: NO se suma
+  }); });
   out.sort(function(a,b){ var fa=a.fecha||'9999', fb=b.fecha||'9999'; return fa<fb?-1:fa>fb?1:(a.prio-b.prio)||(a.i-b.i)||(a.linea<b.linea?-1:1); });
   return out;
 }
 function filasSinOrden(){
-  var occ={}; activas().forEach(function(o){ occ[up(o.pn)+'|'+(o.linea||'')]=1; });
+  var occ={}; activas().forEach(function(o){ occ[up(o.pn)]=1; });
   return filasPlan().filter(function(f){ return !occ[f.k]; });
 }
 function pubPlan(){ return plan?(plan.publicadoMs||Date.parse(plan.publicadoEn)||0):0; }
@@ -246,19 +251,39 @@ function generarTodas(){
   var d=new Date(), clave=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   db.runTransaction(function(tx){
     return tx.get(CFG).then(function(cs){
-      var c=cs.exists?cs.data():{}, k=(c.consecutivo&&c.consecutivo[clave])||0, ms=Date.now();
+      var c=cs.exists?cs.data():{}, k=(c.consecutivo&&c.consecutivo[clave])||0, ms=Date.now(), fir=firmaSO(F);
+      if(c.genFirma===fir && ms-(c.genMs||0)<15*60000) return; // otra pantalla ya generó estas mismas órdenes
       F.forEach(function(f){
         k++; maxP++;
-        tx.set(db.collection(COL).doc(),{num:'BD'+clave+'-'+String(k).padStart(2,'0'),pn:f.pn,modelos:f.modelos,linea:f.linea,cant:f.cant,entrega:f.fecha,manual:false,auto:true,motivo:'',
+        tx.set(db.collection(COL).doc(),{num:'BD'+clave+'-'+String(k).padStart(2,'0'),pn:f.pn,modelos:f.modelos,linea:f.linea,lineas:f.lineas,cant:f.cant,entrega:f.fecha,manual:false,auto:true,motivo:'',
           prioridad:maxP,estado:'POR_LIBERAR',firmas:[],creadaMs:ms,creadaFecha:hoyISO(),creadaPor:yo(),planPub:pub,historial:[{ms:ms,por:yo(),acc:'CREADA DEL PLAN',cant:f.cant}]});
       });
-      var upd={}; upd['consecutivo.'+clave]=k;
-      if(cs.exists) tx.update(CFG,upd); else { var nw={ruta:[],consecutivo:{}}; nw.consecutivo[clave]=k; tx.set(CFG,nw); }
+      var upd={genFirma:fir,genMs:ms}; upd['consecutivo.'+clave]=k;
+      if(cs.exists) tx.update(CFG,upd); else { var nw={ruta:[],consecutivo:{},genFirma:fir,genMs:ms}; nw.consecutivo[clave]=k; tx.set(CFG,nw); }
     });
   }).then(function(){ marcarRevisado(); }).catch(function(e){ console.warn(e); if(btn) btn.disabled=false; alert(t('errGuardar')); });
 }
 function marcarRevisado(){ revisado=firmaSO(filasSinOrden()); try{ localStorage.setItem('ordbRevisado2',revisado); }catch(e){} pintar(); }
 function revisar(){ marcarRevisado(); var el=document.getElementById('reqBox'); if(el) el.scrollIntoView({block:'start'}); }
+/* Duplicadas: más de una orden activa del mismo N° de parte. Se queda la de mejor prioridad; se rechazan las demás SIN producción */
+function duplicadas(){
+  var PR=producidos(), g={}, out=[];
+  activas().forEach(function(o){ (g[up(o.pn)]=g[up(o.pn)]||[]).push(o); });
+  Object.keys(g).forEach(function(k){ var l=g[k]; if(l.length<2) return;
+    l.slice(1).forEach(function(o){ if(!(PR[o.id]>0)) out.push({o:o,queda:l[0]}); }); });
+  return out;
+}
+function quitarDuplicadas(){
+  var D=duplicadas(); if(!D.length) return;
+  if(!confirm(t('dupQ').replace('{n}',D.length))) return;
+  var b=db.batch(), ms=Date.now();
+  D.forEach(function(x){
+    var lin=(x.queda.lineas&&x.queda.lineas.length?x.queda.lineas:[x.queda.linea]); if(lin.indexOf(x.o.linea)<0) lin=lin.concat([x.o.linea]);
+    b.update(db.collection(COL).doc(x.o.id),{estado:'RECHAZADA',motivoRech:'Duplicada por línea (queda '+x.queda.num+')',cerradaMs:ms,historial:firebase.firestore.FieldValue.arrayUnion({ms:ms,por:yo(),acc:'RECHAZADA DUPLICADA',queda:x.queda.num})});
+    b.update(db.collection(COL).doc(x.queda.id),{lineas:lin});
+  });
+  b.commit().then(renumerar).catch(function(){ alert(t('errGuardar')); });
+}
 /* Liberar todas las que estén "Por liberar" (respeta la ruta: solo firma los pasos que te tocan) */
 function liberarTodas(){
   var ruta=cfg.ruta||[], lst=ordenes.filter(function(o){ return o.estado==='POR_LIBERAR'; });
@@ -326,7 +351,7 @@ function pintar(){
   var app=document.getElementById('app');
   var REQ=requeridos(), PR=producidos();
   // Requeridos sin orden: lo que pide el plan − lo que les falta a las órdenes activas de ese N° de parte
-  var sinOrden=filasSinOrden().map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:[f.linea],fecha:f.fecha},falta:f.cant,linea:f.linea}; });
+  var sinOrden=filasSinOrden().map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:f.lineas,fecha:f.fecha},falta:f.cant,linea:f.linea}; });
 
   var AV=avisosPlan(REQ,PR), nAv=Object.keys(AV).length;
   var tReq=Object.keys(REQ).reduce(function(s,k){ return s+REQ[k].pend; },0);
@@ -346,6 +371,8 @@ function pintar(){
     h+='<div class="req" style="border-color:var(--accent);background:rgba(77,166,255,.10)"><h3 style="color:var(--accent)">📋 '+t('genTit').replace('{f}',fHora(pubPlan())).replace('{n}',SO.length)+'</h3><div class="s" style="margin-bottom:8px">'+t('genSub')+'</div>'+
       '<button class="btn ok" id="btnGen" onclick="generarTodas()">'+t('genOk').replace('{n}',SO.length)+'</button> <button class="btn" onclick="revisar()">'+t('genRev')+'</button></div>';
   }
+  var DUP=duplicadas();
+  if(DUP.length) h+='<div class="req" style="border-color:var(--red);background:rgba(255,77,77,.08)"><h3 style="color:var(--red)">'+t('dupTit').replace('{n}',DUP.length)+'</h3><div class="s" style="margin-bottom:8px">'+t('dupSub')+'</div><button class="btn no" onclick="quitarDuplicadas()">'+t('dupBtn').replace('{n}',DUP.length)+'</button></div>';
   if(porLib) h+='<div style="margin:-4px 0 10px"><button class="btn ok" onclick="liberarTodas()">'+t('libTodas').replace('{n}',porLib)+'</button></div>';
   if(nAv) h+='<div class="req" style="border-color:var(--orange);background:rgba(255,184,77,.08)"><h3 style="color:var(--orange);margin:0">'+t('plBanner').replace('{n}',nAv)+'</h3></div>';
   if(!plan||!plan.colas) h+='<div class="msg" style="margin-bottom:12px">'+t('sinPlan')+'</div>';
@@ -384,7 +411,7 @@ function pintar(){
     return '<tr><td style="white-space:nowrap">'+(ab?'<span class="prio">#'+(o.prioridad||'—')+'</span><br><button class="arr" onclick="mover(\''+o.id+'\',-1)">▲</button><button class="arr" onclick="mover(\''+o.id+'\',1)">▼</button>':'<span class="s">—</span>')+'</td>'+
       '<td><div class="num">'+esc(o.num)+'</div><div class="s">'+t('creada')+' '+fHora(o.creadaMs)+'</div>'+(o.manual?'<span class="tag t-man">'+t('manualTag')+'</span><div class="s">'+t('motivo')+': '+esc(o.motivo||'')+'</div>':'')+'</td>'+
       '<td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
-      '<td><b>'+esc(ml(o.linea))+'</b><div class="s">'+fCorta(o.entrega)+'</div></td>'+
+      '<td><b>'+esc(ml(o.linea))+'</b>'+((o.lineas||[]).length>1?'<div class="s">'+esc(o.lineas.map(ml).join(' / '))+'</div>':'')+'<div class="s">'+fCorta(o.entrega)+'</div></td>'+
       '<td class="r"><b>'+n(o.cant)+'</b></td>'+
       '<td class="r">'+n(prod)+'<div class="s">'+t('falta')+' '+n(Math.max(0,(o.cant||0)-prod))+'</div><div class="pbar"><div style="width:'+pct+'%"></div></div></td>'+
       '<td style="max-width:320px">'+comp+'</td>'+
@@ -429,6 +456,8 @@ function nuevaOrden(pn,falta,lin){
   var leer=formOrden(t('nuevaT'),o,manual);
   document.getElementById('fOk').onclick=function(){
     var d=leer(); if(!d) return;
+    var ya=activas().filter(function(x){ return up(x.pn)===d.pn; })[0];
+    if(ya){ err(t('dupYa').replace('{n}',ya.num).replace('{q}',n(ya.cant))); return; }
     this.disabled=true; var b=this;
     var fecha=new Date(), clave=String(fecha.getFullYear()).slice(2)+String(fecha.getMonth()+1).padStart(2,'0')+String(fecha.getDate()).padStart(2,'0');
     var prio=activas().reduce(function(m,x){ return Math.max(m,x.prioridad||0); },0)+1;

@@ -108,16 +108,16 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
 
 <script>
 /* ============================================================================
-   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r6
+   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r7
    - Requerido = plan publicado del Bundle (bom_simulator_p4/plan_piso_bundle, lo publica el BOM Simulator)
    - Órdenes en ordenes_bundle_p3 · Número BD + AAMMDD + consecutivo del día
    - Prioridad 1,2,3… con ▲▼; piso-bundle.html ordena su cola con esta prioridad
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.17-r6';
+var VERSION='v2026.12.17-r7';
 var T={
- es:{title:'Órdenes Bundle P3 · B1 · B2 · Pre kit',sub:'Requerido = plan del Bundle publicado por el BOM Simulator · Producido = producción capturada en el MES P3 (por N° de parte) desde que se creó la orden',piso:'← Piso Bundle',
+ es:{title:'Órdenes Bundle P3 · B1 · B2 · Pre kit',sub:'Requerido = plan del Bundle publicado por el BOM Simulator · Producido = lo mayor entre lo capturado en el Operador del MES P3 y los pallets con etiqueta QR, desde que se creó la orden',piso:'← Piso Bundle',
   abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',imprimirAb:'🖨️ Imprimir abiertas',ruta:'⚙ Ruta de aprobación',manual:'+ Orden manual',
   kReq:'Requerido (plan)',kLib:'Con orden liberada',kProd:'Producido',kFalta:'Falta producir',
   reqTit:'⚠ Requeridos sin orden (el plan los pide y todavía no tienen orden)',reqNada:'✓ Todo lo que pide el plan ya tiene orden',falta:'falta',sug:'línea sugerida',envio:'envío',crear:'+ Crear orden',
@@ -203,7 +203,7 @@ function lineaMES(nombre){ var x=up(nombre); return x==='PRE-KIT'||x==='PRE KIT'
 firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"});
 var db=firebase.firestore(); try{ db.settings({experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
 var COL='ordenes_bundle_p3', CFG=db.collection('bom_simulator_p4').doc('ordenes_bundle_cfg');
-var plan=null, ordenes=[], regs=[], cfg={ruta:[]}, filtroEst='abiertas', filtroLin='', unsubRegs=null, regsDesde='';
+var pals=[], plan=null, ordenes=[], regs=[], cfg={ruta:[]}, filtroEst='abiertas', filtroLin='', unsubRegs=null, regsDesde='';
 function yo(){ var u=firebase.auth().currentUser; return u?String(u.email||'').toLowerCase():''; }
 
 /* ---------- Requerido del plan publicado: uno por N° de parte ---------- */
@@ -311,6 +311,9 @@ function producidos(){
     });
     if(tot>0 && lst.length){ var ult=lst.filter(function(o){ return o.estado!=='CERRADA'; }).pop(); if(ult) out[ult.id]+=tot; } // de más: a la última abierta
   });
+  // 3) Si ya hay pallet con etiqueta QR, ese material ya se produjo: se toma lo mayor entre capturado y etiquetado
+  var PQ=palPorOrden();
+  Object.keys(out).forEach(function(id){ var o=ordenes.filter(function(x){ return x.id===id; })[0]; if(o && o.estado==='CERRADA' && o.prodCierre!=null) return; out[id]=Math.max(out[id]||0,PQ[id]||0); });
   return out;
 }
 // Hora de un registro del MES P3 (tsLocal); si no trae, se toma el fin de su día (nunca cuenta antes de la orden)
@@ -328,6 +331,21 @@ function avisosPlan(REQ,PR){
     if(r.pend<rem && ult.ackPlan!==r.pend){ var bajar=rem-r.pend, nueva=Math.max(PR[ult.id]||0,(ult.cant||0)-bajar); out[ult.id]={tipo:'bajo',pide:r.pend,falta:rem,nueva:nueva}; }
   });
   return out;
+}
+/* Pallets de Bundle impresos en P3 (Pallet Medio): ligados a mano (📎) o impresos después de crear la orden — misma regla que Envíos */
+var LIN_B={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
+function palPorOrden(){
+  var q={}, porPn={}, ligados={};
+  ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; }).forEach(function(o){ q[o.id]=0; (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
+  pals.forEach(function(p){ if(p.ordenId && q[p.ordenId]!=null){ q[p.ordenId]+=Number(p.qty)||0; ligados[p.id]=1; } });
+  Object.keys(porPn).forEach(function(pn){
+    var lst=porPn[pn].sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); }), t0=lst[0].creadaMs||0;
+    pals.filter(function(p){ return !ligados[p.id] && up(p.parte)===pn && (p.horaMs||0)>=t0; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); }).forEach(function(p){
+      var cand=lst.filter(function(o){ return (o.creadaMs||0)<=(p.horaMs||0); });
+      var d=cand.filter(function(o){ return q[o.id]<(o.cant||0); })[0]||cand[cand.length-1]; q[d.id]+=Number(p.qty)||0;
+    });
+  });
+  return q;
 }
 function estadoVista(o,prod){
   if(o.estado==='LIBERADA'){ if(prod>=(o.cant||0)&&o.cant>0) return 'COMPLETA'; if(prod>0) return 'EN_PROCESO'; }
@@ -622,6 +640,10 @@ function escucharRegs(){
   if(desde===regsDesde && unsubRegs) return; regsDesde=desde;
   if(unsubRegs) unsubRegs();
   unsubRegs=db.collection('registros_p3').where('fecha','>=',desde).onSnapshot(function(s){ regs=s.docs.map(function(d){ return d.data(); }); pintar(); }, function(e){ console.warn('registros_p3',e); });
+  if(window._unsubPals) window._unsubPals();
+  window._unsubPals=db.collection('pallets_medio').where('fecha','>=',desde).onSnapshot(function(s){
+    pals=s.docs.map(function(d){ var p=d.data(); p.id=p.id||d.id; return p; }).filter(function(p){ return p.planta==='P3' && p.status!=='VOID' && LIN_B[up(p.maquina)]; }); pintar();
+  }, function(e){ console.warn('pallets_medio',e); });
 }
 var arrancado=false;
 function arrancar(){

@@ -116,7 +116,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.19-r9';
+var VERSION='v2026.12.19-r10';
+/* r10: botón ⚙ Corregir cantidades del plan nuevo (para órdenes del plan nuevo ya liberadas), una vez por plan. */
 /* r9 (2026-12-19): el extra del plan nuevo = lo que pide el plan − lo que a las órdenes abiertas les falta ENTREGAR en P4
    (igual que el Consolidado, que solo descuenta lo que ya está en el IMS P4). Botón ↻ Recalcular plan nuevo. */
 /* r8 (2026-12-19): PLAN NUEVO. Las órdenes viejas se quedan como están. Cuando se publica un Excel nuevo
@@ -193,6 +194,9 @@ var T={
   errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',dupTit:'⚠ 같은 부품의 중복 작업지시 {n}건 (모델이 B1과 B2에 있음)',dupSub:'계획은 생산 가능한 각 라인에 모델을 표시하지만 필요량은 하나입니다. 부품당 작업지시 하나(모든 라인 포함)만 남기고 생산 없는 중복은 반려합니다.',dupBtn:'🧹 중복 작업지시 정리 ({n})',dupQ:'중복 작업지시 {n}건을 반려할까요? 부품당 하나만 남습니다.',dupYa:'이 부품은 이미 진행 중인 작업지시 {n}이(가) 있습니다 ({q}개). 새로 만들지 말고 해당 작업지시를 수정하세요.',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
 };
 // [r8] Plan nuevo: etiquetas y textos
+Object.assign(T.es,{corBtn:'⚙ Corregir cantidades del plan nuevo ({n})',corSub:'Ajusta las órdenes del plan nuevo al cálculo correcto (igual que el Consolidado). Solo una vez por plan.',corQ:'¿Corregir {n} órdenes del plan nuevo?',corRech:'rechazar (el plan ya no pide más)'});
+Object.assign(T.en,{corBtn:'⚙ Fix new-plan quantities ({n})',corSub:'Sets the new-plan orders to the correct calculation (same as the Consolidated). Once per plan.',corQ:'Fix {n} new-plan orders?',corRech:'reject (the plan no longer needs more)'});
+Object.assign(T.ko,{corBtn:'⚙ 새 계획 수량 수정 ({n})',corSub:'새 계획 작업지시를 올바른 계산(통합표와 동일)으로 조정합니다. 계획당 1회.',corQ:'새 계획 작업지시 {n}건을 수정할까요?',corRech:'반려 (계획에서 더 이상 필요 없음)'});
 Object.assign(T.es,{recBtn:'↻ Recalcular plan nuevo ({n})',recSub:'Vuelve a generar las órdenes del plan nuevo que siguen Por liberar y sin firmas',recQ:'¿Rechazar las {n} órdenes del plan nuevo que siguen Por liberar y volver a generarlas con el cálculo actual?'});
 Object.assign(T.en,{recBtn:'↻ Recalculate new plan ({n})',recSub:'Re-creates the new-plan orders still To release and unsigned',recQ:'Reject the {n} new-plan orders still To release and create them again with the current calculation?'});
 Object.assign(T.ko,{recBtn:'↻ 새 계획 재계산 ({n})',recSub:'승인 대기·미서명 상태의 새 계획 작업지시를 다시 생성합니다',recQ:'승인 대기 중인 새 계획 작업지시 {n}건을 반려하고 현재 계산으로 다시 생성할까요?'});
@@ -313,6 +317,39 @@ var avisoPlanNuevo='';
 function porRecalcular(){
   var key=plan&&plan.planCargadoEn; if(!key) return [];
   return ordenes.filter(function(o){ return o.planCargadoEn===key && o.estado==='POR_LIBERAR' && !(o.firmas&&o.firmas.length); });
+}
+// [r10] Corregir cantidades de las órdenes del plan nuevo YA liberadas (mismo cálculo del r9), una sola vez por plan.
+// Por N° de parte: correcto = lo que pide el plan − lo que a las órdenes de planes anteriores les falta ENTREGAR.
+// Nunca baja una orden de lo que ya produjo; si queda en 0 sin producción, se rechaza.
+function cambiosCorregir(){
+  var key=plan&&plan.planCargadoEn, kid=idPlan(key); if(!key || (cfg.planesCorregidos||{})[kid]) return [];
+  var ENT=entregadoPorOrden(), PR=producidos(), act=activas(), out=[], pide={};
+  filasPlan().forEach(function(f){ pide[f.k]=f.cant; });
+  var nuevas=act.filter(function(o){ return o.planCargadoEn===key; }), porPn={};
+  nuevas.forEach(function(o){ (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
+  Object.keys(porPn).forEach(function(pn){
+    var viejas=act.filter(function(o){ return up(o.pn)===pn && (o.planCargadoEn||'')<key; });
+    var rem=viejas.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(ENT[o.id]||0)); },0);
+    var tot=Math.max(0,Math.round((pide[pn]||0)-rem));
+    porPn[pn].sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); }).forEach(function(o,i){
+      var queda=i===porPn[pn].length-1?tot:Math.min(tot,o.cant||0), nueva=Math.max(PR[o.id]||0,queda); tot-=queda;
+      if(nueva!==(o.cant||0)) out.push({o:o,de:o.cant||0,a:nueva,rechazar:nueva<=0});
+    });
+  });
+  return out;
+}
+function corregirPlanNuevo(){
+  var C=cambiosCorregir(), kid=idPlan(plan&&plan.planCargadoEn); if(!C.length||!kid) return;
+  var det=C.map(function(x){ return x.o.num+' '+x.o.pn+': '+n(x.de)+' → '+(x.rechazar?t('corRech'):n(x.a)); }).join('\n');
+  if(!confirm(t('corQ').replace('{n}',C.length)+'\n\n'+det)) return;
+  var b=db.batch(), ms=Date.now();
+  C.forEach(function(x){
+    var h={ms:ms,por:yo(),acc:'AJUSTE RECALCULO PLAN NUEVO',de:x.de,a:x.a};
+    if(x.rechazar) b.update(db.collection(COL).doc(x.o.id),{estado:'RECHAZADA',motivoRech:'Recalculo plan nuevo: el plan ya no pide mas',cerradaMs:ms,historial:firebase.firestore.FieldValue.arrayUnion(h)});
+    else b.update(db.collection(COL).doc(x.o.id),{cant:x.a,historial:firebase.firestore.FieldValue.arrayUnion(h)});
+  });
+  var upd={}; upd['planesCorregidos.'+kid]={ms:ms,por:yo(),n:C.length}; b.update(CFG,upd);
+  b.commit().catch(function(){ alert(t('errGuardar')); });
 }
 function recalcularPlanNuevo(){
   var L=porRecalcular(), key=plan&&plan.planCargadoEn, kid=idPlan(key); if(!L.length||!kid) return;
@@ -495,6 +532,7 @@ function pintar(){
   var DUP=duplicadas();
   if(DUP.length) h+='<div class="req" style="border-color:var(--red);background:rgba(255,77,77,.08)"><h3 style="color:var(--red)">'+t('dupTit').replace('{n}',DUP.length)+'</h3><div class="s" style="margin-bottom:8px">'+t('dupSub')+'</div><button class="btn no" onclick="quitarDuplicadas()">'+t('dupBtn').replace('{n}',DUP.length)+'</button></div>';
   if(avisoPlanNuevo) h+='<div class="req" style="border-color:var(--green);background:rgba(0,230,118,.08)"><h3 style="color:var(--green);margin:0">'+esc(avisoPlanNuevo)+'</h3></div>';
+  var CC=cambiosCorregir(); if(CC.length && !porRecalcular().length) h+='<div style="margin:-4px 0 10px"><button class="btn am" onclick="corregirPlanNuevo()">'+t('corBtn').replace('{n}',CC.length)+'</button> <span class="s">'+t('corSub')+'</span></div>';
   var RC=porRecalcular(); if(RC.length) h+='<div style="margin:-4px 0 10px"><button class="btn am" onclick="recalcularPlanNuevo()">'+t('recBtn').replace('{n}',RC.length)+'</button> <span class="s">'+t('recSub')+'</span></div>';
   if(porLib) h+='<div style="margin:-4px 0 10px"><button class="btn ok" onclick="liberarTodas()">'+t('libTodas').replace('{n}',porLib)+'</button></div>';
   if(nAv) h+='<div class="req" style="border-color:var(--orange);background:rgba(255,184,77,.08)"><h3 style="color:var(--orange);margin:0">'+t('plBanner').replace('{n}',nAv)+'</h3></div>';

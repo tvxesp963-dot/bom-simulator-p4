@@ -116,7 +116,9 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.19-r8';
+var VERSION='v2026.12.19-r9';
+/* r9 (2026-12-19): el extra del plan nuevo = lo que pide el plan − lo que a las órdenes abiertas les falta ENTREGAR en P4
+   (igual que el Consolidado, que solo descuenta lo que ya está en el IMS P4). Botón ↻ Recalcular plan nuevo. */
 /* r8 (2026-12-19): PLAN NUEVO. Las órdenes viejas se quedan como están. Cuando se publica un Excel nuevo
    (planCargadoEn distinto), se crean solas, "Por liberar", las órdenes EXTRA por lo que el plan nuevo pide
    de más (pide − lo que les falta a las órdenes abiertas) y las de partes sin orden. Cada orden lleva su
@@ -191,6 +193,9 @@ var T={
   errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',dupTit:'⚠ 같은 부품의 중복 작업지시 {n}건 (모델이 B1과 B2에 있음)',dupSub:'계획은 생산 가능한 각 라인에 모델을 표시하지만 필요량은 하나입니다. 부품당 작업지시 하나(모든 라인 포함)만 남기고 생산 없는 중복은 반려합니다.',dupBtn:'🧹 중복 작업지시 정리 ({n})',dupQ:'중복 작업지시 {n}건을 반려할까요? 부품당 하나만 남습니다.',dupYa:'이 부품은 이미 진행 중인 작업지시 {n}이(가) 있습니다 ({q}개). 새로 만들지 말고 해당 작업지시를 수정하세요.',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
 };
 // [r8] Plan nuevo: etiquetas y textos
+Object.assign(T.es,{recBtn:'↻ Recalcular plan nuevo ({n})',recSub:'Vuelve a generar las órdenes del plan nuevo que siguen Por liberar y sin firmas',recQ:'¿Rechazar las {n} órdenes del plan nuevo que siguen Por liberar y volver a generarlas con el cálculo actual?'});
+Object.assign(T.en,{recBtn:'↻ Recalculate new plan ({n})',recSub:'Re-creates the new-plan orders still To release and unsigned',recQ:'Reject the {n} new-plan orders still To release and create them again with the current calculation?'});
+Object.assign(T.ko,{recBtn:'↻ 새 계획 재계산 ({n})',recSub:'승인 대기·미서명 상태의 새 계획 작업지시를 다시 생성합니다',recQ:'승인 대기 중인 새 계획 작업지시 {n}건을 반려하고 현재 계산으로 다시 생성할까요?'});
 Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',pnAuto:'🆕 Plan nuevo {p}: se crearon {n} órdenes (Por liberar) con lo que el plan pide de más',pnMot:'Plan nuevo {p}: pide {q}, las órdenes abiertas cubren {c}'});
 Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',pnAuto:'🆕 New plan {p}: {n} orders were created (To release) for what the plan needs on top',pnMot:'New plan {p}: needs {q}, open orders cover {c}'});
 Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',pnAuto:'🆕 새 계획 {p}: 계획 추가분으로 작업지시 {n}건 생성 (승인 대기)',pnMot:'새 계획 {p}: 필요 {q}, 진행 중 작업지시 {c}'});
@@ -277,10 +282,12 @@ function procesarPlanNuevo(){
   // Solo si el Excel es MÁS NUEVO que las órdenes que ya existen (si ya hay órdenes de este plan o posteriores, no es plan nuevo)
   if(vivas.some(function(o){ return (o.planCargadoEn||'')>=key || (!o.planCargadoEn && !o.manual && (o.creadaMs||0)>msPlan); })) return;
   procPlan[kid]=1;
-  var PR=producidos(), act=activas(), txt=planTxt(plan.planArchivo,key,msPlan), F=[];
+  // [r9] Lo que cubren las órdenes abiertas = lo que todavía les falta ENTREGAR (cantidad − entregado en P4).
+  // El plan (igual que el Consolidado) solo descuenta lo que ya está en el IMS P4; lo listo o en camino lo sigue pidiendo.
+  var ENT=entregadoPorOrden(), act=activas(), txt=planTxt(plan.planArchivo,key,msPlan), F=[];
   filasPlan().forEach(function(f){
     var lst=act.filter(function(o){ return up(o.pn)===f.k; });
-    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(PR[o.id]||0)); },0);
+    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(ENT[o.id]||0)); },0);
     var q=Math.round(f.cant-rem); if(q>0) F.push({f:f,cant:q,extra:lst.length>0,rem:rem});
   });
   var maxP=act.reduce(function(m,x){ return Math.max(m,x.prioridad||0); },0), pub=pubPlan();
@@ -302,6 +309,19 @@ function procesarPlanNuevo(){
     .catch(function(e){ console.warn('[Plan nuevo]',e); procPlan[kid]=0; });
 }
 var avisoPlanNuevo='';
+// [r9] Recalcular: rechaza las órdenes del plan nuevo que siguen "Por liberar" SIN firmas y vuelve a generarlas con el cálculo actual
+function porRecalcular(){
+  var key=plan&&plan.planCargadoEn; if(!key) return [];
+  return ordenes.filter(function(o){ return o.planCargadoEn===key && o.estado==='POR_LIBERAR' && !(o.firmas&&o.firmas.length); });
+}
+function recalcularPlanNuevo(){
+  var L=porRecalcular(), key=plan&&plan.planCargadoEn, kid=idPlan(key); if(!L.length||!kid) return;
+  if(!confirm(t('recQ').replace('{n}',L.length))) return;
+  var b=db.batch(), ms=Date.now();
+  L.forEach(function(o){ b.update(db.collection(COL).doc(o.id),{estado:'RECHAZADA',motivoRech:'Recalculo plan nuevo',cerradaMs:ms,historial:firebase.firestore.FieldValue.arrayUnion({ms:ms,por:yo(),acc:'RECHAZADA RECALCULO PLAN NUEVO'})}); });
+  var upd={}; upd['planesHechos.'+kid]=firebase.firestore.FieldValue.delete(); b.update(CFG,upd);
+  b.commit().then(function(){ procPlan[kid]=0; avisoPlanNuevo=''; }).catch(function(){ alert(t('errGuardar')); });
+}
 var revisado=''; try{ revisado=localStorage.getItem('ordbRevisado2')||''; }catch(e){}
 function firmaSO(F){ return F.map(function(f){ return f.k+':'+f.cant; }).join(','); }
 /* Continuar: crea de un jalón una orden "Por liberar" por cada renglón sin orden (una sola transacción, sin duplicados) */
@@ -382,11 +402,11 @@ function producidos(){
 function msReg(r){ var m=Date.parse(r.tsLocal||''); if(!isNaN(m)) return m; var d=Date.parse((r.fecha||'')+'T23:59:59'); return isNaN(d)?0:d; }
 /* Avisos de cambio de plan (solo avisan; tú decides). Por N° de parte: si lo que falta a las órdenes activas supera lo que pide el plan */
 function avisosPlan(REQ,PR){
-  var out={}, porPn={};
+  var out={}, porPn={}, ENT=entregadoPorOrden();   // [r9] mismo criterio que el plan: lo que falta ENTREGAR
   activas().forEach(function(o){ (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
   Object.keys(porPn).forEach(function(pn){
     var lst=porPn[pn], r=REQ[pn], ult=lst[lst.length-1];
-    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(PR[o.id]||0)); },0);
+    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(ENT[o.id]||0)); },0);
     if(!plan||!plan.colas) return;
     if(!r){ lst.forEach(function(o){ if(o.ackPlan!=='FUERA') out[o.id]={tipo:'fuera'}; }); return; }
     if(r.pend>rem && ult.ackPlan!==r.pend && ult.estado==='LIBERADA'){ out[ult.id]={tipo:'subio',pide:r.pend,falta:rem,nueva:(ult.cant||0)+(r.pend-rem)}; return; }
@@ -396,10 +416,13 @@ function avisosPlan(REQ,PR){
 }
 /* Pallets de Bundle impresos en P3 (Pallet Medio): ligados a mano (📎) o impresos después de crear la orden — misma regla que Envíos */
 var LIN_B={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
-function palPorOrden(){
-  var q={}, porPn={}, ligados={};
+// [r9] Entregado en P4 por orden (pallet escaneado en el IMS P4): el plan del BOM Simulator solo descuenta lo que ya está en el IMS
+function entregadoPorOrden(){ var E={}; palPorOrden(E); return E; }
+function entregado(p){ return p.status==='RECEIVED' && up(p.recibidoEn)!=='P3'; }
+function palPorOrden(ENT){
+  var q={}, porPn={}, ligados={}, ligEnt={};
   ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; }).forEach(function(o){ q[o.id]=0; (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
-  pals.forEach(function(p){ if(p.ordenId && q[p.ordenId]!=null){ q[p.ordenId]+=Number(p.qty)||0; ligados[p.id]=1; } });
+  pals.forEach(function(p){ if(p.ordenId && q[p.ordenId]!=null){ q[p.ordenId]+=Number(p.qty)||0; ligados[p.id]=1; if(entregado(p)) ligEnt[p.ordenId]=(ligEnt[p.ordenId]||0)+(Number(p.qty)||0); } });
   Object.keys(porPn).forEach(function(pn){
     var lst=porPn[pn].sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); }), t0=lst[0].creadaMs||0, asig={};
     pals.filter(function(p){ return !ligados[p.id] && up(p.parte)===pn && (p.horaMs||0)>=t0; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); }).forEach(function(p){
@@ -407,6 +430,7 @@ function palPorOrden(){
       var d=cand.filter(function(o){ return q[o.id]<(o.cant||0); })[0]||cand[cand.length-1]; q[d.id]+=Number(p.qty)||0; (asig[d.id]=asig[d.id]||[]).push(p);
     });
     pasarSobrante(lst,asig,function(o){ return q[o.id]; },function(de,a,p){ var x=Number(p.qty)||0; q[de.id]-=x; q[a.id]+=x; });
+    if(ENT) lst.forEach(function(o){ ENT[o.id]=(ligEnt[o.id]||0)+(asig[o.id]||[]).filter(entregado).reduce(function(s,p){ return s+(Number(p.qty)||0); },0); });
   });
   return q;
 }
@@ -471,6 +495,7 @@ function pintar(){
   var DUP=duplicadas();
   if(DUP.length) h+='<div class="req" style="border-color:var(--red);background:rgba(255,77,77,.08)"><h3 style="color:var(--red)">'+t('dupTit').replace('{n}',DUP.length)+'</h3><div class="s" style="margin-bottom:8px">'+t('dupSub')+'</div><button class="btn no" onclick="quitarDuplicadas()">'+t('dupBtn').replace('{n}',DUP.length)+'</button></div>';
   if(avisoPlanNuevo) h+='<div class="req" style="border-color:var(--green);background:rgba(0,230,118,.08)"><h3 style="color:var(--green);margin:0">'+esc(avisoPlanNuevo)+'</h3></div>';
+  var RC=porRecalcular(); if(RC.length) h+='<div style="margin:-4px 0 10px"><button class="btn am" onclick="recalcularPlanNuevo()">'+t('recBtn').replace('{n}',RC.length)+'</button> <span class="s">'+t('recSub')+'</span></div>';
   if(porLib) h+='<div style="margin:-4px 0 10px"><button class="btn ok" onclick="liberarTodas()">'+t('libTodas').replace('{n}',porLib)+'</button></div>';
   if(nAv) h+='<div class="req" style="border-color:var(--orange);background:rgba(255,184,77,.08)"><h3 style="color:var(--orange);margin:0">'+t('plBanner').replace('{n}',nAv)+'</h3></div>';
   if(!plan||!plan.colas) h+='<div class="msg" style="margin-bottom:12px">'+t('sinPlan')+'</div>';

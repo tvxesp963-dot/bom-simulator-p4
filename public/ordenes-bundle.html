@@ -116,7 +116,9 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.19-r10';
+var VERSION='v2026.12.19-r11';
+/* r11: el sobrante de una orden vieja que pasa a la extra es solo lo listo/en camino; lo ya entregado en P4 se queda
+   (el plan ya lo descontó del IMS). Ej. GH90-02199M: 1,861 entregados de más ya no se restan a la orden nueva. */
 /* r10: botón ⚙ Corregir cantidades del plan nuevo (para órdenes del plan nuevo ya liberadas), una vez por plan. */
 /* r9 (2026-12-19): el extra del plan nuevo = lo que pide el plan − lo que a las órdenes abiertas les falta ENTREGAR en P4
    (igual que el Consolidado, que solo descuenta lo que ya está en el IMS P4). Botón ↻ Recalcular plan nuevo. */
@@ -479,6 +481,8 @@ function pasarSobrante(lst,asig,cantDe,mover){
     if(o.estado==='CERRADA') return;
     var ps=(asig[o.id]||[]).slice().sort(function(a,b){ return (b.horaMs||0)-(a.horaMs||0); });
     ps.forEach(function(p){
+      // [r11] Lo ya ENTREGADO en P4 no se pasa: el plan (y el Consolidado) ya lo descontó del IMS. Solo lo listo/en camino.
+      if(entregado(p)) return;
       var x=Number(p.qty)||0; if(cantDe(o)-x<(o.cant||0)) return;
       var dst=lst.filter(function(e){ return e.extra && e.id!==o.id && e.estado!=='CERRADA' && (e.creadaMs||0)>(o.creadaMs||0) && cantDe(e)<(e.cant||0); })[0];
       if(!dst) return;

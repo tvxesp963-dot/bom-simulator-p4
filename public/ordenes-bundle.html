@@ -116,7 +116,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.19-r11';
+var VERSION='v2026.12.19-r12';
+/* r12: el motivo de las órdenes del plan nuevo se ve en pantalla y, si se corrigieron (⚙), se rearma con la cuenta vigente. */
 /* r11: el sobrante de una orden vieja que pasa a la extra es solo lo listo/en camino; lo ya entregado en P4 se queda
    (el plan ya lo descontó del IMS). Ej. GH90-02199M: 1,861 entregados de más ya no se restan a la orden nueva. */
 /* r10: botón ⚙ Corregir cantidades del plan nuevo (para órdenes del plan nuevo ya liberadas), una vez por plan. */
@@ -196,6 +197,7 @@ var T={
   errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',dupTit:'⚠ 같은 부품의 중복 작업지시 {n}건 (모델이 B1과 B2에 있음)',dupSub:'계획은 생산 가능한 각 라인에 모델을 표시하지만 필요량은 하나입니다. 부품당 작업지시 하나(모든 라인 포함)만 남기고 생산 없는 중복은 반려합니다.',dupBtn:'🧹 중복 작업지시 정리 ({n})',dupQ:'중복 작업지시 {n}건을 반려할까요? 부품당 하나만 남습니다.',dupYa:'이 부품은 이미 진행 중인 작업지시 {n}이(가) 있습니다 ({q}개). 새로 만들지 말고 해당 작업지시를 수정하세요.',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
 };
 // [r8] Plan nuevo: etiquetas y textos
+Object.assign(T.es,{ajustada:'ajustada de'}); Object.assign(T.en,{ajustada:'adjusted from'}); Object.assign(T.ko,{ajustada:'조정'});
 Object.assign(T.es,{corBtn:'⚙ Corregir cantidades del plan nuevo ({n})',corSub:'Ajusta las órdenes del plan nuevo al cálculo correcto (igual que el Consolidado). Solo una vez por plan.',corQ:'¿Corregir {n} órdenes del plan nuevo?',corRech:'rechazar (el plan ya no pide más)'});
 Object.assign(T.en,{corBtn:'⚙ Fix new-plan quantities ({n})',corSub:'Sets the new-plan orders to the correct calculation (same as the Consolidated). Once per plan.',corQ:'Fix {n} new-plan orders?',corRech:'reject (the plan no longer needs more)'});
 Object.assign(T.ko,{corBtn:'⚙ 새 계획 수량 수정 ({n})',corSub:'새 계획 작업지시를 올바른 계산(통합표와 동일)으로 조정합니다. 계획당 1회.',corQ:'새 계획 작업지시 {n}건을 수정할까요?',corRech:'반려 (계획에서 더 이상 필요 없음)'});
@@ -340,6 +342,14 @@ function cambiosCorregir(){
   });
   return out;
 }
+// [r12] Motivo de una orden del plan nuevo con la cuenta vigente. Si se corrigió (⚙), se rearma:
+// "pide X, las órdenes abiertas cubren X − cantidad · ajustada de A → B" (el pide sale del historial de creación).
+function motivoDe(o){
+  var h=o.historial||[], cr=h.filter(function(x){ return /PLAN NUEVO/.test(x.acc||'') && x.pide!=null; })[0], aj=h.filter(function(x){ return x.acc==='AJUSTE RECALCULO PLAN NUEVO'; }).pop();
+  if(!cr || !aj) return o.motivo||'';
+  var txt=planTxt(o.planArchivo,o.planCargadoEn,o.planPub||o.creadaMs);
+  return T.es.pnMot.replace('{p}',txt).replace('{q}',n(cr.pide)).replace('{c}',n(Math.max(0,cr.pide-(o.cant||0))))+' · '+T.es.ajustada+' '+n(aj.de)+' → '+n(aj.a);
+}
 function corregirPlanNuevo(){
   var C=cambiosCorregir(), kid=idPlan(plan&&plan.planCargadoEn); if(!C.length||!kid) return;
   var det=C.map(function(x){ return x.o.num+' '+x.o.pn+': '+n(x.de)+' → '+(x.rechazar?t('corRech'):n(x.a)); }).join('\n');
@@ -348,7 +358,7 @@ function corregirPlanNuevo(){
   C.forEach(function(x){
     var h={ms:ms,por:yo(),acc:'AJUSTE RECALCULO PLAN NUEVO',de:x.de,a:x.a};
     if(x.rechazar) b.update(db.collection(COL).doc(x.o.id),{estado:'RECHAZADA',motivoRech:'Recalculo plan nuevo: el plan ya no pide mas',cerradaMs:ms,historial:firebase.firestore.FieldValue.arrayUnion(h)});
-    else b.update(db.collection(COL).doc(x.o.id),{cant:x.a,historial:firebase.firestore.FieldValue.arrayUnion(h)});
+    else b.update(db.collection(COL).doc(x.o.id),{cant:x.a,motivo:motivoDe(Object.assign({},x.o,{cant:x.a,historial:(x.o.historial||[]).concat([h])})),historial:firebase.firestore.FieldValue.arrayUnion(h)});
   });
   var upd={}; upd['planesCorregidos.'+kid]={ms:ms,por:yo(),n:C.length}; b.update(CFG,upd);
   b.commit().catch(function(){ alert(t('errGuardar')); });
@@ -574,7 +584,7 @@ function pintar(){
     else acts='<button class="btn sm" onclick="reabrir(\''+o.id+'\')">'+t('reabrir')+'</button>';
     acts+='<button class="btn sm" onclick="hojaDe([\''+o.id+'\'])">'+t('vista')+'</button>';
     return '<tr><td style="white-space:nowrap">'+(ab?'<span class="prio">#'+(o.prioridad||'—')+'</span><br><button class="arr" onclick="mover(\''+o.id+'\',-1)">▲</button><button class="arr" onclick="mover(\''+o.id+'\',1)">▼</button>':'<span class="s">—</span>')+'</td>'+
-      '<td><div class="num">'+esc(o.num)+'</div><div>'+tagPlan(o)+'</div><div class="s">'+t('creada')+' '+fHora(o.creadaMs)+'</div>'+(o.manual?'<span class="tag t-man">'+t('manualTag')+'</span><div class="s">'+t('motivo')+': '+esc(o.motivo||'')+'</div>':'')+'</td>'+
+      '<td><div class="num">'+esc(o.num)+'</div><div>'+tagPlan(o)+'</div>'+(o.planCargadoEn&&!o.manual&&motivoDe(o)?'<div class="s" style="max-width:260px">'+esc(motivoDe(o))+'</div>':'')+'<div class="s">'+t('creada')+' '+fHora(o.creadaMs)+'</div>'+(o.manual?'<span class="tag t-man">'+t('manualTag')+'</span><div class="s">'+t('motivo')+': '+esc(o.motivo||'')+'</div>':'')+'</td>'+
       '<td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
       '<td><b>'+esc(ml(o.linea))+'</b>'+((o.lineas||[]).length>1?'<div class="s">'+esc(o.lineas.map(ml).join(' / '))+'</div>':'')+'<div class="s">'+fCorta(o.entrega)+'</div></td>'+
       '<td class="r"><b>'+n(o.cant)+'</b></td>'+
@@ -755,7 +765,7 @@ function exportarExcel(){
   var head=[t('cPrio'),t('cNum'),t('hCod'),t('hMod'),t('hLin'),t('hEnt'),t('cPlan'),t('cProd'),t('falta'),t('cEst'),t('motivo'),t('hComp'),t('creada')];
   var rows=ordenes.slice().sort(function(a,b){ var aa=(a.estado==='POR_LIBERAR'||a.estado==='LIBERADA'), bb=(b.estado==='POR_LIBERAR'||b.estado==='LIBERADA'); if(aa!==bb) return aa?-1:1; return (a.prioridad||999)-(b.prioridad||999); }).map(function(o){
     var p=PR[o.id]||0, ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA'), r=REQ[up(o.pn)];
-    return [ab?o.prioridad:'',o.num+'\n'+t('planTag')+' '+planTxt(o.planArchivo,o.planCargadoEn,o.planPub||o.creadaMs)+(o.extra?' · + '+t('extraTag'):''),o.pn,(o.modelos||[]).join(', '),ml(o.linea),fCorta(o.entrega),o.cant||0,p,Math.max(0,(o.cant||0)-p),t('E_'+estadoVista(o,p)),o.motivo||o.motivoRech||o.motivoCierre||'',
+    return [ab?o.prioridad:'',o.num+'\n'+t('planTag')+' '+planTxt(o.planArchivo,o.planCargadoEn,o.planPub||o.creadaMs)+(o.extra?' · + '+t('extraTag'):''),o.pn,(o.modelos||[]).join(', '),ml(o.linea),fCorta(o.entrega),o.cant||0,p,Math.max(0,(o.cant||0)-p),t('E_'+estadoVista(o,p)),motivoDe(o)||o.motivoRech||o.motivoCierre||'',
       r?(r.materiales||[]).map(function(x){ return matLabel(x.k)+' '+(x.pn||'')+' '+(x.e==='ok'?'✓':n(x.disp)+'/'+n(x.req)); }).join(' · '):'',fHora(o.creadaMs)];
   });
   var ws=XLSX.utils.aoa_to_sheet([[t('title')],[new Date().toLocaleString(t('loc'))],[],head].concat(rows));

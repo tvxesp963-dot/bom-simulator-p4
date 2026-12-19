@@ -116,7 +116,8 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.19-r12';
+var VERSION='v2026.12.19-r13';
+/* r13: botón fijo "⇣ Ajustar al plan (X)" en órdenes liberadas que piden más que el plan, aunque se haya dado "Dejar así". */
 /* r12: el motivo de las órdenes del plan nuevo se ve en pantalla y, si se corrigieron (⚙), se rearma con la cuenta vigente. */
 /* r11: el sobrante de una orden vieja que pasa a la extra es solo lo listo/en camino; lo ya entregado en P4 se queda
    (el plan ya lo descontó del IMS). Ej. GH90-02199M: 1,861 entregados de más ya no se restan a la orden nueva. */
@@ -197,6 +198,9 @@ var T={
   errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',dupTit:'⚠ 같은 부품의 중복 작업지시 {n}건 (모델이 B1과 B2에 있음)',dupSub:'계획은 생산 가능한 각 라인에 모델을 표시하지만 필요량은 하나입니다. 부품당 작업지시 하나(모든 라인 포함)만 남기고 생산 없는 중복은 반려합니다.',dupBtn:'🧹 중복 작업지시 정리 ({n})',dupQ:'중복 작업지시 {n}건을 반려할까요? 부품당 하나만 남습니다.',dupYa:'이 부품은 이미 진행 중인 작업지시 {n}이(가) 있습니다 ({q}개). 새로 만들지 말고 해당 작업지시를 수정하세요.',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
 };
 // [r8] Plan nuevo: etiquetas y textos
+Object.assign(T.es,{ajBtn:'⇣ Ajustar al plan ({q})',ajQ:'¿Ajustar la orden {o} de {a} a {b}? Lo que pide el plan: {p}.'});
+Object.assign(T.en,{ajBtn:'⇣ Adjust to plan ({q})',ajQ:'Adjust order {o} from {a} to {b}? The plan needs: {p}.'});
+Object.assign(T.ko,{ajBtn:'⇣ 계획에 맞춤 ({q})',ajQ:'작업지시 {o}을(를) {a}에서 {b}(으)로 조정할까요? 계획 필요량 {p}.'});
 Object.assign(T.es,{ajustada:'ajustada de'}); Object.assign(T.en,{ajustada:'adjusted from'}); Object.assign(T.ko,{ajustada:'조정'});
 Object.assign(T.es,{corBtn:'⚙ Corregir cantidades del plan nuevo ({n})',corSub:'Ajusta las órdenes del plan nuevo al cálculo correcto (igual que el Consolidado). Solo una vez por plan.',corQ:'¿Corregir {n} órdenes del plan nuevo?',corRech:'rechazar (el plan ya no pide más)'});
 Object.assign(T.en,{corBtn:'⚙ Fix new-plan quantities ({n})',corSub:'Sets the new-plan orders to the correct calculation (same as the Consolidated). Once per plan.',corQ:'Fix {n} new-plan orders?',corRech:'reject (the plan no longer needs more)'});
@@ -463,6 +467,22 @@ function avisosPlan(REQ,PR){
   });
   return out;
 }
+// [r13] Órdenes liberadas que piden MÁS que el plan (aunque se haya dado "Dejar así"): botón fijo para ajustarlas.
+// Misma cuenta que el aviso "bajó": nueva = cantidad − (lo que les falta entregar − lo que pide el plan), nunca menos de lo producido.
+function ajustesBajo(REQ,PR){
+  var out={}, porPn={}, ENT=entregadoPorOrden();
+  if(!plan||!plan.colas) return out;
+  activas().forEach(function(o){ (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
+  Object.keys(porPn).forEach(function(pn){
+    var lst=porPn[pn], r=REQ[pn], ult=lst[lst.length-1]; if(!r || ult.estado!=='LIBERADA') return;
+    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(ENT[o.id]||0)); },0);
+    if(r.pend>=rem) return;
+    var nueva=Math.max(PR[ult.id]||0,(ult.cant||0)-(rem-r.pend));
+    if(nueva<(ult.cant||0)) out[ult.id]={pide:r.pend,falta:rem,nueva:nueva};
+  });
+  return out;
+}
+function ajustarBajo(id,q,pide,num,de){ if(!confirm(t('ajQ').replace('{o}',num).replace('{a}',n(de)).replace('{b}',n(q)).replace('{p}',n(pide)))) return; ajustarPlan(id,q,pide); }
 /* Pallets de Bundle impresos en P3 (Pallet Medio): ligados a mano (📎) o impresos después de crear la orden — misma regla que Envíos */
 var LIN_B={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
 // [r9] Entregado en P4 por orden (pallet escaneado en el IMS P4): el plan del BOM Simulator solo descuenta lo que ya está en el IMS
@@ -525,7 +545,7 @@ function pintar(){
   // Requeridos sin orden: lo que pide el plan − lo que les falta a las órdenes activas de ese N° de parte
   var sinOrden=filasSinOrden().map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:f.lineas,fecha:f.fecha},falta:f.cant,linea:f.linea}; });
 
-  var AV=avisosPlan(REQ,PR), nAv=Object.keys(AV).length;
+  var AV=avisosPlan(REQ,PR), nAv=Object.keys(AV).length, AJ=ajustesBajo(REQ,PR);
   var tReq=Object.keys(REQ).reduce(function(s,k){ return s+REQ[k].pend; },0);
   var act=activas(), tLib=act.filter(function(o){ return o.estado==='LIBERADA'; }).reduce(function(s,o){ return s+(o.cant||0); },0);
   var tProd=act.reduce(function(s,o){ return s+Math.min(PR[o.id]||0,o.cant||0); },0);
@@ -580,7 +600,7 @@ function pintar(){
     var firmas=(o.firmas||[]).map(function(f){ return '<div class="s">✓ '+t('firmo')+': '+esc(f.nombre||f.por)+' · '+fHora(f.ms)+'</div>'; }).join('');
     var acts='';
     if(o.estado==='POR_LIBERAR') acts='<button class="btn sm ok" onclick="liberar(\''+o.id+'\')">'+t('liberar')+'</button><button class="btn sm no" onclick="rechazar(\''+o.id+'\')">'+t('rechazar')+'</button><button class="btn sm" onclick="editarOrden(\''+o.id+'\')">'+t('editar')+'</button>';
-    else if(o.estado==='LIBERADA') acts='<button class="btn sm" onclick="cerrarOrden(\''+o.id+'\')">'+t('cerrar')+'</button>';
+    else if(o.estado==='LIBERADA') acts=(AJ[o.id]?'<button class="btn sm" style="border-color:var(--orange);color:var(--orange)" onclick="ajustarBajo(\''+o.id+'\','+AJ[o.id].nueva+','+AJ[o.id].pide+',\''+esc(o.num)+'\','+(o.cant||0)+')">'+t('ajBtn').replace('{q}',n(AJ[o.id].nueva))+'</button>':'')+'<button class="btn sm" onclick="cerrarOrden(\''+o.id+'\')">'+t('cerrar')+'</button>';
     else acts='<button class="btn sm" onclick="reabrir(\''+o.id+'\')">'+t('reabrir')+'</button>';
     acts+='<button class="btn sm" onclick="hojaDe([\''+o.id+'\'])">'+t('vista')+'</button>';
     return '<tr><td style="white-space:nowrap">'+(ab?'<span class="prio">#'+(o.prioridad||'—')+'</span><br><button class="arr" onclick="mover(\''+o.id+'\',-1)">▲</button><button class="arr" onclick="mover(\''+o.id+'\',1)">▼</button>':'<span class="s">—</span>')+'</td>'+

@@ -275,6 +275,8 @@ function filasAssy(doc){
 }
 // ASSY: reparto propio con la capacidad diaria (13,000): solo modelos con material,
 // en el orden del piso (más material listo primero, hacia abajo), llenando cada día.
+// [2026-12-21] Días sin trabajo (festivos) que se capturan en el calendario del BOM Simulator
+function esOff(iso){ var D = DATOS || {}, o = []; ['assy', 'medio', 'bundle'].forEach(function(k){ var c = D[k] && D[k].cal; if (c && c.off) o = o.concat(c.off); }); return o.indexOf(iso) >= 0; }
 function isoLocal(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function horaArchivo(d){ return String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0'); }
 function repartoAssy(rows, doc){
@@ -283,7 +285,7 @@ function repartoAssy(rows, doc){
   var listos = rows.filter(function(r){ return r.cls !== 'no' && r.capTot > 0 && r.pend > 0; })
     .sort(function(a, b){ return (a.ord - b.ord) || (b.capTot - a.capTot) || (a.prio - b.prio); });
   var d = new Date(); d.setHours(12, 0, 0, 0);
-  function valido(x){ var w = x.getDay(); return w >= 1 && w <= 5 || (w === 6 && sab); }
+  function valido(x){ var w = x.getDay(); return (w >= 1 && w <= 5 || (w === 6 && sab)) && !esOff(isoLocal(x)); }
   while (!valido(d)) d.setDate(d.getDate() + 1);
   var resto = (d.getDay() === 6) ? capS : capL;
   function poner(r, q, guia){
@@ -336,7 +338,7 @@ function guiaColas(rows, doc){
     var usado = {};
     G.forEach(function(r){ r.porDia.forEach(function(x){ usado[x.f] = (usado[x.f] || 0) + (x.q || 0); }); });
     var d = new Date(); d.setHours(12, 0, 0, 0);
-    function fct(x){ var w = x.getDay(); return (w >= 1 && w <= 5) ? 1 : (w === 6 ? fS : 0); }
+    function fct(x){ if (esOff(isoLocal(x))) return 0; var w = x.getDay(); return (w >= 1 && w <= 5) ? 1 : (w === 6 ? fS : 0); }
     G.forEach(function(r){ r.disp0 = sumaDia(r.porDia); });
     G.filter(function(r){ return r.pend - sumaDia(r.porDia) > 0; })
       .sort(function(a, b){ return (b.disp0 - a.disp0) || ((a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : 0) || (a.prio - b.prio); })
@@ -367,7 +369,7 @@ function capsAssy(){ var doc = DATOS && DATOS.assy; return { L: Number(doc && do
 function capDeDia(iso){ var c = capsAssy(); return fechaD(iso).getDay() === 6 ? c.S : c.L; }
 function diasLaborales(n){
   var c = capsAssy(), out = [], d = new Date(), g = 0; d.setHours(12, 0, 0, 0);
-  while (out.length < n && g++ < 200) { var w = d.getDay(); if ((w >= 1 && w <= 5) || (w === 6 && c.sab)) out.push({ f: isoLocal(d), cap: w === 6 ? c.S : c.L }); d.setDate(d.getDate() + 1); }
+  while (out.length < n && g++ < 200) { var w = d.getDay(); if (((w >= 1 && w <= 5) || (w === 6 && c.sab)) && !esOff(isoLocal(d))) out.push({ f: isoLocal(d), cap: w === 6 ? c.S : c.L }); d.setDate(d.getDate() + 1); }
   return out;
 }
 function tipoMedio(it){
@@ -500,11 +502,19 @@ function datosArea(k){
   var c = JSON.parse(JSON.stringify(d)); Object.keys(c.colas).forEach(function(m){ (c.colas[m] || []).forEach(function(it){ it.materiales = limpiarMats(it, k === 'bundle'); }); }); return c;
 }
 // Un mismo código sin material puede salir en varias líneas (ej. Bundle B1 y B2): en "Sin material" se muestra una sola vez
-function unirSinMat(rows){
+// [2026-12-21] En Medio proceso cada máquina trae SU parte del mismo código (el simulador reparte el pendiente entre S3, S4…):
+// al unirlas se SUMAN (antes se mostraba solo la primera y se perdía el resto, ej. Bot S957: 18,825 en vez de 37,307).
+// En Bundle cada línea trae el pendiente COMPLETO del modelo (es el mismo requerimiento): ahí no se suma.
+function unirSinMat(rows, sumar){
   var out = [], idx = {};
   rows.forEach(function(r){
     var p = String(r.et).split(' · '), lin = p[0], resto = p.slice(1).join(' · '), k = r.pieza + '|' + resto + '|' + (r.sub || '');
-    if (idx[k] !== undefined) { var o = out[idx[k]], ps = String(o.et).split(' · '); if (ps[0].split(' / ').indexOf(lin) < 0) o.et = ps[0] + ' / ' + lin + ' · ' + ps.slice(1).join(' · '); return; }
+    if (idx[k] !== undefined) {
+      var o = out[idx[k]], ps = String(o.et).split(' · '), nueva = ps[0].split(' / ').indexOf(lin) < 0;
+      if (nueva) o.et = ps[0] + ' / ' + lin + ' · ' + ps.slice(1).join(' · ');
+      if (sumar) { if (!o._sum) { o._sum = 1; o.est = String(o.est) + '\n' + ps[0] + ': ' + num(o.total); } o.total = (o.total || 0) + (r.total || 0); o.est = String(o.est) + '\n' + lin + ': ' + num(r.total); }
+      return;
+    }
     idx[k] = out.length; out.push(r);
   });
   return out;
@@ -519,7 +529,7 @@ function armar(){
     cascadaPost(A, N, DM, DB);
     ['medio', 'bundle'].forEach(function(k){ A[k] = A[k].filter(function(r){ return sumaDia(r.porDia) > 0; }); });   // sin nada programado → solo en "Sin material"
   }
-  ['medio', 'bundle'].forEach(function(k){ N[k] = unirSinMat(N[k]); });
+  ['medio', 'bundle'].forEach(function(k){ N[k] = unirSinMat(N[k], k === 'medio'); });
   A.assy.sort(function(a, b){ return a.orden < b.orden ? -1 : a.orden > b.orden ? 1 : (a.ord - b.ord) || (a.prio - b.prio); });
   // Columnas = días con producción en las áreas elegidas (máx. 7); lo demás va en "Después"
   var set = {};
@@ -595,7 +605,7 @@ function pintar(){
   if (AREAS.bundle) { secs += '<div class="sec b">' + esc(T.bundle) + '</div>' + bloque('bundle', X); if (DATOS.bundle) pubs.push('Bundle ' + fechaHora(DATOS.bundle.publicadoEn)); }
   var sem = 'W' + isoSemana(new Date());   // misma semana que el asunto del correo (fecha de hoy)
   root.innerHTML =
-    '<div class="bar"><h1>' + esc(T.titulo) + '</h1>' +
+    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.21-r1</span></h1>' +
     '<span class="noprint">' + ['assy','medio','bundle'].map(function(k){ return '<label class="chk"><input type="checkbox" ' + (AREAS[k] ? 'checked' : '') + ' onchange="AREAS.' + k + '=this.checked;pintar()"> ' + (k === 'assy' ? 'ASSY' : k === 'medio' ? 'Medio proceso' : 'Bundle') + '</label>'; }).join('') + '</span>' +
     '<button class="btn" onclick="window.print()">' + esc(T.imprimir) + '</button><button class="btn w" id="btnWa" onclick="enviarWhatsApp()">' + esc(T.wa) + '</button><button class="btn x" id="btnXl" onclick="exportarExcel()">' + esc(T.excel) + '</button><button class="btn g" onclick="fijarPlan()">' + esc(T.fijar) + '</button><button class="btn g" onclick="verCambios()">' + esc(T.cambios) + '</button><button class="btn g" onclick="verVivo()">' + esc(T.act) + '</button><button class="btn g" onclick="setModo(MODO===\'cascada\'?\'actual\':\'cascada\')">' + esc(MODO === 'cascada' ? T.modoC : T.modoA) + '</button></div>' +
     '<div class="msg" id="msg"></div>' +

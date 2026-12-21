@@ -1343,6 +1343,8 @@ window.cargarMasterBundleExcel = cargarMasterBundleExcel;
 function actualizarCal(campo, valor) {
   const c = window.simCal;
   if (campo === 'sab') c.sab = !!valor;
+  else if (campo === 'offAdd') { if (/^\d{4}-\d{2}-\d{2}$/.test(valor || '') && c.off.indexOf(valor) < 0) { c.off.push(valor); c.off.sort(); } }
+  else if (campo === 'offDel') { c.off = (c.off || []).filter(x => x !== valor); }
   else if (campo.indexOf('b_') === 0) c.bcap[campo.slice(2)] = Math.max(0, parseInt(valor) || 0);
   else c[campo] = Math.max(0, Number(valor) || 0);
   try { localStorage.setItem('calendario_p4', JSON.stringify(c)); } catch (e) {}
@@ -1362,6 +1364,13 @@ function construirPanelCalendario() {
       <label>a · to <input ${inp} type="number" min="0" max="24" value="${c.fin}" onchange="actualizarCal('fin',this.value)"> h</label>
       <label title="Horas de un día completo L-V · Hours of a full Mon-Fri day">Horas día completo · Full-day hours <input ${inp} type="number" min="1" max="24" value="${c.horas}" onchange="actualizarCal('horas',this.value)"></label>
       <span style="color:var(--yellow)">${c.sab ? 'Sábado = ' + pct + '% de la capacidad · Sat = ' + pct + '% capacity' : 'Sábado apagado · Saturday off'}</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;font-size:12px;color:var(--text2);margin-top:.6rem">
+      <b>🚫 Días sin trabajo · Non-working days · 휴무일:</b>
+      ${(c.off || []).filter(f => f >= isoCal(new Date())).map(f => `<span style="background:rgba(255,77,77,.15);border:1px solid var(--red);color:var(--red);border-radius:999px;padding:2px 10px;font-weight:700">${f} <a href="#" style="color:var(--red);text-decoration:none" onclick="actualizarCal('offDel','${f}');return false" title="Quitar · Remove · 삭제">✕</a></span>`).join('') || '<span>— ninguno · none · 없음</span>'}
+      <input type="date" id="calOffNuevo" style="padding:3px 6px;background:#0d1220;border:1px solid var(--border);border-radius:6px;color:var(--text)">
+      <button type="button" onclick="const v=document.getElementById('calOffNuevo').value; if(v) actualizarCal('offAdd',v)" style="padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:#0d1220;color:var(--text);cursor:pointer">+ Agregar · Add · 추가</button>
+      <span>Ese día no se programa producción (ASSY, Medio proceso, Bundle, P1) · No production is planned that day · 해당일 생산 계획 없음</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;font-size:12px;color:var(--text2);margin-top:.6rem">
       <b>📦 Capacidad Bundle P3 (pzas/día) · Capacity · 용량:</b>
@@ -1441,7 +1450,7 @@ function calcularColasBundle(conTargetOrdenado, produccionReal) {
   const bcap = (window.simCal && window.simCal.bcap) || {};
   if (BUNDLE_LINEAS.some(l => Number(bcap[l]) > 0)) {
     const rest = {}; items.forEach(it => { rest[it.sm] = it.materiales.length ? Math.min(it.pendiente, Math.min(...it.materiales.map(m => m.disp))) : it.pendiente; });
-    const ord = items.slice().sort((a, b) => a.prioridad - b.prioridad);
+    const ord = items.slice().sort((a, b) => ((a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : 0) || (a.prioridad - b.prioridad));   // [2026-12-21] envío más próximo, luego prioridad
     const cur = new Date(); cur.setHours(0, 0, 0, 0);
     let sinAvance = 0;
     for (let i = 0; i < 60 && ord.some(it => rest[it.sm] > 0); i++) {
@@ -5527,11 +5536,14 @@ const CAPACIDAD_SABADO_ASSY1 = 4000; // medio turno, antes del corte de las 11:0
 // ── CALENDARIO DE PRODUCCIÓN (plan semanal) ──
 // Lun-Vie = día completo. Sábado = opcional (apagado por defecto): produce de 'ini' a 'fin' hrs,
 // y su capacidad es proporcional: (fin-ini) / horas del día completo. Domingo nunca produce.
-window.simCal = { sab: false, ini: 7, fin: 13, horas: 10, bcap: { B1: 0, B2: 0, PRE: 0 } };
+window.simCal = { sab: false, ini: 7, fin: 13, horas: 10, bcap: { B1: 0, B2: 0, PRE: 0 }, off: [] };   // off = [2026-12-21] días sin trabajo (festivos), 'AAAA-MM-DD'
 try { const _c = JSON.parse(localStorage.getItem('calendario_p4') || 'null'); if (_c) { Object.assign(window.simCal, _c); window.simCal.bcap = Object.assign({ B1: 0, B2: 0, PRE: 0 }, _c.bcap || {}); } } catch (e) {}
+if (!Array.isArray(window.simCal.off)) window.simCal.off = [];
+function isoCal(f) { return f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0'); }
 function factorDiaCal(fecha) {
   const dow = fecha.getDay();
   if (dow === 0) return 0;
+  if ((window.simCal.off || []).indexOf(isoCal(fecha)) >= 0) return 0;   // [2026-12-21] día sin trabajo (festivo)
   if (dow === 6) {
     const c = window.simCal;
     if (!c.sab) return 0;
@@ -5542,7 +5554,7 @@ function factorDiaCal(fecha) {
 }
 function calSnapshot() {
   const c = window.simCal;
-  return { sab: !!c.sab, ini: Number(c.ini), fin: Number(c.fin), horas: Number(c.horas), fSab: Math.round(factorDiaCal(new Date(2026, 9, 10)) * 1000) / 1000, bcap: Object.assign({}, c.bcap) };
+  return { sab: !!c.sab, ini: Number(c.ini), fin: Number(c.fin), horas: Number(c.horas), fSab: Math.round(factorDiaCal(new Date(2026, 9, 10)) * 1000) / 1000, bcap: Object.assign({}, c.bcap), off: (c.off || []).slice().sort() };
 }
 const DIAS_SEMANA_LABORAL = 5; // Lunes a Viernes (referencia general, ya no se usa para el loop de días)
 
@@ -5572,6 +5584,7 @@ function capacidadDelDia(fecha) {
   const dow = fecha.getDay(); // 0=Domingo..6=Sábado
   if (dow === 0) return 0;
   if (dow === 6) return Math.round(CAPACIDAD_DIARIA_ASSY1 * factorDiaCal(fecha));
+  if (factorDiaCal(fecha) === 0) return 0;   // [2026-12-21] día sin trabajo (festivo)
   return CAPACIDAD_DIARIA_ASSY1;
 }
 
@@ -6072,9 +6085,16 @@ function calcularPlanMedioProceso(tipo, maquinas, modelosOrdenados, pickPorModel
     item.modelos.push(sm);
     item.restante += restanteModelo;
     item.prioridad = Math.min(item.prioridad, prioridadModelo);
+    const fEnt = (window.simFechaEntregaPorModelo || {})[sm] || '9999';
+    if (!item.fecha || fEnt < item.fecha) item.fecha = fEnt;
   });
 
   const items = Object.values(porCodigo);
+  // [2026-12-21] Regla del plan por día: primero lo que YA tiene material (envío más próximo, luego prioridad);
+  // después, como guía, lo que falta (mismo orden). Antes era solo por prioridad y un código sin material
+  // de envío lejano ocupaba la máquina antes que uno con material de envío próximo (ej. H8 CRN en S4).
+  items.forEach(it => { it.matRest = Math.max(0, Math.min(it.restante, it.matReal || 0)); });
+  const ordEnvio = (a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0) || (a.prioridad - b.prioridad);
 
   if (!items.length || !maquinas.length) return { dias: [], sinMaterial: items.filter(it => it.materialCap <= 0) };
 
@@ -6099,14 +6119,15 @@ function calcularPlanMedioProceso(tipo, maquinas, modelosOrdenados, pickPorModel
         const asignacionesMaquina = [];
         while (capacidadRestante > 0) {
           const activosMaquina = items
-            .filter(it => it.restante > 0 && it.materialUsado < it.materialCap && esElegibleParaMaquina(it.codeHijo, maquina))
-            .sort((a, b) => a.prioridad - b.prioridad);
+            .filter(it => it.restante > 0 && it.materialUsado < it.materialCap && esElegibleParaMaquina(it.codeHijo, maquina));
           if (!activosMaquina.length) break;
-          const it = activosMaquina[0];
+          const conMat = activosMaquina.filter(x => x.matRest > 0).sort(ordEnvio);
+          const it = conMat.length ? conMat[0] : activosMaquina.sort(ordEnvio)[0];
           const disponibleMaterial = it.materialCap - it.materialUsado;
-          const toma = Math.min(it.restante, capacidadRestante, disponibleMaterial);
+          const toma = Math.min(it.restante, capacidadRestante, disponibleMaterial, conMat.length ? it.matRest : Infinity);
           if (toma <= 0) break;
           asignacionesMaquina.push({ codeHijo: it.codeHijo, modelos: it.modelos, qty: toma });
+          if (conMat.length) it.matRest -= toma;
           it.restante -= toma;
           it.materialUsado += toma;
           capacidadRestante -= toma;
@@ -8321,7 +8342,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261215-1800';
+const BUILD_BOM='idx-20261221-1100';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {
@@ -10008,7 +10029,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.21-r2'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.21-r3'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

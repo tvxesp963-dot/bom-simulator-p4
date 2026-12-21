@@ -8035,7 +8035,13 @@ async function publicarRequeridoP1(usuario, auto) {
   Object.keys(CD).forEach(function (sm) {
     ((CD[sm] && CD[sm].rows) || []).forEach(function (r) {
       const desc = String(r.desc || '').trim().toUpperCase();
-      if (para === 'P3' && (r.esBundle || !/^GH6[89]/i.test(String(r.pn || '').trim()))) return;   // de P3 solo el papel GH68/GH69
+      // [2026-12-21 r2] De P3 entra lo que imprime P1: papel GH68/GH69 y el MANUAL BUNDLE (nivel 2 del Bundle; mismo N° de parte
+      // que el Bundle nivel 1 pero con la palabra MANUAL). El Bundle nivel 1 (armado en P3) y GH39 (cable) no entran.
+      if (para === 'P3') {
+        const pn3 = String(r.pn || '').trim().toUpperCase(), esManual = desc.indexOf('MANUAL') >= 0;
+        const okP3 = r.esBundle ? (/^GH90/.test(pn3) && esManual) : /^GH6[89]/.test(pn3);
+        if (!okP3) return;
+      }
       // [2026-11-29] MISMO filtro y MISMA llave que el Consolidado P1 (una orden = un renglón del Consolidado):
       // solo se quita el Chip Board Top/Bottom Ranurado (se cubre con Virgen) y se agrupa con keyInvPool (GH64/GH68 por N° de parte).
       if (desc.indexOf('RANURADO') >= 0 && (desc.indexOf('CHIP BOARD TOP') >= 0 || desc.indexOf('CHIP BOARD BOTTOM') >= 0)) return;
@@ -10002,7 +10008,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.21-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.21-r2'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

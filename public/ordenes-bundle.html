@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="uso-lecturas.js" data-app="Ordenes Bundle"></script>
+<script src="piso-envio.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d}
 *{box-sizing:border-box}
@@ -116,7 +117,10 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.19-r13';
+var VERSION='v2026.12.21-r1';
+// [2026-12-21] Selector de fecha de envío (igual que los pisos). Una orden cuya fecha ya no está en el plan se sigue mostrando.
+var _envSet={};
+function envOk(f){ if(!window.PisoEnvio) return true; var a=PisoEnvio.activo(); return !a || f===a || !_envSet[f]; }
 /* r13: botón fijo "⇣ Ajustar al plan (X)" en órdenes liberadas que piden más que el plan, aunque se haya dado "Dejar así". */
 /* r12: el motivo de las órdenes del plan nuevo se ve en pantalla y, si se corrigieron (⚙), se rearma con la cuenta vigente. */
 /* r11: el sobrante de una orden vieja que pasa a la extra es solo lo listo/en camino; lo ya entregado en P4 se queda
@@ -542,12 +546,13 @@ function pintar(){
   cabecera();
   var app=document.getElementById('app');
   var REQ=requeridos(), PR=producidos();
+  if(window.PisoEnvio){ _envSet={}; var _it=[]; Object.keys(REQ).forEach(function(k){ var r=REQ[k]; if(r.fecha && r.pend>0) _envSet[r.fecha]=1; _it.push({fecha:r.fecha,pend:r.pend,mods:r.modelos||[]}); }); PisoEnvio.calcular(_it); }
   // Requeridos sin orden: lo que pide el plan − lo que les falta a las órdenes activas de ese N° de parte
-  var sinOrden=filasSinOrden().map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:f.lineas,fecha:f.fecha},falta:f.cant,linea:f.linea}; });
+  var sinOrden=filasSinOrden().filter(function(f){ return envOk(f.fecha); }).map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:f.lineas,fecha:f.fecha},falta:f.cant,linea:f.linea}; });
 
   var AV=avisosPlan(REQ,PR), nAv=Object.keys(AV).length, AJ=ajustesBajo(REQ,PR);
-  var tReq=Object.keys(REQ).reduce(function(s,k){ return s+REQ[k].pend; },0);
-  var act=activas(), tLib=act.filter(function(o){ return o.estado==='LIBERADA'; }).reduce(function(s,o){ return s+(o.cant||0); },0);
+  var tReq=Object.keys(REQ).reduce(function(s,k){ return s+(envOk(REQ[k].fecha)?REQ[k].pend:0); },0);
+  var act=activas().filter(function(o){ return envOk(o.entrega); }), tLib=act.filter(function(o){ return o.estado==='LIBERADA'; }).reduce(function(s,o){ return s+(o.cant||0); },0);
   var tProd=act.reduce(function(s,o){ return s+Math.min(PR[o.id]||0,o.cant||0); },0);
   var tFal=act.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(PR[o.id]||0)); },0);
 
@@ -556,6 +561,7 @@ function pintar(){
     '<span style="width:10px"></span><button class="btn'+(!filtroLin?' on':'')+'" onclick="setLin(\'\')">'+t('lineas')+'</button>'+
     MAQS.map(function(m){ return '<button class="btn'+(filtroLin===m?' on':'')+'" onclick="setLin(\''+m+'\')">'+ml(m)+'</button>'; }).join('')+
     '<span class="sp"></span><button class="btn am" onclick="nuevaOrden(null)">'+t('manual')+'</button><button class="btn" onclick="hojaAbiertas()">'+t('imprimirAb')+'</button><button class="btn" onclick="exportarExcel()">'+t('excel')+'</button><button class="btn" onclick="editarRuta()">'+t('ruta')+'</button><button class="btn sm" onclick="firebase.auth().signOut()">'+t('salir')+'</button></div>';
+  if(window.PisoEnvio && filtroEst!=='cerradas') h+='<div id="envBar">'+PisoEnvio.html()+'</div>';
   h+='<div class="kpis">'+kp(t('kReq'),n(tReq))+kp(t('kLib'),n(tLib),'var(--accent)')+kp(t('kProd'),n(tProd),'var(--green)')+kp(t('kFalta'),n(tFal),tFal?'var(--red)':'var(--green)')+'</div>';
 
   var SO=filasSinOrden(), porLib=ordenes.filter(function(o){ return o.estado==='POR_LIBERAR'; }).length;
@@ -582,6 +588,7 @@ function pintar(){
   var lista=ordenes.filter(function(o){
     if(filtroLin && o.linea!==filtroLin) return false;
     var ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA');
+    if(ab && !envOk(o.entrega)) return false;
     return filtroEst==='todas'||(filtroEst==='abiertas'?ab:!ab);
   }).sort(function(a,b){
     var aa=(a.estado==='POR_LIBERAR'||a.estado==='LIBERADA'), bb=(b.estado==='POR_LIBERAR'||b.estado==='LIBERADA');
@@ -775,7 +782,7 @@ function hojaDe(ids){
   document.getElementById('hbT').textContent=t('hojaVista'); document.getElementById('hbImp').textContent=t('imp'); document.getElementById('hbCer').textContent=t('cer');
   document.body.classList.add('vista'); window.scrollTo(0,0);
 }
-function hojaAbiertas(){ hojaDe(activas().filter(function(o){ return !filtroLin||o.linea===filtroLin; }).map(function(o){ return o.id; })); }
+function hojaAbiertas(){ hojaDe(activas().filter(function(o){ return (!filtroLin||o.linea===filtroLin) && envOk(o.entrega); }).map(function(o){ return o.id; })); }
 function cerrarHoja(){ document.body.classList.remove('vista'); }
 
 /* ---------- Excel ---------- */
@@ -783,7 +790,7 @@ function exportarExcel(){
   if(typeof XLSX==='undefined') return;
   var PR=producidos(), REQ=requeridos();
   var head=[t('cPrio'),t('cNum'),t('hCod'),t('hMod'),t('hLin'),t('hEnt'),t('cPlan'),t('cProd'),t('falta'),t('cEst'),t('motivo'),t('hComp'),t('creada')];
-  var rows=ordenes.slice().sort(function(a,b){ var aa=(a.estado==='POR_LIBERAR'||a.estado==='LIBERADA'), bb=(b.estado==='POR_LIBERAR'||b.estado==='LIBERADA'); if(aa!==bb) return aa?-1:1; return (a.prioridad||999)-(b.prioridad||999); }).map(function(o){
+  var rows=ordenes.filter(function(o){ return !((o.estado==='POR_LIBERAR'||o.estado==='LIBERADA') && !envOk(o.entrega)); }).sort(function(a,b){ var aa=(a.estado==='POR_LIBERAR'||a.estado==='LIBERADA'), bb=(b.estado==='POR_LIBERAR'||b.estado==='LIBERADA'); if(aa!==bb) return aa?-1:1; return (a.prioridad||999)-(b.prioridad||999); }).map(function(o){
     var p=PR[o.id]||0, ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA'), r=REQ[up(o.pn)];
     return [ab?o.prioridad:'',o.num+'\n'+t('planTag')+' '+planTxt(o.planArchivo,o.planCargadoEn,o.planPub||o.creadaMs)+(o.extra?' · + '+t('extraTag'):''),o.pn,(o.modelos||[]).join(', '),ml(o.linea),fCorta(o.entrega),o.cant||0,p,Math.max(0,(o.cant||0)-p),t('E_'+estadoVista(o,p)),motivoDe(o)||o.motivoRech||o.motivoCierre||'',
       r?(r.materiales||[]).map(function(x){ return matLabel(x.k)+' '+(x.pn||'')+' '+(x.e==='ok'?'✓':n(x.disp)+'/'+n(x.req)); }).join(' · '):'',fHora(o.creadaMs)];

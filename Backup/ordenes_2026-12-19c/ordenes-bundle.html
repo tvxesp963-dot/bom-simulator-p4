@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Órdenes Bundle P3</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
+<script src="uso-lecturas.js" data-app="Ordenes Bundle"></script>
+<style>
+:root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;padding:16px}
+.wrap{max-width:1500px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:26px;margin:0}
+.sub{color:var(--text2);font-size:14px;margin-top:4px}
+a{color:var(--accent)}
+.langs{display:flex;gap:4px}
+.langs button{background:#0d1220;border:1px solid var(--border);border-radius:6px;padding:4px 7px;cursor:pointer;opacity:.5}
+.langs button.on{opacity:1;border-color:var(--accent)}
+.langs img{width:28px;height:20px;border-radius:3px;display:block}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.on{border-color:var(--accent);color:var(--accent);background:#102238}
+.btn.sm{font-size:12px;padding:4px 9px;border-radius:6px}
+.btn.ok{border-color:var(--green);color:var(--green)}
+.btn.no{border-color:var(--red);color:var(--red)}
+.btn.am{border-color:var(--yellow);color:var(--yellow)}
+.sp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
+.kpi .l{font-size:14px;color:var(--text2)}.kpi .v{font-size:30px;font-weight:800}
+.req{border:2px solid var(--yellow);background:rgba(241,196,15,.07);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.req h3{margin:0 0 6px;font-size:15px;color:var(--yellow)}
+.rq{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(241,196,15,.18)}
+.rq:first-of-type{border-top:0}
+.pn{font-weight:800;color:var(--accent);font-size:16px}
+.tblwrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+table.tbl{width:100%;border-collapse:collapse;background:var(--card2)}
+.tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);text-align:left;padding:10px 8px;border-bottom:2px solid var(--border);background:#1b2538;position:sticky;top:0}
+.tbl td{padding:10px 8px;border-top:1px solid var(--border);font-size:15px;vertical-align:top}
+.r{text-align:right!important}
+.prio{display:inline-flex;min-width:38px;height:30px;padding:0 8px;border-radius:8px;align-items:center;justify-content:center;background:var(--yellow);color:#2b2200;font-weight:900;font-size:16px}
+.arr{background:#0d1220;border:1px solid var(--border);color:var(--text);border-radius:6px;width:28px;height:26px;cursor:pointer;margin-left:3px}
+.num{font-weight:800;font-size:16px}
+.s{font-size:12px;color:var(--text2)}
+.tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:4px}
+.t-man{background:rgba(255,184,77,.18);color:var(--orange)}
+.t-plan{background:#1f2a3d;color:var(--text2)}.t-nuevo{background:rgba(0,230,118,.16);color:var(--green);border:1px solid rgba(0,230,118,.45)}
+.est{display:inline-block;font-size:13px;font-weight:800;padding:4px 10px;border-radius:8px}
+.e-POR_LIBERAR{background:rgba(241,196,15,.18);color:var(--yellow)}
+.e-LIBERADA{background:rgba(0,230,118,.15);color:var(--green)}
+.e-EN_PROCESO{background:rgba(77,166,255,.18);color:var(--accent)}
+.e-COMPLETA{background:rgba(0,230,118,.25);color:var(--green)}
+.e-CERRADA{background:#1f2a3d;color:var(--text2)}
+.e-RECHAZADA{background:rgba(255,77,77,.15);color:var(--red)}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;margin:2px 2px 0 0}
+.c-ok{background:rgba(0,230,118,.15);color:var(--green)}.c-par{background:rgba(241,196,15,.18);color:var(--yellow)}.c-no{background:rgba(255,77,77,.18);color:var(--red)}
+.acts{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.pbar{background:#1f2a3d;height:8px;border-radius:4px;margin-top:4px;min-width:80px}.pbar div{height:8px;border-radius:4px;background:var(--green)}
+.warn{color:var(--orange);font-size:12px;font-weight:700;margin-top:3px}
+.msg{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:26px;text-align:center;color:var(--text2);font-size:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal .box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto}
+.box label{display:block;font-size:13px;color:var(--text2);margin-top:8px}
+.box input,.box select,.box textarea{width:100%;padding:9px;margin-top:3px;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px;font-family:inherit}
+.box .err{color:var(--red);font-size:13px;min-height:16px;margin-top:6px}
+.hide{display:none!important}
+.login{max-width:340px;margin:80px auto;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
+.login input{width:100%;margin:6px 0;padding:11px;background:var(--card2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px}
+.login button{width:100%;margin-top:8px;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#04203f;font-weight:800;font-size:15px;cursor:pointer}
+.login .err{color:var(--red);font-size:13px;margin-top:8px}
+.login a{display:block;margin-top:12px;font-size:13px;cursor:pointer;text-align:center}
+/* Hoja impresa (blanco y negro) */
+#hoja{display:none;background:#fff;color:#000}
+#hojaBar{display:none}
+body.vista .wrap{display:none}
+body.vista #hojaBar{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:10;padding:10px 16px;background:#0d1220;border-bottom:1px solid #334}
+body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;border-radius:6px}
+.hj{page-break-after:always;font-size:12px;color:#000}
+.hj:last-child{page-break-after:auto}
+.hj h2{font-size:18px;margin:0}
+.hj .hh{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px}
+.hj table{width:100%;border-collapse:collapse;margin:6px 0}
+.hj th,.hj td{border:1px solid #000;padding:5px 6px;text-align:left;font-size:12px;color:#000}
+.hj th{background:#eee}
+.hj .big{font-size:22px;font-weight:900}
+.hj .firm td{height:42px;vertical-align:bottom;font-size:10px}
+.hj .talon{border-top:2px dashed #000;margin-top:14px;padding-top:8px}
+@page{size:letter portrait;margin:10mm}
+@media print{body{padding:0;background:#fff}#hojaBar{display:none!important}body.vista #hoja{margin:0;padding:0;max-width:none}.hj th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1 id="tTitle"></h1><div class="sub" id="tSub"></div></div>
+    <div style="display:flex;gap:10px;align-items:center"><a href="piso-bundle.html" id="lnkPiso"></a><div class="langs" id="langs"></div></div>
+  </div>
+  <div id="app"><div class="msg" id="loading">…</div></div>
+</div>
+<div id="hojaBar"><b id="hbT" style="color:#fff"></b><span><button class="btn ok" id="hbImp" onclick="window.print()"></button> <button class="btn" id="hbCer" onclick="cerrarHoja()"></button></span></div>
+<div id="hoja"></div>
+<div class="modal hide" id="mdl"><div class="box" id="mdlBox"></div></div>
+
+<script>
+/* ============================================================================
+   ÓRDENES BUNDLE P3 (B1 / B2 / Pre kit) — v2026.12.17-r7
+   - Requerido = plan publicado del Bundle (bom_simulator_p4/plan_piso_bundle, lo publica el BOM Simulator)
+   - Órdenes en ordenes_bundle_p3 · Número BD + AAMMDD + consecutivo del día
+   - Prioridad 1,2,3… con ▲▼; piso-bundle.html ordena su cola con esta prioridad
+   - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
+   - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
+   ============================================================================ */
+var VERSION='v2026.12.19-r9';
+/* r9 (2026-12-19): el extra del plan nuevo = lo que pide el plan − lo que a las órdenes abiertas les falta ENTREGAR en P4
+   (igual que el Consolidado, que solo descuenta lo que ya está en el IMS P4). Botón ↻ Recalcular plan nuevo. */
+/* r8 (2026-12-19): PLAN NUEVO. Las órdenes viejas se quedan como están. Cuando se publica un Excel nuevo
+   (planCargadoEn distinto), se crean solas, "Por liberar", las órdenes EXTRA por lo que el plan nuevo pide
+   de más (pide − lo que les falta a las órdenes abiertas) y las de partes sin orden. Cada orden lleva su
+   etiqueta "Plan W51 · 19-dic". Los pallets que sobran en una orden vieja pasan a la extra del mismo N° de parte.
+   Si el plan nuevo pide menos, solo se avisa (tú decides). */
+var T={
+ es:{title:'Órdenes Bundle P3 · B1 · B2 · Pre kit',sub:'Requerido = plan del Bundle publicado por el BOM Simulator · Producido = lo mayor entre lo capturado en el Operador del MES P3 y los pallets con etiqueta QR, desde que se creó la orden',piso:'← Piso Bundle',
+  abiertas:'Abiertas',cerradas:'Cerradas',todas:'Todas',lineas:'Todas las líneas',excel:'📊 Excel',imprimirAb:'🖨️ Imprimir abiertas',ruta:'⚙ Ruta de aprobación',manual:'+ Orden manual',
+  kReq:'Requerido (plan)',kLib:'Con orden liberada',kProd:'Producido',kFalta:'Falta producir',
+  reqTit:'⚠ Requeridos sin orden (el plan los pide y todavía no tienen orden)',reqNada:'✓ Todo lo que pide el plan ya tiene orden',falta:'falta',sug:'línea sugerida',envio:'envío',crear:'+ Crear orden',
+  cPrio:'#',cNum:'No. orden',cCod:'Código · modelo',cLin:'Línea · entrega',cPlan:'Plan',cProd:'Producido',cComp:'Componentes (IMS)',cEst:'Estado',
+  E_POR_LIBERAR:'Por liberar',E_LIBERADA:'Liberada',E_EN_PROCESO:'En proceso',E_COMPLETA:'Completa',E_CERRADA:'Cerrada',E_RECHAZADA:'Rechazada',
+  liberar:'✓ Liberar',rechazar:'✕ Rechazar',cerrar:'🔒 Cerrar',vista:'👁 Vista previa',editar:'✎ Editar',reabrir:'↺ Reabrir',
+  creada:'Creada',manualTag:'Manual',motivo:'Motivo',pasoDe:'Paso {a} de {b}',leToca:'Le toca a',firmo:'Firmó',
+  sinComp:'Sin datos de material en el plan',noPlan:'Ya no está en el plan publicado',
+  nuevaT:'Nueva orden',editT:'Editar orden',fPn:'N° de parte (GH90)',fMod:'Modelo(s)',fLin:'Línea',fCant:'Cantidad (pzas)',fEnt:'Entrega',fMot:'Motivo (obligatorio en orden manual)',guardar:'Guardar',cancelar:'Cancelar',
+  errPn:'Escribe el N° de parte (11 caracteres, ej. GH90-73899A)',errCant:'Cantidad mayor a 0',errMot:'Escribe el motivo',errLin:'Elige la línea',
+  cerrarT:'Cerrar orden',cerrarS:'Producido {p} de {q} pzas.',cerrarMot:'Motivo (obligatorio si se cierra incompleta)',
+  rechT:'Rechazar orden',rechMot:'Motivo del rechazo',
+  rutaT:'Ruta de aprobación',rutaS:'Pasos en orden. Cada paso lo firma el correo indicado. Sin pasos = libera quien esté conectado (hoy: tú).',rutaNom:'Nombre / puesto',rutaCor:'Correo',rutaAdd:'+ Agregar paso',rutaQuitar:'Quitar',rutaSolo:'Solo {c} puede cambiar la ruta.',
+  noTurno:'Este paso le toca a {c}.',confMover:'¿Mover la orden {n} a la prioridad {p}?',
+  vacio:'Sin órdenes con este filtro.',sinPlan:'Todavía no hay plan de Bundle publicado. Publícalo desde el BOM Simulator (Publicar TV).',
+  hojaT:'Orden de Producción · Bundle P3',hojaVista:'Vista previa · Orden de producción',imp:'🖨️ Imprimir',cer:'✕ Cerrar',
+  hPrio:'Prioridad',hNum:'No. orden',hFecha:'Fecha',hLin:'Línea',hEnt:'Entrega',hCod:'N° de parte',hMod:'Modelo(s)',hCant:'Cantidad a producir',hComp:'Componentes a surtir',hMat:'Material',hPn:'N° de parte',hReq:'Cantidad',hSur:'Surtió',hRec:'Recibió',
+  hLibero:'Liberó',hLider:'Líder de línea',hCalidad:'Calidad',hAlmacen:'Almacén',hTalon:'Talón · Control de producción',hProd:'Producido',hTurno:'Turno',hFirma:'Firma',hNotas:'Notas',
+  login:'Inicia sesión',correo:'Correo',pass:'Contraseña',entrar:'Entrar',errLogin:'Correo o contraseña incorrectos',
+  forgot:'¿Olvidaste tu contraseña? Da clic aquí para restablecerla',rstT:'Restablecer contraseña',rstS:'Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.',rstB:'Enviar enlace',rstOk:'Listo. Revisa tu correo y también la carpeta de SPAM.',rstErr:'No se pudo enviar. Revisa el correo escrito.',
+  errGuardar:'No se pudo guardar (permiso o red)',genTit:'Plan publicado {f}: {n} renglones del piso sin orden',genSub:'¿Continuar y generar sus órdenes (quedan Por liberar), o revisarlos uno por uno?',genOk:'✓ Continuar: generar {n} órdenes',genRev:'🔎 Revisar',libTodas:'✓ Liberar todas ({n})',libTodasQ:'¿Liberar {n} órdenes?',dupTit:'⚠ {n} órdenes repetidas del mismo N° de parte (el modelo está en B1 y B2)',dupSub:'El plan muestra el modelo en cada línea donde puede correr, pero es una sola necesidad. Se queda una orden por N° de parte (con todas sus líneas) y se rechazan las repetidas sin producción.',dupBtn:'🧹 Quitar órdenes duplicadas ({n})',dupQ:'¿Rechazar {n} órdenes duplicadas? Queda una por N° de parte.',dupYa:'Ese N° de parte ya tiene la orden {n} abierta ({q} pzas). Edita esa orden en lugar de crear otra.',plBajo:'⚠ El plan bajó: ahora pide {p} y a las órdenes de esta parte les faltan {f}.',plFuera:'⚠ Este código ya no está en el plan publicado.',plSube:'⚠ El plan subió: ahora pide {p} y a las órdenes de esta parte les faltan {f}.',plAjustar:'Ajustar a {q}',plDejar:'Dejar así',plCerrar:'🔒 Cerrar orden',plBanner:'⚠ El plan cambió: {n} órdenes necesitan tu decisión',salir:'Salir',loc:'es-MX'},
+ en:{title:'Bundle P3 Orders · B1 · B2 · Pre kit',sub:'Required = Bundle plan published by the BOM Simulator · Produced = production entered in MES P3 (by part number) since the order was created',piso:'← Bundle floor',
+  abiertas:'Open',cerradas:'Closed',todas:'All',lineas:'All lines',excel:'📊 Excel',imprimirAb:'🖨️ Print open',ruta:'⚙ Approval route',manual:'+ Manual order',
+  kReq:'Required (plan)',kLib:'With released order',kProd:'Produced',kFalta:'Left to produce',
+  reqTit:'⚠ Required without an order (the plan needs them and they have no order yet)',reqNada:'✓ Everything the plan needs already has an order',falta:'short',sug:'suggested line',envio:'ship',crear:'+ Create order',
+  cPrio:'#',cNum:'Order no.',cCod:'Part · model',cLin:'Line · due',cPlan:'Plan',cProd:'Produced',cComp:'Components (IMS)',cEst:'Status',
+  E_POR_LIBERAR:'To release',E_LIBERADA:'Released',E_EN_PROCESO:'In process',E_COMPLETA:'Complete',E_CERRADA:'Closed',E_RECHAZADA:'Rejected',
+  liberar:'✓ Release',rechazar:'✕ Reject',cerrar:'🔒 Close',vista:'👁 Preview',editar:'✎ Edit',reabrir:'↺ Reopen',
+  creada:'Created',manualTag:'Manual',motivo:'Reason',pasoDe:'Step {a} of {b}',leToca:'Waiting on',firmo:'Signed',
+  sinComp:'No material data in the plan',noPlan:'No longer in the published plan',
+  nuevaT:'New order',editT:'Edit order',fPn:'Part number (GH90)',fMod:'Model(s)',fLin:'Line',fCant:'Quantity (pcs)',fEnt:'Due date',fMot:'Reason (required for a manual order)',guardar:'Save',cancelar:'Cancel',
+  errPn:'Enter the part number (11 characters, e.g. GH90-73899A)',errCant:'Quantity above 0',errMot:'Enter the reason',errLin:'Pick the line',
+  cerrarT:'Close order',cerrarS:'Produced {p} of {q} pcs.',cerrarMot:'Reason (required if closed incomplete)',
+  rechT:'Reject order',rechMot:'Rejection reason',
+  rutaT:'Approval route',rutaS:'Steps in order. Each step is signed by the email shown. No steps = whoever is signed in releases (today: you).',rutaNom:'Name / role',rutaCor:'Email',rutaAdd:'+ Add step',rutaQuitar:'Remove',rutaSolo:'Only {c} can change the route.',
+  noTurno:'This step belongs to {c}.',confMover:'Move order {n} to priority {p}?',
+  vacio:'No orders with this filter.',sinPlan:'No Bundle plan published yet. Publish it from the BOM Simulator (Publish TV).',
+  hojaT:'Production Order · Bundle P3',hojaVista:'Preview · Production order',imp:'🖨️ Print',cer:'✕ Close',
+  hPrio:'Priority',hNum:'Order no.',hFecha:'Date',hLin:'Line',hEnt:'Due',hCod:'Part number',hMod:'Model(s)',hCant:'Quantity to produce',hComp:'Components to supply',hMat:'Material',hPn:'Part number',hReq:'Qty',hSur:'Supplied',hRec:'Received',
+  hLibero:'Released by',hLider:'Line leader',hCalidad:'Quality',hAlmacen:'Warehouse',hTalon:'Stub · Production control',hProd:'Produced',hTurno:'Shift',hFirma:'Signature',hNotas:'Notes',
+  login:'Sign in',correo:'Email',pass:'Password',entrar:'Sign in',errLogin:'Wrong email or password',
+  forgot:'Forgot your password? Click here to reset it',rstT:'Reset password',rstS:'Enter your email and we will send you a link to create a new password.',rstB:'Send link',rstOk:'Done. Check your email and also your SPAM folder.',rstErr:'Could not send. Check the email you typed.',
+  errGuardar:'Could not save (permission or network)',genTit:'Plan published {f}: {n} floor rows without an order',genSub:'Continue and create their orders (they stay To release), or review them one by one?',genOk:'✓ Continue: create {n} orders',genRev:'🔎 Review',libTodas:'✓ Release all ({n})',libTodasQ:'Release {n} orders?',dupTit:'⚠ {n} repeated orders for the same part (model is on B1 and B2)',dupSub:'The plan shows the model on every line that can run it, but it is one need. One order per part stays (with all its lines) and the repeated ones with no production are rejected.',dupBtn:'🧹 Remove duplicate orders ({n})',dupQ:'Reject {n} duplicate orders? One per part stays.',dupYa:'That part already has open order {n} ({q} pcs). Edit that order instead of creating another.',plBajo:'⚠ The plan went down: it now needs {p} and the orders for this part still need {f}.',plFuera:'⚠ This part is no longer in the published plan.',plSube:'⚠ The plan went up: it now needs {p} and the orders for this part still need {f}.',plAjustar:'Adjust to {q}',plDejar:'Keep as is',plCerrar:'🔒 Close order',plBanner:'⚠ The plan changed: {n} orders need your decision',salir:'Sign out',loc:'en-US'},
+ ko:{title:'번들 P3 작업지시 · B1 · B2 · Pre kit',sub:'필요 = BOM Simulator가 게시한 번들 계획 · 생산 = 작업지시 생성 이후 MES P3에 입력된 생산 (부품 번호 기준)',piso:'← 번들 현장',
+  abiertas:'진행 중',cerradas:'마감',todas:'전체',lineas:'전체 라인',excel:'📊 Excel',imprimirAb:'🖨️ 진행 중 인쇄',ruta:'⚙ 승인 경로',manual:'+ 수동 작업지시',
+  kReq:'필요 (계획)',kLib:'승인된 작업지시',kProd:'생산',kFalta:'남은 생산',
+  reqTit:'⚠ 작업지시 없는 필요 수량 (계획에 있으나 작업지시 없음)',reqNada:'✓ 계획의 모든 항목에 작업지시가 있습니다',falta:'부족',sug:'추천 라인',envio:'출하',crear:'+ 작업지시 생성',
+  cPrio:'#',cNum:'작업지시 번호',cCod:'부품 · 모델',cLin:'라인 · 납기',cPlan:'계획',cProd:'생산',cComp:'구성품 (IMS)',cEst:'상태',
+  E_POR_LIBERAR:'승인 대기',E_LIBERADA:'승인됨',E_EN_PROCESO:'생산 중',E_COMPLETA:'완료',E_CERRADA:'마감',E_RECHAZADA:'반려',
+  liberar:'✓ 승인',rechazar:'✕ 반려',cerrar:'🔒 마감',vista:'👁 미리보기',editar:'✎ 수정',reabrir:'↺ 재개',
+  creada:'생성',manualTag:'수동',motivo:'사유',pasoDe:'{b}단계 중 {a}',leToca:'대기',firmo:'서명',
+  sinComp:'계획에 자재 데이터 없음',noPlan:'게시된 계획에 더 이상 없음',
+  nuevaT:'새 작업지시',editT:'작업지시 수정',fPn:'부품 번호 (GH90)',fMod:'모델',fLin:'라인',fCant:'수량 (개)',fEnt:'납기',fMot:'사유 (수동 작업지시 필수)',guardar:'저장',cancelar:'취소',
+  errPn:'부품 번호를 입력하세요 (11자, 예: GH90-73899A)',errCant:'수량은 0보다 커야 합니다',errMot:'사유를 입력하세요',errLin:'라인을 선택하세요',
+  cerrarT:'작업지시 마감',cerrarS:'{q}개 중 {p}개 생산.',cerrarMot:'사유 (미완료 마감 시 필수)',
+  rechT:'작업지시 반려',rechMot:'반려 사유',
+  rutaT:'승인 경로',rutaS:'순서대로 단계를 지정합니다. 각 단계는 지정된 이메일이 서명합니다. 단계 없음 = 로그인한 사람이 승인 (현재: 본인).',rutaNom:'이름 / 직책',rutaCor:'이메일',rutaAdd:'+ 단계 추가',rutaQuitar:'삭제',rutaSolo:'{c}만 경로를 변경할 수 있습니다.',
+  noTurno:'이 단계는 {c} 담당입니다.',confMover:'작업지시 {n}을(를) 우선순위 {p}(으)로 이동할까요?',
+  vacio:'이 조건의 작업지시가 없습니다.',sinPlan:'아직 게시된 번들 계획이 없습니다. BOM Simulator에서 게시하세요 (TV 게시).',
+  hojaT:'생산 작업지시 · 번들 P3',hojaVista:'미리보기 · 생산 작업지시',imp:'🖨️ 인쇄',cer:'✕ 닫기',
+  hPrio:'우선순위',hNum:'작업지시 번호',hFecha:'날짜',hLin:'라인',hEnt:'납기',hCod:'부품 번호',hMod:'모델',hCant:'생산 수량',hComp:'공급 구성품',hMat:'자재',hPn:'부품 번호',hReq:'수량',hSur:'공급',hRec:'수령',
+  hLibero:'승인자',hLider:'라인 리더',hCalidad:'품질',hAlmacen:'창고',hTalon:'절취부 · 생산 관리',hProd:'생산',hTurno:'근무조',hFirma:'서명',hNotas:'비고',
+  login:'로그인',correo:'이메일',pass:'비밀번호',entrar:'로그인',errLogin:'이메일 또는 비밀번호가 올바르지 않습니다',
+  forgot:'비밀번호를 잊으셨나요? 여기를 눌러 재설정하세요',rstT:'비밀번호 재설정',rstS:'이메일을 입력하면 새 비밀번호를 만들 수 있는 링크를 보내드립니다.',rstB:'링크 보내기',rstOk:'완료. 이메일과 스팸 폴더도 확인하세요.',rstErr:'전송하지 못했습니다. 입력한 이메일을 확인하세요.',
+  errGuardar:'저장할 수 없습니다 (권한 또는 네트워크)',genTit:'계획 게시 {f}: 작업지시 없는 현장 항목 {n}건',genSub:'계속해서 작업지시를 생성할까요 (승인 대기 상태), 아니면 하나씩 검토할까요?',genOk:'✓ 계속: 작업지시 {n}건 생성',genRev:'🔎 검토',libTodas:'✓ 전체 승인 ({n})',libTodasQ:'작업지시 {n}건을 승인할까요?',dupTit:'⚠ 같은 부품의 중복 작업지시 {n}건 (모델이 B1과 B2에 있음)',dupSub:'계획은 생산 가능한 각 라인에 모델을 표시하지만 필요량은 하나입니다. 부품당 작업지시 하나(모든 라인 포함)만 남기고 생산 없는 중복은 반려합니다.',dupBtn:'🧹 중복 작업지시 정리 ({n})',dupQ:'중복 작업지시 {n}건을 반려할까요? 부품당 하나만 남습니다.',dupYa:'이 부품은 이미 진행 중인 작업지시 {n}이(가) 있습니다 ({q}개). 새로 만들지 말고 해당 작업지시를 수정하세요.',plBajo:'⚠ 계획 감소: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plFuera:'⚠ 이 부품은 게시된 계획에 더 이상 없습니다.',plSube:'⚠ 계획 증가: 현재 계획은 {p}개, 이 부품 작업지시 잔량은 {f}개입니다.',plAjustar:'{q}개로 조정',plDejar:'유지',plCerrar:'🔒 작업지시 마감',plBanner:'⚠ 계획 변경: 작업지시 {n}건 확인 필요',salir:'로그아웃',loc:'ko-KR'}
+};
+// [r8] Plan nuevo: etiquetas y textos
+Object.assign(T.es,{recBtn:'↻ Recalcular plan nuevo ({n})',recSub:'Vuelve a generar las órdenes del plan nuevo que siguen Por liberar y sin firmas',recQ:'¿Rechazar las {n} órdenes del plan nuevo que siguen Por liberar y volver a generarlas con el cálculo actual?'});
+Object.assign(T.en,{recBtn:'↻ Recalculate new plan ({n})',recSub:'Re-creates the new-plan orders still To release and unsigned',recQ:'Reject the {n} new-plan orders still To release and create them again with the current calculation?'});
+Object.assign(T.ko,{recBtn:'↻ 새 계획 재계산 ({n})',recSub:'승인 대기·미서명 상태의 새 계획 작업지시를 다시 생성합니다',recQ:'승인 대기 중인 새 계획 작업지시 {n}건을 반려하고 현재 계산으로 다시 생성할까요?'});
+Object.assign(T.es,{planTag:'Plan',planNuevo:'Plan nuevo',extraTag:'extra',pnAuto:'🆕 Plan nuevo {p}: se crearon {n} órdenes (Por liberar) con lo que el plan pide de más',pnMot:'Plan nuevo {p}: pide {q}, las órdenes abiertas cubren {c}'});
+Object.assign(T.en,{planTag:'Plan',planNuevo:'New plan',extraTag:'extra',pnAuto:'🆕 New plan {p}: {n} orders were created (To release) for what the plan needs on top',pnMot:'New plan {p}: needs {q}, open orders cover {c}'});
+Object.assign(T.ko,{planTag:'계획',planNuevo:'새 계획',extraTag:'추가',pnAuto:'🆕 새 계획 {p}: 계획 추가분으로 작업지시 {n}건 생성 (승인 대기)',pnMot:'새 계획 {p}: 필요 {q}, 진행 중 작업지시 {c}'});
+var MATL={es:{SHEET_TOP:'Sheet Top',CB_TOP_R:'Chip Board Top Ranurado',CB_TOP_V:'Chip Board Top Virgen',SHEET_LOW:'Sheet Lower Box',CB_BOT_R:'Chip Board Bot Ranurado',CB_BOT_V:'Chip Board Bot Virgen',PULP:'Pulp Tray',SETPAD:'Set Pad',GALLETA:'Galleta',STICKER:'Sticker'},
+ en:{SHEET_TOP:'Sheet Top',CB_TOP_R:'Chip Board Top Slotted',CB_TOP_V:'Chip Board Top Virgin',SHEET_LOW:'Sheet Lower Box',CB_BOT_R:'Chip Board Bot Slotted',CB_BOT_V:'Chip Board Bot Virgin',PULP:'Pulp Tray',SETPAD:'Set Pad',GALLETA:'Galleta',STICKER:'Sticker'},
+ ko:{SHEET_TOP:'시트 상단',CB_TOP_R:'칩보드 상단(슬롯)',CB_TOP_V:'칩보드 상단(원지)',SHEET_LOW:'시트 하단',CB_BOT_R:'칩보드 하단(슬롯)',CB_BOT_V:'칩보드 하단(원지)',PULP:'펄프 트레이',SETPAD:'세트 패드',GALLETA:'갈레타',STICKER:'스티커'}};
+var lang='es'; try{ lang=localStorage.getItem('pisoLang')||'es'; }catch(e){} if(!T[lang]) lang='es';
+function t(k){ return T[lang][k]; }
+function matLabel(k){ return (MATL[lang]&&MATL[lang][k])||k; }
+function esc(s){ return String(s==null?'':s).replace(/[<>&"']/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];}); }
+function n(x){ return Math.round(Number(x)||0).toLocaleString('en-US'); }
+function up(s){ return String(s||'').trim().toUpperCase(); }
+function hoyISO(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fCorta(f){ if(!f) return '—'; var d=new Date(f+'T00:00:00'); return isNaN(d)?'—':d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}); }
+function fHora(ms){ return ms?new Date(ms).toLocaleString(t('loc'),{day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'—'; }
+var MAQS=['B1','B2','PRE'];
+function ml(m){ return m==='PRE'?'Pre kit':(m||'—'); }
+function lineaMES(nombre){ var x=up(nombre); return x==='PRE-KIT'||x==='PRE KIT'||x==='PRE'?'PRE':x; }
+
+firebase.initializeApp({apiKey:"AIzaSyDbaC1kFX4ERhndtXDyHg8eCcexP5IjAuI",authDomain:"mes-production-esp.firebaseapp.com",projectId:"mes-production-esp"});
+var db=firebase.firestore(); try{ db.settings({experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
+var COL='ordenes_bundle_p3', CFG=db.collection('bom_simulator_p4').doc('ordenes_bundle_cfg');
+var pals=[], plan=null, ordenes=[], regs=[], cfg={ruta:[]}, filtroEst='abiertas', filtroLin='', unsubRegs=null, regsDesde='';
+function yo(){ var u=firebase.auth().currentUser; return u?String(u.email||'').toLowerCase():''; }
+
+/* ---------- Requerido del plan publicado: uno por N° de parte ---------- */
+// Si el mismo N° de parte sale en varias líneas, se toma el mayor pendiente (no se suma, para no duplicar).
+function requeridos(){
+  var m={}; if(!plan||!plan.colas) return m;
+  MAQS.forEach(function(maq){
+    (plan.colas[maq]||[]).forEach(function(c){
+      var k=up(c.pn); if(!k) return;
+      var r=m[k];
+      if(!r){ r=m[k]={pn:k,pend:0,lineas:[],modelos:(c.modelos||[c.sm]).filter(Boolean),fecha:c.fecha||'',prioridad:c.prioridad||999,materiales:c.materiales||[]}; }
+      if(r.lineas.indexOf(maq)<0) r.lineas.push(maq);
+      if((c.pendiente||0)>r.pend){ r.pend=c.pendiente||0; r.materiales=c.materiales||r.materiales; }
+      if(c.fecha && (!r.fecha || c.fecha<r.fecha)) r.fecha=c.fecha;
+      if((c.prioridad||999)<r.prioridad) r.prioridad=c.prioridad||999;
+    });
+  });
+  return m;
+}
+/* ---------- Renglones del piso: uno por N° de parte + línea (igual que se ve en el Piso Bundle) ---------- */
+function filasPlan(){
+  var out=[]; if(!plan||!plan.colas) return out;
+  var por={};
+  MAQS.forEach(function(m){ (plan.colas[m]||[]).forEach(function(c,i){ var pn=up(c.pn), q=Math.round(Number(c.pendiente)||0); if(!pn||q<=0) return;
+    var f=por[pn];
+    if(!f){ f=por[pn]={k:pn,pn:pn,linea:m,lineas:[],cant:q,modelos:(c.modelos||[c.sm]).filter(Boolean),fecha:c.fecha||'',prio:c.prioridad||999,i:i}; out.push(f); }
+    if(f.lineas.indexOf(m)<0) f.lineas.push(m);
+    if(q>f.cant) f.cant=q; // misma necesidad en varias líneas: NO se suma
+  }); });
+  out.sort(function(a,b){ var fa=a.fecha||'9999', fb=b.fecha||'9999'; return fa<fb?-1:fa>fb?1:(a.prio-b.prio)||(a.i-b.i)||(a.linea<b.linea?-1:1); });
+  return out;
+}
+function filasSinOrden(){
+  var occ={}; activas().forEach(function(o){ occ[up(o.pn)]=1; });
+  return filasPlan().filter(function(f){ return !occ[f.k]; });
+}
+function pubPlan(){ return plan?(plan.publicadoMs||Date.parse(plan.publicadoEn)||0):0; }
+/* ---------- [r8] Etiqueta del plan: "W51 · 19-dic" (semana del nombre del Excel; si no la trae, de la fecha de carga) ---------- */
+function semIso(d){ var x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())), dn=x.getUTCDay()||7; x.setUTCDate(x.getUTCDate()+4-dn); var y0=new Date(Date.UTC(x.getUTCFullYear(),0,1)); return Math.ceil(((x-y0)/864e5+1)/7); }
+function planTxt(archivo,cargadoEn,ms){
+  var m=Date.parse(cargadoEn||'')||ms||0, d=m?new Date(m):null, w=(String(archivo||'').match(/W\s?(\d{1,2})(?!\d)/i)||[])[1];
+  if(!w && d) w=semIso(d);
+  return (w?'W'+w:'')+(d?' · '+d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}):'');
+}
+function planMasNuevo(){ return ordenes.reduce(function(m,o){ return (o.estado!=='RECHAZADA' && (o.planCargadoEn||'')>m)?o.planCargadoEn:m; },''); }
+function tagPlan(o){
+  var nv=planMasNuevo(), esNuevo=!!o.planCargadoEn && o.planCargadoEn===nv && ordenes.some(function(x){ return x.estado!=='RECHAZADA' && (x.planCargadoEn||'')<nv; });
+  return '<span class="tag '+(esNuevo?'t-nuevo':'t-plan')+'">'+(esNuevo?t('planNuevo'):t('planTag'))+' '+esc(planTxt(o.planArchivo,o.planCargadoEn,o.planPub||o.creadaMs))+'</span>'+(o.extra?' <span class="tag t-nuevo">+ '+t('extraTag')+'</span>':'');
+}
+/* ---------- [r8] Plan nuevo: crea solas (Por liberar) las órdenes de lo que el plan nuevo pide de más ---------- */
+// Se hace UNA vez por Excel cargado (planCargadoEn), con transacción en ordenes_bundle_cfg.planesHechos para no duplicar
+// aunque haya varias pantallas abiertas. Solo corre cuando ya cargaron plan, órdenes, configuración, producción y pallets.
+var LISTO={A:0,R:0,cfg:0,plan:0,regs:0,pals:0}, procPlan={};
+function idPlan(s){ return String(s||'').replace(/[^0-9A-Za-z]/g,''); }
+function procesarPlanNuevo(){
+  if(!plan||!plan.colas||!plan.planCargadoEn) return;
+  if(!(LISTO.A&&LISTO.R&&LISTO.cfg&&LISTO.plan&&LISTO.regs&&LISTO.pals)) return;
+  var key=plan.planCargadoEn, kid=idPlan(key), msPlan=Date.parse(key)||0;
+  if(!kid || procPlan[kid] || (cfg.planesHechos||{})[kid]) return;
+  var vivas=ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; });
+  // Solo si el Excel es MÁS NUEVO que las órdenes que ya existen (si ya hay órdenes de este plan o posteriores, no es plan nuevo)
+  if(vivas.some(function(o){ return (o.planCargadoEn||'')>=key || (!o.planCargadoEn && !o.manual && (o.creadaMs||0)>msPlan); })) return;
+  procPlan[kid]=1;
+  // [r9] Lo que cubren las órdenes abiertas = lo que todavía les falta ENTREGAR (cantidad − entregado en P4).
+  // El plan (igual que el Consolidado) solo descuenta lo que ya está en el IMS P4; lo listo o en camino lo sigue pidiendo.
+  var ENT=entregadoPorOrden(), act=activas(), txt=planTxt(plan.planArchivo,key,msPlan), F=[];
+  filasPlan().forEach(function(f){
+    var lst=act.filter(function(o){ return up(o.pn)===f.k; });
+    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(ENT[o.id]||0)); },0);
+    var q=Math.round(f.cant-rem); if(q>0) F.push({f:f,cant:q,extra:lst.length>0,rem:rem});
+  });
+  var maxP=act.reduce(function(m,x){ return Math.max(m,x.prioridad||0); },0), pub=pubPlan();
+  var d=new Date(), clave=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  db.runTransaction(function(tx){
+    return tx.get(CFG).then(function(cs){
+      var c=cs.exists?cs.data():{}, k=(c.consecutivo&&c.consecutivo[clave])||0, ms=Date.now();
+      if(c.planesHechos && c.planesHechos[kid]) return;     // otra pantalla ya lo hizo
+      F.forEach(function(x){
+        var f=x.f; k++; maxP++;
+        tx.set(db.collection(COL).doc(),{num:'BD'+clave+'-'+String(k).padStart(2,'0'),pn:f.pn,modelos:f.modelos,linea:f.linea,lineas:f.lineas,cant:x.cant,entrega:f.fecha,manual:false,auto:true,extra:x.extra,
+          motivo:T.es.pnMot.replace('{p}',txt).replace('{q}',n(f.cant)).replace('{c}',n(x.rem)),prioridad:maxP,estado:'POR_LIBERAR',firmas:[],creadaMs:ms,creadaFecha:hoyISO(),creadaPor:yo(),
+          planPub:pub,planCargadoEn:key,planArchivo:plan.planArchivo||'',historial:[{ms:ms,por:yo(),acc:x.extra?'CREADA EXTRA PLAN NUEVO':'CREADA PLAN NUEVO',cant:x.cant,pide:f.cant,cubren:x.rem}]});
+      });
+      var hecho={ms:ms,por:yo(),n:F.length,archivo:plan.planArchivo||''}, upd={}; upd['planesHechos.'+kid]=hecho; upd['consecutivo.'+clave]=k;
+      if(cs.exists) tx.update(CFG,upd); else { var nw={ruta:[],consecutivo:{},planesHechos:{}}; nw.consecutivo[clave]=k; nw.planesHechos[kid]=hecho; tx.set(CFG,nw); }
+    });
+  }).then(function(){ if(F.length) avisoPlanNuevo=t('pnAuto').replace('{p}',txt).replace('{n}',F.length); pintar(); })
+    .catch(function(e){ console.warn('[Plan nuevo]',e); procPlan[kid]=0; });
+}
+var avisoPlanNuevo='';
+// [r9] Recalcular: rechaza las órdenes del plan nuevo que siguen "Por liberar" SIN firmas y vuelve a generarlas con el cálculo actual
+function porRecalcular(){
+  var key=plan&&plan.planCargadoEn; if(!key) return [];
+  return ordenes.filter(function(o){ return o.planCargadoEn===key && o.estado==='POR_LIBERAR' && !(o.firmas&&o.firmas.length); });
+}
+function recalcularPlanNuevo(){
+  var L=porRecalcular(), key=plan&&plan.planCargadoEn, kid=idPlan(key); if(!L.length||!kid) return;
+  if(!confirm(t('recQ').replace('{n}',L.length))) return;
+  var b=db.batch(), ms=Date.now();
+  L.forEach(function(o){ b.update(db.collection(COL).doc(o.id),{estado:'RECHAZADA',motivoRech:'Recalculo plan nuevo',cerradaMs:ms,historial:firebase.firestore.FieldValue.arrayUnion({ms:ms,por:yo(),acc:'RECHAZADA RECALCULO PLAN NUEVO'})}); });
+  var upd={}; upd['planesHechos.'+kid]=firebase.firestore.FieldValue.delete(); b.update(CFG,upd);
+  b.commit().then(function(){ procPlan[kid]=0; avisoPlanNuevo=''; }).catch(function(){ alert(t('errGuardar')); });
+}
+var revisado=''; try{ revisado=localStorage.getItem('ordbRevisado2')||''; }catch(e){}
+function firmaSO(F){ return F.map(function(f){ return f.k+':'+f.cant; }).join(','); }
+/* Continuar: crea de un jalón una orden "Por liberar" por cada renglón sin orden (una sola transacción, sin duplicados) */
+function generarTodas(){
+  var F=filasSinOrden(); if(!F.length) return;
+  var btn=document.getElementById('btnGen'); if(btn) btn.disabled=true;
+  var maxP=activas().reduce(function(m,x){ return Math.max(m,x.prioridad||0); },0), pub=pubPlan();
+  var d=new Date(), clave=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  db.runTransaction(function(tx){
+    return tx.get(CFG).then(function(cs){
+      var c=cs.exists?cs.data():{}, k=(c.consecutivo&&c.consecutivo[clave])||0, ms=Date.now(), fir=firmaSO(F);
+      if(c.genFirma===fir && ms-(c.genMs||0)<15*60000) return; // otra pantalla ya generó estas mismas órdenes
+      F.forEach(function(f){
+        k++; maxP++;
+        tx.set(db.collection(COL).doc(),{num:'BD'+clave+'-'+String(k).padStart(2,'0'),pn:f.pn,modelos:f.modelos,linea:f.linea,lineas:f.lineas,cant:f.cant,entrega:f.fecha,manual:false,auto:true,motivo:'',
+          prioridad:maxP,estado:'POR_LIBERAR',firmas:[],creadaMs:ms,creadaFecha:hoyISO(),creadaPor:yo(),planPub:pub,planCargadoEn:(plan&&plan.planCargadoEn)||'',planArchivo:(plan&&plan.planArchivo)||'',historial:[{ms:ms,por:yo(),acc:'CREADA DEL PLAN',cant:f.cant}]});
+      });
+      var upd={genFirma:fir,genMs:ms}; upd['consecutivo.'+clave]=k;
+      if(cs.exists) tx.update(CFG,upd); else { var nw={ruta:[],consecutivo:{},genFirma:fir,genMs:ms}; nw.consecutivo[clave]=k; tx.set(CFG,nw); }
+    });
+  }).then(function(){ marcarRevisado(); }).catch(function(e){ console.warn(e); if(btn) btn.disabled=false; alert(t('errGuardar')); });
+}
+function marcarRevisado(){ revisado=firmaSO(filasSinOrden()); try{ localStorage.setItem('ordbRevisado2',revisado); }catch(e){} pintar(); }
+function revisar(){ marcarRevisado(); var el=document.getElementById('reqBox'); if(el) el.scrollIntoView({block:'start'}); }
+/* Duplicadas: más de una orden activa del mismo N° de parte. Se queda la de mejor prioridad; se rechazan las demás SIN producción */
+function duplicadas(){
+  var PR=producidos(), g={}, out=[];
+  // [r8] Una orden EXTRA de plan nuevo no es duplicada: se agrupa por N° de parte + plan y se dejan fuera las extra
+  activas().forEach(function(o){ if(o.extra) return; var k=up(o.pn)+'|'+(o.planCargadoEn||''); (g[k]=g[k]||[]).push(o); });
+  Object.keys(g).forEach(function(k){ var l=g[k]; if(l.length<2) return;
+    l.slice(1).forEach(function(o){ if(!(PR[o.id]>0)) out.push({o:o,queda:l[0]}); }); });
+  return out;
+}
+function quitarDuplicadas(){
+  var D=duplicadas(); if(!D.length) return;
+  if(!confirm(t('dupQ').replace('{n}',D.length))) return;
+  var b=db.batch(), ms=Date.now();
+  D.forEach(function(x){
+    var lin=(x.queda.lineas&&x.queda.lineas.length?x.queda.lineas:[x.queda.linea]); if(lin.indexOf(x.o.linea)<0) lin=lin.concat([x.o.linea]);
+    b.update(db.collection(COL).doc(x.o.id),{estado:'RECHAZADA',motivoRech:'Duplicada por línea (queda '+x.queda.num+')',cerradaMs:ms,historial:firebase.firestore.FieldValue.arrayUnion({ms:ms,por:yo(),acc:'RECHAZADA DUPLICADA',queda:x.queda.num})});
+    b.update(db.collection(COL).doc(x.queda.id),{lineas:lin});
+  });
+  b.commit().then(renumerar).catch(function(){ alert(t('errGuardar')); });
+}
+/* Liberar todas las que estén "Por liberar" (respeta la ruta: solo firma los pasos que te tocan) */
+function liberarTodas(){
+  var ruta=cfg.ruta||[], lst=ordenes.filter(function(o){ return o.estado==='POR_LIBERAR'; });
+  var mias=lst.filter(function(o){ var p=ruta[(o.firmas||[]).length]; return !p||!p.correo||String(p.correo).toLowerCase()===yo(); });
+  if(!mias.length) return;
+  if(!confirm(t('libTodasQ').replace('{n}',mias.length))) return;
+  mias.forEach(function(o){ liberar(o.id); });
+}
+/* ---------- Producido del MES P3 repartido entre las órdenes del mismo N° de parte (por prioridad) ---------- */
+function producidos(){
+  var out={}, porPn={};
+  ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; }).forEach(function(o){ (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
+  Object.keys(porPn).forEach(function(pn){
+    var lst=porPn[pn].slice().sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); });
+    var desde=lst.reduce(function(m,o){ var f=o.creadaFecha||'9999'; return f<m?f:m; },'9999');
+    var ids={}; lst.forEach(function(o){ ids[o.id]=1; out[o.id]=0; });
+    // 1) lo que el operador capturó eligiendo la orden en el MES P3 (ordenId) va directo a esa orden
+    regs.forEach(function(r){ if(r.ordenId && ids[r.ordenId] && up(r.parte)===pn) out[r.ordenId]+=Number(r.prod)||0; });
+    // 2) lo capturado sin orden se reparte por N° de parte, en orden de creación
+    var t0=lst.reduce(function(m,o){ return Math.min(m,o.creadaMs||Infinity); },Infinity);
+    var tot=regs.filter(function(r){ return !(r.ordenId && ids[r.ordenId]) && up(r.parte)===pn && msReg(r)>=t0; }).reduce(function(s,r){ return s+(Number(r.prod)||0); },0);
+    lst.forEach(function(o){
+      if(o.estado==='CERRADA'){ if(o.prodCierre!=null){ out[o.id]=o.prodCierre; return; } }
+      var cab=Math.max(0,(o.cant||0)-out[o.id]), q2=Math.min(tot,cab); out[o.id]+=q2; tot-=q2;
+    });
+    if(tot>0 && lst.length){ var ult=lst.filter(function(o){ return o.estado!=='CERRADA'; }).pop(); if(ult) out[ult.id]+=tot; } // de más: a la última abierta
+  });
+  // 3) Si ya hay pallet con etiqueta QR, ese material ya se produjo: se toma lo mayor entre capturado y etiquetado
+  var PQ=palPorOrden();
+  Object.keys(out).forEach(function(id){ var o=ordenes.filter(function(x){ return x.id===id; })[0]; if(o && o.estado==='CERRADA' && o.prodCierre!=null) return; out[id]=Math.max(out[id]||0,PQ[id]||0); });
+  return out;
+}
+// Hora de un registro del MES P3 (tsLocal); si no trae, se toma el fin de su día (nunca cuenta antes de la orden)
+function msReg(r){ var m=Date.parse(r.tsLocal||''); if(!isNaN(m)) return m; var d=Date.parse((r.fecha||'')+'T23:59:59'); return isNaN(d)?0:d; }
+/* Avisos de cambio de plan (solo avisan; tú decides). Por N° de parte: si lo que falta a las órdenes activas supera lo que pide el plan */
+function avisosPlan(REQ,PR){
+  var out={}, porPn={}, ENT=entregadoPorOrden();   // [r9] mismo criterio que el plan: lo que falta ENTREGAR
+  activas().forEach(function(o){ (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
+  Object.keys(porPn).forEach(function(pn){
+    var lst=porPn[pn], r=REQ[pn], ult=lst[lst.length-1];
+    var rem=lst.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(ENT[o.id]||0)); },0);
+    if(!plan||!plan.colas) return;
+    if(!r){ lst.forEach(function(o){ if(o.ackPlan!=='FUERA') out[o.id]={tipo:'fuera'}; }); return; }
+    if(r.pend>rem && ult.ackPlan!==r.pend && ult.estado==='LIBERADA'){ out[ult.id]={tipo:'subio',pide:r.pend,falta:rem,nueva:(ult.cant||0)+(r.pend-rem)}; return; }
+    if(r.pend<rem && ult.ackPlan!==r.pend){ var bajar=rem-r.pend, nueva=Math.max(PR[ult.id]||0,(ult.cant||0)-bajar); out[ult.id]={tipo:'bajo',pide:r.pend,falta:rem,nueva:nueva}; }
+  });
+  return out;
+}
+/* Pallets de Bundle impresos en P3 (Pallet Medio): ligados a mano (📎) o impresos después de crear la orden — misma regla que Envíos */
+var LIN_B={'B1':1,'B2':1,'PRE-KIT':1,'PRE KIT':1,'PRE':1};
+// [r9] Entregado en P4 por orden (pallet escaneado en el IMS P4): el plan del BOM Simulator solo descuenta lo que ya está en el IMS
+function entregadoPorOrden(){ var E={}; palPorOrden(E); return E; }
+function entregado(p){ return p.status==='RECEIVED' && up(p.recibidoEn)!=='P3'; }
+function palPorOrden(ENT){
+  var q={}, porPn={}, ligados={}, ligEnt={};
+  ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; }).forEach(function(o){ q[o.id]=0; (porPn[up(o.pn)]=porPn[up(o.pn)]||[]).push(o); });
+  pals.forEach(function(p){ if(p.ordenId && q[p.ordenId]!=null){ q[p.ordenId]+=Number(p.qty)||0; ligados[p.id]=1; if(entregado(p)) ligEnt[p.ordenId]=(ligEnt[p.ordenId]||0)+(Number(p.qty)||0); } });
+  Object.keys(porPn).forEach(function(pn){
+    var lst=porPn[pn].sort(function(a,b){ return (a.creadaMs||0)-(b.creadaMs||0); }), t0=lst[0].creadaMs||0, asig={};
+    pals.filter(function(p){ return !ligados[p.id] && up(p.parte)===pn && (p.horaMs||0)>=t0; }).sort(function(a,b){ return (a.horaMs||0)-(b.horaMs||0); }).forEach(function(p){
+      var cand=lst.filter(function(o){ return (o.creadaMs||0)<=(p.horaMs||0); });
+      var d=cand.filter(function(o){ return q[o.id]<(o.cant||0); })[0]||cand[cand.length-1]; q[d.id]+=Number(p.qty)||0; (asig[d.id]=asig[d.id]||[]).push(p);
+    });
+    pasarSobrante(lst,asig,function(o){ return q[o.id]; },function(de,a,p){ var x=Number(p.qty)||0; q[de.id]-=x; q[a.id]+=x; });
+    if(ENT) lst.forEach(function(o){ ENT[o.id]=(ligEnt[o.id]||0)+(asig[o.id]||[]).filter(entregado).reduce(function(s,p){ return s+(Number(p.qty)||0); },0); });
+  });
+  return q;
+}
+// [r8] Lo que sobra en una orden (pallets de más) pasa a una orden EXTRA posterior del mismo N° de parte con espacio.
+// Se mueven pallets completos, del más nuevo al más viejo, mientras la orden de origen siga cubierta.
+// Misma regla en Envíos Bundle P3 (envios-bundle.html).
+function pasarSobrante(lst,asig,cantDe,mover){
+  lst.forEach(function(o){
+    if(o.estado==='CERRADA') return;
+    var ps=(asig[o.id]||[]).slice().sort(function(a,b){ return (b.horaMs||0)-(a.horaMs||0); });
+    ps.forEach(function(p){
+      var x=Number(p.qty)||0; if(cantDe(o)-x<(o.cant||0)) return;
+      var dst=lst.filter(function(e){ return e.extra && e.id!==o.id && e.estado!=='CERRADA' && (e.creadaMs||0)>(o.creadaMs||0) && cantDe(e)<(e.cant||0); })[0];
+      if(!dst) return;
+      mover(o,dst,p); asig[o.id]=(asig[o.id]||[]).filter(function(y){ return y!==p; }); (asig[dst.id]=asig[dst.id]||[]).push(p);
+    });
+  });
+}
+function estadoVista(o,prod){
+  if(o.estado==='LIBERADA'){ if(prod>=(o.cant||0)&&o.cant>0) return 'COMPLETA'; if(prod>0) return 'EN_PROCESO'; }
+  return o.estado;
+}
+function activas(){ return ordenes.filter(function(o){ return o.estado==='POR_LIBERAR'||o.estado==='LIBERADA'; }).sort(function(a,b){ return (a.prioridad||999)-(b.prioridad||999); }); }
+
+/* ---------- Pantalla ---------- */
+function langsHtml(){ return ['es','en','ko'].map(function(l){ return '<button class="'+(l===lang?'on':'')+'" onclick="cambiarIdioma(\''+l+'\')"><img src="https://flagcdn.com/w40/'+{es:'mx',en:'us',ko:'kr'}[l]+'.png" alt="'+l+'"></button>'; }).join(''); }
+function cambiarIdioma(l){ lang=l; try{localStorage.setItem('pisoLang',l);}catch(e){} if(firebase.auth().currentUser) pintar(); else mostrarLogin(); }
+function cabecera(){
+  document.documentElement.lang=lang; document.title=t('title');
+  document.getElementById('tTitle').innerHTML=esc(t('title'))+' <span style="font-size:12px;color:var(--accent);border:1px solid rgba(77,166,255,.4);border-radius:10px;padding:2px 8px;vertical-align:middle">'+VERSION+'</span>';
+  document.getElementById('tSub').textContent=t('sub');
+  document.getElementById('lnkPiso').textContent=t('piso');
+  document.getElementById('langs').innerHTML=langsHtml();
+}
+function pintar(){
+  if(!firebase.auth().currentUser) return;
+  try{ procesarPlanNuevo(); }catch(e){ console.warn('[Plan nuevo]',e); }
+  cabecera();
+  var app=document.getElementById('app');
+  var REQ=requeridos(), PR=producidos();
+  // Requeridos sin orden: lo que pide el plan − lo que les falta a las órdenes activas de ese N° de parte
+  var sinOrden=filasSinOrden().map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:f.lineas,fecha:f.fecha},falta:f.cant,linea:f.linea}; });
+
+  var AV=avisosPlan(REQ,PR), nAv=Object.keys(AV).length;
+  var tReq=Object.keys(REQ).reduce(function(s,k){ return s+REQ[k].pend; },0);
+  var act=activas(), tLib=act.filter(function(o){ return o.estado==='LIBERADA'; }).reduce(function(s,o){ return s+(o.cant||0); },0);
+  var tProd=act.reduce(function(s,o){ return s+Math.min(PR[o.id]||0,o.cant||0); },0);
+  var tFal=act.reduce(function(s,o){ return s+Math.max(0,(o.cant||0)-(PR[o.id]||0)); },0);
+
+  var h='<div class="bar">'+
+    ['abiertas','cerradas','todas'].map(function(f){ return '<button class="btn'+(filtroEst===f?' on':'')+'" onclick="setEst(\''+f+'\')">'+t(f)+'</button>'; }).join('')+
+    '<span style="width:10px"></span><button class="btn'+(!filtroLin?' on':'')+'" onclick="setLin(\'\')">'+t('lineas')+'</button>'+
+    MAQS.map(function(m){ return '<button class="btn'+(filtroLin===m?' on':'')+'" onclick="setLin(\''+m+'\')">'+ml(m)+'</button>'; }).join('')+
+    '<span class="sp"></span><button class="btn am" onclick="nuevaOrden(null)">'+t('manual')+'</button><button class="btn" onclick="hojaAbiertas()">'+t('imprimirAb')+'</button><button class="btn" onclick="exportarExcel()">'+t('excel')+'</button><button class="btn" onclick="editarRuta()">'+t('ruta')+'</button><button class="btn sm" onclick="firebase.auth().signOut()">'+t('salir')+'</button></div>';
+  h+='<div class="kpis">'+kp(t('kReq'),n(tReq))+kp(t('kLib'),n(tLib),'var(--accent)')+kp(t('kProd'),n(tProd),'var(--green)')+kp(t('kFalta'),n(tFal),tFal?'var(--red)':'var(--green)')+'</div>';
+
+  var SO=filasSinOrden(), porLib=ordenes.filter(function(o){ return o.estado==='POR_LIBERAR'; }).length;
+  if(SO.length && firmaSO(SO)!==revisado){
+    h+='<div class="req" style="border-color:var(--accent);background:rgba(77,166,255,.10)"><h3 style="color:var(--accent)">📋 '+t('genTit').replace('{f}',fHora(pubPlan())).replace('{n}',SO.length)+'</h3><div class="s" style="margin-bottom:8px">'+t('genSub')+'</div>'+
+      '<button class="btn ok" id="btnGen" onclick="generarTodas()">'+t('genOk').replace('{n}',SO.length)+'</button> <button class="btn" onclick="revisar()">'+t('genRev')+'</button></div>';
+  }
+  var DUP=duplicadas();
+  if(DUP.length) h+='<div class="req" style="border-color:var(--red);background:rgba(255,77,77,.08)"><h3 style="color:var(--red)">'+t('dupTit').replace('{n}',DUP.length)+'</h3><div class="s" style="margin-bottom:8px">'+t('dupSub')+'</div><button class="btn no" onclick="quitarDuplicadas()">'+t('dupBtn').replace('{n}',DUP.length)+'</button></div>';
+  if(avisoPlanNuevo) h+='<div class="req" style="border-color:var(--green);background:rgba(0,230,118,.08)"><h3 style="color:var(--green);margin:0">'+esc(avisoPlanNuevo)+'</h3></div>';
+  var RC=porRecalcular(); if(RC.length) h+='<div style="margin:-4px 0 10px"><button class="btn am" onclick="recalcularPlanNuevo()">'+t('recBtn').replace('{n}',RC.length)+'</button> <span class="s">'+t('recSub')+'</span></div>';
+  if(porLib) h+='<div style="margin:-4px 0 10px"><button class="btn ok" onclick="liberarTodas()">'+t('libTodas').replace('{n}',porLib)+'</button></div>';
+  if(nAv) h+='<div class="req" style="border-color:var(--orange);background:rgba(255,184,77,.08)"><h3 style="color:var(--orange);margin:0">'+t('plBanner').replace('{n}',nAv)+'</h3></div>';
+  if(!plan||!plan.colas) h+='<div class="msg" style="margin-bottom:12px">'+t('sinPlan')+'</div>';
+  else if(sinOrden.length){
+    h+='<div class="req" id="reqBox"><h3>'+t('reqTit')+'</h3>'+sinOrden.map(function(x){
+      var r=x.r;
+      return '<div class="rq"><span class="pn">'+esc(r.pn)+'</span><span>'+esc(r.modelos.slice(0,3).join(', '))+'</span><span class="s">'+t('falta')+' <b style="color:var(--text)">'+n(x.falta)+'</b> · '+t('sug')+' <b>'+esc(r.lineas.map(ml).join(' / '))+'</b> · '+t('envio')+' '+fCorta(r.fecha)+'</span>'+
+        '<button class="btn sm am" onclick="nuevaOrden(\''+esc(r.pn)+'\','+x.falta+',\''+x.linea+'\')">'+t('crear')+'</button></div>';
+    }).join('')+'</div>';
+  } else h+='<div class="s" style="margin-bottom:10px;color:var(--green)">'+t('reqNada')+'</div>';
+
+  var lista=ordenes.filter(function(o){
+    if(filtroLin && o.linea!==filtroLin) return false;
+    var ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA');
+    return filtroEst==='todas'||(filtroEst==='abiertas'?ab:!ab);
+  }).sort(function(a,b){
+    var aa=(a.estado==='POR_LIBERAR'||a.estado==='LIBERADA'), bb=(b.estado==='POR_LIBERAR'||b.estado==='LIBERADA');
+    if(aa!==bb) return aa?-1:1;
+    return aa?((a.prioridad||999)-(b.prioridad||999)):((b.cerradaMs||b.creadaMs||0)-(a.cerradaMs||a.creadaMs||0));
+  });
+  if(!lista.length){ app.innerHTML=h+'<div class="msg">'+t('vacio')+'</div>'; return; }
+  var ruta=cfg.ruta||[];
+  h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cPrio')+'</th><th>'+t('cNum')+'</th><th>'+t('cCod')+'</th><th>'+t('cLin')+'</th><th class="r">'+t('cPlan')+'</th><th class="r">'+t('cProd')+'</th><th>'+t('cComp')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
+  h+=lista.map(function(o){
+    var prod=PR[o.id]||0, ev=estadoVista(o,prod), ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA');
+    var r=REQ[up(o.pn)], pct=o.cant?Math.min(100,Math.round(prod*100/o.cant)):0;
+    var comp=r&&r.materiales&&r.materiales.length?r.materiales.map(function(x){ var c=x.e==='ok'?'c-ok':(x.e==='parcial'?'c-par':'c-no'); return '<span class="chip '+c+'" title="'+esc(x.pn||'')+'">'+esc(matLabel(x.k))+(x.e==='ok'?' ✓':' '+n(x.disp)+'/'+n(x.req))+'</span>'; }).join(''):'<span class="s">'+(ab&&!r?t('noPlan'):t('sinComp'))+'</span>';
+    var paso='';
+    if(o.estado==='POR_LIBERAR' && ruta.length){ var i=(o.firmas||[]).length, st=ruta[i]||{}; paso='<div class="s">'+t('pasoDe').replace('{a}',i+1).replace('{b}',ruta.length)+' · '+t('leToca')+': <b>'+esc(st.nombre||st.correo||'—')+'</b></div>'; }
+    var firmas=(o.firmas||[]).map(function(f){ return '<div class="s">✓ '+t('firmo')+': '+esc(f.nombre||f.por)+' · '+fHora(f.ms)+'</div>'; }).join('');
+    var acts='';
+    if(o.estado==='POR_LIBERAR') acts='<button class="btn sm ok" onclick="liberar(\''+o.id+'\')">'+t('liberar')+'</button><button class="btn sm no" onclick="rechazar(\''+o.id+'\')">'+t('rechazar')+'</button><button class="btn sm" onclick="editarOrden(\''+o.id+'\')">'+t('editar')+'</button>';
+    else if(o.estado==='LIBERADA') acts='<button class="btn sm" onclick="cerrarOrden(\''+o.id+'\')">'+t('cerrar')+'</button>';
+    else acts='<button class="btn sm" onclick="reabrir(\''+o.id+'\')">'+t('reabrir')+'</button>';
+    acts+='<button class="btn sm" onclick="hojaDe([\''+o.id+'\'])">'+t('vista')+'</button>';
+    return '<tr><td style="white-space:nowrap">'+(ab?'<span class="prio">#'+(o.prioridad||'—')+'</span><br><button class="arr" onclick="mover(\''+o.id+'\',-1)">▲</button><button class="arr" onclick="mover(\''+o.id+'\',1)">▼</button>':'<span class="s">—</span>')+'</td>'+
+      '<td><div class="num">'+esc(o.num)+'</div><div>'+tagPlan(o)+'</div><div class="s">'+t('creada')+' '+fHora(o.creadaMs)+'</div>'+(o.manual?'<span class="tag t-man">'+t('manualTag')+'</span><div class="s">'+t('motivo')+': '+esc(o.motivo||'')+'</div>':'')+'</td>'+
+      '<td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div></td>'+
+      '<td><b>'+esc(ml(o.linea))+'</b>'+((o.lineas||[]).length>1?'<div class="s">'+esc(o.lineas.map(ml).join(' / '))+'</div>':'')+'<div class="s">'+fCorta(o.entrega)+'</div></td>'+
+      '<td class="r"><b>'+n(o.cant)+'</b></td>'+
+      '<td class="r">'+n(prod)+'<div class="s">'+t('falta')+' '+n(Math.max(0,(o.cant||0)-prod))+'</div><div class="pbar"><div style="width:'+pct+'%"></div></div></td>'+
+      '<td style="max-width:320px">'+comp+'</td>'+
+      '<td><span class="est e-'+ev+'">'+t('E_'+ev)+'</span>'+(function(a){ if(!a) return ''; if(a.tipo==='fuera') return '<div class="warn">'+t('plFuera')+'</div><div class="acts"><button class="btn sm" onclick="cerrarOrden(\''+o.id+'\')">'+t('plCerrar')+'</button><button class="btn sm" onclick="ackPlan(\''+o.id+'\',\'FUERA\')">'+t('plDejar')+'</button></div>';
+      if(a.tipo==='subio') return '<div class="warn">'+t('plSube').replace('{p}',n(a.pide)).replace('{f}',n(a.falta))+'</div><div class="acts"><button class="btn sm am" onclick="ajustarPlan(\''+o.id+'\','+a.nueva+','+a.pide+')">'+t('plAjustar').replace('{q}',n(a.nueva))+'</button><button class="btn sm" onclick="ackPlan(\''+o.id+'\','+a.pide+')">'+t('plDejar')+'</button></div>';
+      return '<div class="warn">'+t('plBajo').replace('{p}',n(a.pide)).replace('{f}',n(a.falta))+'</div><div class="acts"><button class="btn sm am" onclick="ajustarPlan(\''+o.id+'\','+a.nueva+','+a.pide+')">'+t('plAjustar').replace('{q}',n(a.nueva))+'</button><button class="btn sm" onclick="ackPlan(\''+o.id+'\','+a.pide+')">'+t('plDejar')+'</button></div>'; })(AV[o.id])+paso+firmas+(o.motivoRech?'<div class="warn">'+t('motivo')+': '+esc(o.motivoRech)+'</div>':'')+(o.motivoCierre?'<div class="s">'+t('motivo')+': '+esc(o.motivoCierre)+'</div>':'')+'<div class="acts">'+acts+'</div></td></tr>';
+  }).join('')+'</tbody></table></div>';
+  app.innerHTML=h;
+}
+function kp(l,v,c){ return '<div class="kpi"><div class="l">'+esc(l)+'</div><div class="v"'+(c?' style="color:'+c+'"':'')+'>'+v+'</div></div>'; }
+function setEst(f){ filtroEst=f; pintar(); }
+function setLin(m){ filtroLin=m; pintar(); }
+
+/* ---------- Modal genérico ---------- */
+function modal(html){ document.getElementById('mdlBox').innerHTML=html; document.getElementById('mdl').classList.remove('hide'); }
+function cerrarModal(){ document.getElementById('mdl').classList.add('hide'); }
+function err(m){ var e=document.getElementById('mErr'); if(e) e.textContent=m||''; }
+
+/* ---------- Crear / editar orden ---------- */
+function formOrden(titulo,o,manual){
+  modal('<div style="font-weight:800;font-size:17px">'+esc(titulo)+'</div>'+
+    '<label>'+t('fPn')+'<input id="fPn" maxlength="11" value="'+esc(o.pn||'')+'"'+(o.pn&&!manual?' readonly':'')+'></label>'+
+    '<label>'+t('fMod')+'<input id="fMod" value="'+esc((o.modelos||[]).join(', '))+'"></label>'+
+    '<label>'+t('fLin')+'<select id="fLin"><option value="">—</option>'+MAQS.map(function(m){ return '<option value="'+m+'"'+(o.linea===m?' selected':'')+'>'+ml(m)+'</option>'; }).join('')+'</select></label>'+
+    '<label>'+t('fCant')+'<input id="fCant" type="number" min="1" step="1" value="'+(o.cant||'')+'"></label>'+
+    '<label>'+t('fEnt')+'<input id="fEnt" type="date" value="'+esc(o.entrega||'')+'"></label>'+
+    (manual?'<label>'+t('fMot')+'<textarea id="fMot" rows="2">'+esc(o.motivo||'')+'</textarea></label>':'')+
+    '<div class="err" id="mErr"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn ok" id="fOk">'+t('guardar')+'</button><button class="btn" onclick="cerrarModal()">'+t('cancelar')+'</button></div>');
+  return function(){
+    var pn=up(document.getElementById('fPn').value), lin=document.getElementById('fLin').value, q=Math.round(Number(document.getElementById('fCant').value)||0);
+    if(pn.length!==11||pn.indexOf('-')<0){ err(t('errPn')); return null; }
+    if(!lin){ err(t('errLin')); return null; }
+    if(q<=0){ err(t('errCant')); return null; }
+    var mot=manual?document.getElementById('fMot').value.trim():'';
+    if(manual && !mot){ err(t('errMot')); return null; }
+    return {pn:pn,modelos:document.getElementById('fMod').value.split(',').map(function(s){ return s.trim(); }).filter(Boolean),linea:lin,cant:q,entrega:document.getElementById('fEnt').value||'',motivo:mot};
+  };
+}
+function nuevaOrden(pn,falta,lin){
+  var REQ=requeridos(), r=pn?REQ[up(pn)]:null, manual=!r;
+  var o=r?{pn:r.pn,modelos:r.modelos,linea:lin||r.lineas[0]||'',cant:falta,entrega:r.fecha}:{};
+  var leer=formOrden(t('nuevaT'),o,manual);
+  document.getElementById('fOk').onclick=function(){
+    var d=leer(); if(!d) return;
+    var ya=activas().filter(function(x){ return up(x.pn)===d.pn; })[0];
+    if(ya){ err(t('dupYa').replace('{n}',ya.num).replace('{q}',n(ya.cant))); return; }
+    this.disabled=true; var b=this;
+    var fecha=new Date(), clave=String(fecha.getFullYear()).slice(2)+String(fecha.getMonth()+1).padStart(2,'0')+String(fecha.getDate()).padStart(2,'0');
+    var prio=activas().reduce(function(m,x){ return Math.max(m,x.prioridad||0); },0)+1;
+    db.runTransaction(function(tx){
+      return tx.get(CFG).then(function(s){
+        var c=(s.exists&&s.data().consecutivo)||{}, k=(c[clave]||0)+1, upd={}; upd['consecutivo.'+clave]=k;
+        if(s.exists) tx.update(CFG,upd); else { var nw={ruta:[],consecutivo:{}}; nw.consecutivo[clave]=k; tx.set(CFG,nw); }
+        var ref=db.collection(COL).doc();
+        tx.set(ref,{num:'BD'+clave+'-'+String(k).padStart(2,'0'),pn:d.pn,modelos:d.modelos,linea:d.linea,cant:d.cant,entrega:d.entrega,manual:manual,motivo:d.motivo,
+          prioridad:prio,estado:'POR_LIBERAR',firmas:[],creadaMs:Date.now(),creadaFecha:hoyISO(),creadaPor:yo(),
+          historial:[{ms:Date.now(),por:yo(),acc:'CREADA'}]});
+      });
+    }).then(cerrarModal).catch(function(e){ console.warn(e); b.disabled=false; err(t('errGuardar')); });
+  };
+}
+function editarOrden(id){
+  var o=ordenes.filter(function(x){ return x.id===id; })[0]; if(!o) return;
+  var leer=formOrden(t('editT'),o,!!o.manual);
+  document.getElementById('fOk').onclick=function(){
+    var d=leer(); if(!d) return;
+    db.collection(COL).doc(id).update({modelos:d.modelos,linea:d.linea,cant:d.cant,entrega:d.entrega,motivo:o.manual?d.motivo:(o.motivo||''),
+      historial:firebase.firestore.FieldValue.arrayUnion({ms:Date.now(),por:yo(),acc:'EDITADA',cant:d.cant,linea:d.linea})})
+      .then(cerrarModal).catch(function(){ err(t('errGuardar')); });
+  };
+}
+
+/* ---------- Liberar con ruta (vacía = libera quien esté conectado) ---------- */
+function liberar(id){
+  var o=ordenes.filter(function(x){ return x.id===id; })[0]; if(!o) return;
+  var ruta=cfg.ruta||[], i=(o.firmas||[]).length, paso=ruta[i];
+  if(paso && paso.correo && String(paso.correo).toLowerCase()!==yo()){ alert(t('noTurno').replace('{c}',paso.nombre||paso.correo)); return; }
+  var firma={ms:Date.now(),por:yo(),nombre:paso?(paso.nombre||yo()):yo(),paso:i+1};
+  var fin=!ruta.length||(i+1>=ruta.length);
+  var upd={firmas:firebase.firestore.FieldValue.arrayUnion(firma),historial:firebase.firestore.FieldValue.arrayUnion({ms:firma.ms,por:yo(),acc:fin?'LIBERADA':'FIRMA '+(i+1)})};
+  if(fin){ upd.estado='LIBERADA'; upd.liberadaMs=firma.ms; upd.liberadaPor=yo(); }
+  db.collection(COL).doc(id).update(upd).catch(function(){ alert(t('errGuardar')); });
+}
+function rechazar(id){
+  modal('<div style="font-weight:800;font-size:17px">'+t('rechT')+'</div><label>'+t('rechMot')+'<textarea id="mMot" rows="3"></textarea></label><div class="err" id="mErr"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn no" id="mOk">'+t('rechazar')+'</button><button class="btn" onclick="cerrarModal()">'+t('cancelar')+'</button></div>');
+  document.getElementById('mOk').onclick=function(){
+    var m=document.getElementById('mMot').value.trim(); if(!m){ err(t('errMot')); return; }
+    db.collection(COL).doc(id).update({estado:'RECHAZADA',motivoRech:m,cerradaMs:Date.now(),historial:firebase.firestore.FieldValue.arrayUnion({ms:Date.now(),por:yo(),acc:'RECHAZADA',motivo:m})}).then(function(){ cerrarModal(); renumerar(); }).catch(function(){ err(t('errGuardar')); });
+  };
+}
+function cerrarOrden(id){
+  var o=ordenes.filter(function(x){ return x.id===id; })[0]; if(!o) return;
+  var prod=producidos()[id]||0, incompleta=prod<(o.cant||0);
+  modal('<div style="font-weight:800;font-size:17px">'+t('cerrarT')+' '+esc(o.num)+'</div><div class="s" style="margin-top:6px">'+t('cerrarS').replace('{p}',n(prod)).replace('{q}',n(o.cant))+'</div>'+
+    (incompleta?'<label>'+t('cerrarMot')+'<textarea id="mMot" rows="2"></textarea></label>':'')+'<div class="err" id="mErr"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn ok" id="mOk">'+t('cerrar')+'</button><button class="btn" onclick="cerrarModal()">'+t('cancelar')+'</button></div>');
+  document.getElementById('mOk').onclick=function(){
+    var m=incompleta?document.getElementById('mMot').value.trim():''; if(incompleta && !m){ err(t('errMot')); return; }
+    db.collection(COL).doc(id).update({estado:'CERRADA',prodCierre:prod,motivoCierre:m,cerradaMs:Date.now(),cerradaPor:yo(),historial:firebase.firestore.FieldValue.arrayUnion({ms:Date.now(),por:yo(),acc:'CERRADA',prod:prod,motivo:m})}).then(function(){ cerrarModal(); renumerar(); }).catch(function(){ err(t('errGuardar')); });
+  };
+}
+function reabrir(id){
+  var o=ordenes.filter(function(x){ return x.id===id; })[0]; if(!o) return;
+  var prio=activas().reduce(function(m,x){ return Math.max(m,x.prioridad||0); },0)+1;
+  var vuelta=(o.liberadaMs&&o.estado==='CERRADA')?'LIBERADA':'POR_LIBERAR';
+  db.collection(COL).doc(id).update({estado:vuelta,prioridad:prio,firmas:vuelta==='POR_LIBERAR'?[]:(o.firmas||[]),motivoRech:'',motivoCierre:'',prodCierre:firebase.firestore.FieldValue.delete(),
+    historial:firebase.firestore.FieldValue.arrayUnion({ms:Date.now(),por:yo(),acc:'REABIERTA'})}).catch(function(){ alert(t('errGuardar')); });
+}
+/* ---------- Decisiones sobre avisos del plan (quedan en el historial) ---------- */
+function ajustarPlan(id,q,pide){
+  db.collection(COL).doc(id).update({cant:q,ackPlan:pide,historial:firebase.firestore.FieldValue.arrayUnion({ms:Date.now(),por:yo(),acc:'AJUSTE PLAN',cant:q,planPide:pide})}).catch(function(){ alert(t('errGuardar')); });
+}
+function ackPlan(id,v){
+  db.collection(COL).doc(id).update({ackPlan:v,historial:firebase.firestore.FieldValue.arrayUnion({ms:Date.now(),por:yo(),acc:'PLAN: DEJAR ASI',planPide:v})}).catch(function(){ alert(t('errGuardar')); });
+}
+/* ---------- Prioridad ▲▼ (un lugar a la vez, con confirmación) ---------- */
+function mover(id,d){
+  var a=activas(), i=a.findIndex(function(o){ return o.id===id; }), j=i+d;
+  if(i<0||j<0||j>=a.length) return;
+  if(!confirm(t('confMover').replace('{n}',a[i].num).replace('{p}',j+1))) return;
+  var x=a[i]; a[i]=a[j]; a[j]=x; guardarOrden(a);
+}
+function renumerar(){ guardarOrden(activas()); }
+function guardarOrden(a){
+  var b=db.batch(), cambios=0;
+  a.forEach(function(o,k){ if(o.prioridad!==k+1){ b.update(db.collection(COL).doc(o.id),{prioridad:k+1}); cambios++; } });
+  if(cambios) b.commit().catch(function(){ alert(t('errGuardar')); });
+}
+
+/* ---------- Ruta de aprobación (lista para usarse) ---------- */
+function editarRuta(){
+  var admin=cfg.rutaAdmin||'';
+  if(admin && admin!==yo()){ alert(t('rutaSolo').replace('{c}',admin)); return; }
+  var pasos=(cfg.ruta||[]).map(function(p){ return {nombre:p.nombre||'',correo:p.correo||''}; });
+  var dibujar=function(){
+    modal('<div style="font-weight:800;font-size:17px">'+t('rutaT')+'</div><div class="s" style="margin:6px 0">'+t('rutaS')+'</div>'+
+      pasos.map(function(p,i){ return '<div style="display:flex;gap:6px;align-items:flex-end;margin-top:6px"><b style="width:22px">'+(i+1)+'</b><label style="flex:1;margin:0">'+t('rutaNom')+'<input data-i="'+i+'" data-f="nombre" value="'+esc(p.nombre)+'"></label><label style="flex:1.3;margin:0">'+t('rutaCor')+'<input data-i="'+i+'" data-f="correo" type="email" value="'+esc(p.correo)+'"></label><button class="btn sm no" data-q="'+i+'">'+t('rutaQuitar')+'</button></div>'; }).join('')+
+      '<button class="btn sm" id="rAdd" style="margin-top:10px">'+t('rutaAdd')+'</button><div class="err" id="mErr"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn ok" id="rOk">'+t('guardar')+'</button><button class="btn" onclick="cerrarModal()">'+t('cancelar')+'</button></div>');
+    var leer=function(){ document.querySelectorAll('#mdlBox input[data-i]').forEach(function(x){ pasos[+x.dataset.i][x.dataset.f]=x.value.trim(); }); };
+    document.getElementById('rAdd').onclick=function(){ leer(); pasos.push({nombre:'',correo:''}); dibujar(); };
+    document.querySelectorAll('#mdlBox button[data-q]').forEach(function(b){ b.onclick=function(){ leer(); pasos.splice(+b.dataset.q,1); dibujar(); }; });
+    document.getElementById('rOk').onclick=function(){
+      leer(); var ok=pasos.filter(function(p){ return p.correo; }).map(function(p){ return {nombre:p.nombre,correo:p.correo.toLowerCase()}; });
+      CFG.set({ruta:ok,rutaAdmin:admin||yo(),rutaEn:new Date().toISOString()},{merge:true}).then(cerrarModal).catch(function(){ err(t('errGuardar')); });
+    };
+  };
+  dibujar();
+}
+
+/* ---------- Hoja impresa (blanco y negro) ---------- */
+function hojaHtml(o){
+  var REQ=requeridos(), r=REQ[up(o.pn)], mats=(r&&r.materiales)||[], prod=producidos()[o.id]||0;
+  var firm=(o.firmas||[]).map(function(f){ return esc(f.nombre||f.por)+' · '+fHora(f.ms); }).join('<br>');
+  return '<div class="hj"><div class="hh"><div><h2>'+t('hojaT')+'</h2><div>'+t('hFecha')+': '+fHora(o.creadaMs)+(o.manual?' · '+t('manualTag')+': '+esc(o.motivo||''):'')+'</div></div><div style="text-align:right"><div class="big">'+esc(o.num)+'</div><div>'+t('hPrio')+' <b class="big">#'+(o.prioridad||'—')+'</b></div></div></div>'+
+    '<table><tr><th>'+t('hCod')+'</th><th>'+t('hMod')+'</th><th>'+t('hLin')+'</th><th>'+t('hEnt')+'</th><th>'+t('hCant')+'</th></tr>'+
+    '<tr><td class="big">'+esc(o.pn)+'</td><td>'+esc((o.modelos||[]).join(', '))+'</td><td class="big">'+esc(ml(o.linea))+'</td><td>'+fCorta(o.entrega)+'</td><td class="big">'+n(o.cant)+'</td></tr></table>'+
+    '<b>'+t('hComp')+'</b><table><tr><th>'+t('hMat')+'</th><th>'+t('hPn')+'</th><th>'+t('hReq')+'</th><th>'+t('hSur')+'</th><th>'+t('hRec')+'</th></tr>'+
+    (mats.length?mats.map(function(x){ return '<tr><td>'+esc(matLabel(x.k))+'</td><td><b>'+esc(x.pn||'—')+'</b></td><td>'+n(o.cant)+'</td><td></td><td></td></tr>'; }).join(''):'<tr><td colspan="5">'+t('sinComp')+'</td></tr>')+'</table>'+
+    '<table class="firm"><tr><th>'+t('hLibero')+'</th><th>'+t('hAlmacen')+'</th><th>'+t('hLider')+'</th><th>'+t('hCalidad')+'</th></tr><tr><td>'+firm+'</td><td></td><td></td><td></td></tr></table>'+
+    '<table><tr><th style="width:60%">'+t('hNotas')+'</th><th>'+t('hProd')+'</th></tr><tr><td style="height:46px"></td><td>'+(prod?n(prod):'')+'</td></tr></table>'+
+    '<div class="talon"><b>'+t('hTalon')+'</b> · '+esc(o.num)+' · '+esc(o.pn)+' · '+esc(ml(o.linea))+' · '+t('hCant')+': <b>'+n(o.cant)+'</b>'+
+    '<table><tr><th>'+t('hFecha')+'</th><th>'+t('hTurno')+'</th><th>'+t('hProd')+'</th><th>'+t('hFirma')+'</th></tr><tr><td style="height:30px"></td><td></td><td></td><td></td></tr><tr><td style="height:30px"></td><td></td><td></td><td></td></tr></table></div></div>';
+}
+function hojaDe(ids){
+  var l=ids.map(function(id){ return ordenes.filter(function(x){ return x.id===id; })[0]; }).filter(Boolean); if(!l.length) return;
+  document.getElementById('hoja').innerHTML=l.map(hojaHtml).join('');
+  document.getElementById('hbT').textContent=t('hojaVista'); document.getElementById('hbImp').textContent=t('imp'); document.getElementById('hbCer').textContent=t('cer');
+  document.body.classList.add('vista'); window.scrollTo(0,0);
+}
+function hojaAbiertas(){ hojaDe(activas().filter(function(o){ return !filtroLin||o.linea===filtroLin; }).map(function(o){ return o.id; })); }
+function cerrarHoja(){ document.body.classList.remove('vista'); }
+
+/* ---------- Excel ---------- */
+function exportarExcel(){
+  if(typeof XLSX==='undefined') return;
+  var PR=producidos(), REQ=requeridos();
+  var head=[t('cPrio'),t('cNum'),t('hCod'),t('hMod'),t('hLin'),t('hEnt'),t('cPlan'),t('cProd'),t('falta'),t('cEst'),t('motivo'),t('hComp'),t('creada')];
+  var rows=ordenes.slice().sort(function(a,b){ var aa=(a.estado==='POR_LIBERAR'||a.estado==='LIBERADA'), bb=(b.estado==='POR_LIBERAR'||b.estado==='LIBERADA'); if(aa!==bb) return aa?-1:1; return (a.prioridad||999)-(b.prioridad||999); }).map(function(o){
+    var p=PR[o.id]||0, ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA'), r=REQ[up(o.pn)];
+    return [ab?o.prioridad:'',o.num+'\n'+t('planTag')+' '+planTxt(o.planArchivo,o.planCargadoEn,o.planPub||o.creadaMs)+(o.extra?' · + '+t('extraTag'):''),o.pn,(o.modelos||[]).join(', '),ml(o.linea),fCorta(o.entrega),o.cant||0,p,Math.max(0,(o.cant||0)-p),t('E_'+estadoVista(o,p)),o.motivo||o.motivoRech||o.motivoCierre||'',
+      r?(r.materiales||[]).map(function(x){ return matLabel(x.k)+' '+(x.pn||'')+' '+(x.e==='ok'?'✓':n(x.disp)+'/'+n(x.req)); }).join(' · '):'',fHora(o.creadaMs)];
+  });
+  var ws=XLSX.utils.aoa_to_sheet([[t('title')],[new Date().toLocaleString(t('loc'))],[],head].concat(rows));
+  var br={top:{style:'thin',color:{rgb:'BBBBBB'}},bottom:{style:'thin',color:{rgb:'BBBBBB'}},left:{style:'thin',color:{rgb:'BBBBBB'}},right:{style:'thin',color:{rgb:'BBBBBB'}}};
+  ws.A1.s={font:{bold:true,sz:15}};
+  head.forEach(function(_,c){ var a=XLSX.utils.encode_cell({r:3,c:c}); ws[a].s={font:{bold:true},fill:{fgColor:{rgb:'EEEEEE'}},border:br,alignment:{horizontal:'center',wrapText:true}}; });
+  rows.forEach(function(rw,i){ rw.forEach(function(_,c){ var a=XLSX.utils.encode_cell({r:4+i,c:c}); if(!ws[a]) ws[a]={t:'s',v:''}; ws[a].s={border:br,alignment:{wrapText:c===11,vertical:'top'},font:{bold:c===1||c===2},numFmt:(c>=6&&c<=8)?'#,##0':undefined}; }); });
+  ws['!cols']=[6,14,14,28,9,10,10,11,10,13,30,60,18].map(function(w){ return {wch:w}; });
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Ordenes Bundle P3');
+  XLSX.writeFile(wb,'Ordenes_Bundle_P3_'+hoyISO()+'.xlsx');
+}
+
+/* ---------- Login (con restablecer contraseña) ---------- */
+function mostrarLogin(){
+  cabecera();
+  document.getElementById('app').innerHTML='<div class="login"><b>'+t('login')+'</b><input id="lgE" type="email" placeholder="'+t('correo')+'"><input id="lgP" type="password" placeholder="'+t('pass')+'"><button id="lgB">'+t('entrar')+'</button><div class="err" id="lgErr"></div><a id="lgF">'+t('forgot')+'</a></div>';
+  document.getElementById('lgB').onclick=function(){ firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value).catch(function(){ document.getElementById('lgErr').textContent=t('errLogin'); }); };
+  document.getElementById('lgF').onclick=function(){
+    modal('<div style="font-weight:800;font-size:17px">'+t('rstT')+'</div><div class="s" style="margin:6px 0">'+t('rstS')+'</div><input id="rE" type="email" placeholder="'+t('correo')+'" value="'+esc(document.getElementById('lgE').value)+'"><div class="err" id="mErr"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn ok" id="rB">'+t('rstB')+'</button><button class="btn" onclick="cerrarModal()">'+t('cancelar')+'</button></div>');
+    document.getElementById('rB').onclick=function(){ var e=document.getElementById('rE').value.trim(), m=document.getElementById('mErr'); if(!e){ m.textContent=t('rstErr'); return; }
+      firebase.auth().sendPasswordResetEmail(e).then(function(){ m.style.color='var(--green)'; m.textContent=t('rstOk'); }).catch(function(){ m.style.color='var(--red)'; m.textContent=t('rstErr'); }); };
+  };
+}
+
+/* ---------- Datos en vivo ---------- */
+function escucharRegs(){
+  // Solo los registros del MES P3 desde la orden abierta más vieja (no lee todo el historial)
+  var desde=ordenes.filter(function(o){ return o.estado!=='RECHAZADA' && o.estado!=='CERRADA'; }).reduce(function(m,o){ var f=o.creadaFecha||hoyISO(); return f<m?f:m; },hoyISO());
+  if(desde===regsDesde && unsubRegs) return; regsDesde=desde;
+  if(unsubRegs) unsubRegs();
+  LISTO.regs=0; LISTO.pals=0;   // [r8] se vuelven a cargar: el plan nuevo espera a tener los datos completos
+  unsubRegs=db.collection('registros_p3').where('fecha','>=',desde).onSnapshot(function(s){ regs=s.docs.map(function(d){ return d.data(); }); if(!s.metadata.fromCache) LISTO.regs=1; pintar(); }, function(e){ console.warn('registros_p3',e); });
+  if(window._unsubPals) window._unsubPals();
+  window._unsubPals=db.collection('pallets_medio').where('fecha','>=',desde).onSnapshot(function(s){
+    pals=s.docs.map(function(d){ var p=d.data(); p.id=p.id||d.id; return p; }).filter(function(p){ return p.planta==='P3' && p.status!=='VOID' && LIN_B[up(p.maquina)]; }); if(!s.metadata.fromCache) LISTO.pals=1; pintar();
+  }, function(e){ console.warn('pallets_medio',e); });
+}
+var arrancado=false;
+function arrancar(){
+  if(arrancado) return; arrancado=true;
+  db.collection('bom_simulator_p4').doc('plan_piso_bundle').onSnapshot(function(d){ plan=d.exists?d.data():null; if(!d.metadata.fromCache) LISTO.plan=1; pintar(); }, function(e){ console.warn('plan_piso_bundle',e); });
+  CFG.onSnapshot(function(d){ cfg=d.exists?d.data():{ruta:[]}; if(!d.metadata.fromCache) LISTO.cfg=1; pintar(); }, function(){});
+  // Abiertas (de cualquier fecha) + todas las de los últimos 60 días
+  var A={}, R={};
+  var unir=function(){ var m={}; [A,R].forEach(function(o){ Object.keys(o).forEach(function(k){ m[k]=o[k]; }); }); ordenes=Object.keys(m).map(function(k){ return m[k]; }); escucharRegs(); pintar(); };
+  db.collection(COL).where('estado','in',['POR_LIBERAR','LIBERADA']).onSnapshot(function(s){ A={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; A[d.id]=x; }); if(!s.metadata.fromCache) LISTO.A=1; unir(); }, function(e){ console.warn(COL,e); });
+  db.collection(COL).where('creadaMs','>=',Date.now()-60*864e5).onSnapshot(function(s){ R={}; s.docs.forEach(function(d){ var x=d.data(); x.id=d.id; R[d.id]=x; }); if(!s.metadata.fromCache) LISTO.R=1; unir(); }, function(e){ console.warn(COL,e); });
+}
+firebase.auth().onAuthStateChanged(function(u){ if(!u){ arrancado=false; mostrarLogin(); return; } arrancar(); pintar(); });
+</script>
+</body>
+</html>

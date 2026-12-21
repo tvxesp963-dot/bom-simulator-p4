@@ -8024,33 +8024,41 @@ async function publicarRequeridoP1(usuario, auto) {
     try { renderCons(); } catch (eR) { console.warn('[Requerido P1] renderCons', eR); }
   }
   const cd = (window.consolidadoData || {}).P1 || {};
+  // [2026-12-21] Lo que en el BOM dice Destino P3 y es papel (GH68 / GH69: Manual, IBG, ICI…) también lo imprime P1
+  // y se lo vende a P3 para el Bundle. Se toma de la sección P3 del Consolidado (faltante contra el inventario de P3).
+  // GH39 (cable) y lo que no es papel NO entra: lo surte el almacén de P3.
+  const cd3 = (window.consolidadoData || {}).P3 || {};
   const prio = (sm) => (window.simPrioridadPorModelo && window.simPrioridadPorModelo[sm]) || 999;
   const fec = (sm) => (window.simFechaEntregaPorModelo && window.simFechaEntregaPorModelo[sm]) || '';
   const mapa = {};
-  Object.keys(cd).forEach(function (sm) {
-    ((cd[sm] && cd[sm].rows) || []).forEach(function (r) {
+  [[cd, 'P4'], [cd3, 'P3']].forEach(function (par) { const CD = par[0], para = par[1];
+  Object.keys(CD).forEach(function (sm) {
+    ((CD[sm] && CD[sm].rows) || []).forEach(function (r) {
       const desc = String(r.desc || '').trim().toUpperCase();
+      if (para === 'P3' && (r.esBundle || !/^GH6[89]/i.test(String(r.pn || '').trim()))) return;   // de P3 solo el papel GH68/GH69
       // [2026-11-29] MISMO filtro y MISMA llave que el Consolidado P1 (una orden = un renglón del Consolidado):
       // solo se quita el Chip Board Top/Bottom Ranurado (se cubre con Virgen) y se agrupa con keyInvPool (GH64/GH68 por N° de parte).
       if (desc.indexOf('RANURADO') >= 0 && (desc.indexOf('CHIP BOARD TOP') >= 0 || desc.indexOf('CHIP BOARD BOTTOM') >= 0)) return;
       if (!(r.aPedir > 0) || !(r.falta > 0)) return;              // solo lo que genera pedido a P1 (igual que "A pedir")
       const pn = String(r.pn || '').trim().toUpperCase(); if (!pn) return;
       const k = keyInvPool(pn, r.desc);
-      const x = mapa[k] || (mapa[k] = { pn: pn, desc: String(r.desc || ''), falta: 0, prioridad: 999, fecha: '', modelos: [] });
+      const x = mapa[k] || (mapa[k] = { pn: pn, desc: String(r.desc || ''), falta: 0, prioridad: 999, fecha: '', modelos: [], para: [] });
+      if (x.para.indexOf(para) < 0) x.para.push(para);
       x.falta += r.falta;
       const p = prio(sm); if (p < x.prioridad) x.prioridad = p;
       const f = fec(sm); if (f && (!x.fecha || f < x.fecha)) x.fecha = f;
       x.modelos.push({ sm: sm, falta: Math.round(r.falta), prioridad: p, fecha: f });
     });
   });
+  });
   const items = Object.keys(mapa).map(function (k) {
     const x = mapa[k];
     x.modelos.sort(function (a, b) { return a.prioridad - b.prioridad; });
-    return { pn: x.pn, desc: x.desc, pide: calcularAPedir(x.falta), falta: Math.round(x.falta), prioridad: x.prioridad, fecha: x.fecha, modelos: x.modelos };
+    return { pn: x.pn, desc: x.desc, pide: calcularAPedir(x.falta), falta: Math.round(x.falta), prioridad: x.prioridad, fecha: x.fecha, modelos: x.modelos, para: x.para.sort().join('/') };
   }).sort(function (a, b) { return (a.prioridad - b.prioridad) || a.pn.localeCompare(b.pn); });
   window._reqP1Items = items;
   // En automático solo escribe si cambió algo (o cada 30 min como latido) para no gastar escrituras
-  const huella = JSON.stringify(items.map(function (x) { return [x.pn, x.pide, x.prioridad, x.fecha]; })) + '|' + (window.simPlanArchivo || '');
+  const huella = JSON.stringify(items.map(function (x) { return [x.pn, x.pide, x.prioridad, x.fecha, x.para]; })) + '|' + (window.simPlanArchivo || '');
   if (auto && window._reqP1Huella === huella && Date.now() - (window._reqP1Ms || 0) < 30 * 60000) return items.length;
   window._reqP1Huella = huella; window._reqP1Ms = Date.now();
   await db.collection('bom_simulator_p4').doc('plan_p1_requerido').set({
@@ -9994,7 +10002,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.15-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.21-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

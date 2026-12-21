@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="uso-lecturas.js" data-app="Piso Bundle"></script>
+<script src="piso-envio.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff}
 *{box-sizing:border-box}
@@ -159,7 +160,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -176,6 +177,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
   </div>
   <div class="tabs" id="tabs"></div>
   <div class="sub" id="sub"></div>
+  <div id="envBar"></div>
   <div id="app"><div class="msg" id="loading"></div></div>
   <div class="foot" id="foot"></div>
 </div>
@@ -447,11 +449,11 @@ function abrirMover(pn,mdl){
   db.collection('bom_simulator_p4').doc('master_bundle').get().then(function(d){ window._mvAjustes=(d.exists&&d.data().ajustes)||{}; }).catch(function(){}).then(function(){ abrirMover2(pn,mdl); });
 }
 function abrirMover2(pn,mdl){
-  var c=null; MAQS.forEach(function(m){ colaDe(m).forEach(function(x){ if(!c && x.pn===pn) c=x; }); });
+  var c=null; MAQS.forEach(function(m){ colaDeTodo(m).forEach(function(x){ if(!c && x.pn===pn) c=x; }); });
   mvModelos=(c&&(c.modelos||[c.sm]))||[]; mvModelos=mvModelos.filter(Boolean); mvSel={};
   var ajustes=window._mvAjustes||{}, aj=mvModelos.length?(ajustes[mvModelos[0]]||{}):{};
   MAQS.forEach(function(m){
-    var enCola=colaDe(m).some(function(x){ return x.pn===pn; });
+    var enCola=colaDeTodo(m).some(function(x){ return x.pn===pn; });
     mvSel[m]=Object.prototype.hasOwnProperty.call(aj,m)?!!aj[m]:enCola;
   });
   document.getElementById('mvT').textContent='↔ '+ts('mvT')+' '+mdl+' · '+pn;
@@ -525,7 +527,15 @@ document.getElementById('rstB').onclick=function(){
     .catch(function(){ m.style.color='var(--red)'; m.textContent=t('rstErr'); });
 };
 
-function colaDe(m){ return (plan && plan.colas && plan.colas[m]) ? plan.colas[m] : []; }
+function colaDeTodo(m){ return (plan && plan.colas && plan.colas[m]) ? plan.colas[m] : []; }
+// [2026-12-21] Selector de fecha de envío: lo que se ve (tabs, tabla, Pick List, Excel, Plan todas, Resumen) sale del envío elegido
+function colaDe(m){ var l=colaDeTodo(m); return (FILTRO || !window.PisoEnvio) ? l : l.filter(function(c){ return PisoEnvio.pasa(c.fecha); }); }
+function calcEnvios(){
+  if(!window.PisoEnvio) return; var it=[];
+  if(plan && plan.colas) Object.keys(plan.colas).forEach(function(m){ colaDeTodo(m).forEach(function(c){ it.push({fecha:c.fecha,pend:Number(c.pendiente)||0,mods:(c.modelos||[c.sm])}); }); });
+  PisoEnvio.calcular(it);
+  var eb=document.getElementById('envBar'); if(eb) eb.innerHTML=FILTRO?'':PisoEnvio.html();
+}
 function vivosDe(m){ return pallets.filter(function(p){ return p.maquina===m && p.status!=='VOID'; }); }
 function enCurso(m){
   var l=vivosDe(m).sort(function(a,b){ return (b.horaMs||0)-(a.horaMs||0); });
@@ -663,7 +673,7 @@ function pintar(){
   document.getElementById('tTitle').textContent=t('title')+' · '+ml(selMaq);
   document.querySelectorAll('.langs button').forEach(function(b){ b.classList.toggle('on', b.dataset.l===lang); });
   document.getElementById('foot').textContent=t('foot'); document.getElementById('btnResumen').textContent=t('rsBtn'); document.getElementById('btnOrd').textContent=ts('ordBtn');
-  pintarTabs(); pintarVistaSw();
+  calcEnvios(); pintarTabs(); pintarVistaSw();
 
   var ahora=new Date(), sub='';
   var pubMs = plan ? (plan.publicadoMs || Date.parse(plan.publicadoEn)) : 0;

@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-firestore-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="uso-lecturas.js" data-app="Piso ASSY"></script>
+<script src="piso-envio.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff}
 *{box-sizing:border-box}
@@ -215,7 +216,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.15-r1</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -232,6 +233,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
     </div>
   </div>
   <div class="sub" id="sub"></div>
+  <div id="envBar"></div>
   <div id="app"><div class="msg" id="loading"></div></div>
   <div class="foot" id="foot"></div>
 </div>
@@ -690,6 +692,22 @@ function motivoViejo(ahora){
   if (a.estado === 'ERROR') return ' · ' + t('mvErr');
   return '';
 }
+// [2026-12-21] Corte del envío seleccionado: el último corte futuro que cae en o antes del día del envío.
+function corteActual(ahora){
+  var f = (window.PisoEnvio && PisoEnvio.activo()) || null;
+  if (f) { var cs = generarCortesFinales(ahora), r = null; cs.forEach(function(c){ if (c > ahora && _isoD(c) <= f) r = c; }); if (r) return r; }
+  return proximoCorte(ahora);
+}
+function htmlCorte(ahora){
+  var pc = corteActual(ahora);
+  if (!pc) return '';
+  var h12 = pc.getHours() % 12 || 12, ampm = pc.getHours() >= 12 ? 'pm' : 'am';
+  var ms = pc - ahora, dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), mm = Math.floor(ms % 36e5 / 6e4);
+  var falta = (dd ? dd + ' ' + t('d') + ' ' : '') + hh + ' ' + t('h') + (dd ? '' : ' ' + mm + ' ' + t('m'));
+  // Parpadea al acercarse el corte: menos de 4 h = amarillo, menos de 1 h = rojo y más rápido
+  var cls = ms <= 36e5 ? ' rojo' : (ms <= 4 * 36e5 ? ' ambar' : '');
+  return '<span class="corte' + cls + '">⏰ ' + t('corte') + ': ' + t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + h12 + ':' + String(pc.getMinutes()).padStart(2,'0') + ampm + ' · ' + t('faltan') + ' <b>' + falta + '</b></span>';
+}
 function pintar(){
   document.documentElement.lang = lang;
   document.title = t('title'); pintarVistaSw();
@@ -700,15 +718,7 @@ function pintar(){
 
   // Encabezado: corte + publicado
   var ahora = new Date(), sub = '';
-  var pc = proximoCorte(ahora);
-  if (pc) {
-    var h12 = pc.getHours() % 12 || 12, ampm = pc.getHours() >= 12 ? 'pm' : 'am';
-    var ms = pc - ahora, dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), mm = Math.floor(ms % 36e5 / 6e4);
-    var falta = (dd ? dd + ' ' + t('d') + ' ' : '') + hh + ' ' + t('h') + (dd ? '' : ' ' + mm + ' ' + t('m'));
-    // Parpadea al acercarse el corte: menos de 4 h = amarillo, menos de 1 h = rojo y más rápido
-    var cls = ms <= 36e5 ? ' rojo' : (ms <= 4 * 36e5 ? ' ambar' : '');
-    sub += '<span class="corte' + cls + '">⏰ ' + t('corte') + ': ' + t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + h12 + ':' + String(pc.getMinutes()).padStart(2,'0') + ampm + ' · ' + t('faltan') + ' <b>' + falta + '</b></span>';
-  }
+  sub += '<span id="corteSpan">' + htmlCorte(ahora) + '</span>';   // [2026-12-21] corte del envío seleccionado
   if (plan && plan.publicadoEn) {
     var pub = new Date(plan.publicadoEn), edadMs = ahora - pub, viejo = edadMs > 12 * 36e5;
     var edadTxt = edadMs >= 36e5 ? Math.floor(edadMs / 36e5) + ' ' + t('h') + ' ' + Math.floor(edadMs % 36e5 / 6e4) + ' ' + t('m') : Math.floor(edadMs / 6e4) + ' ' + t('m');
@@ -756,6 +766,14 @@ function pintar(){
     var poFin = tienePO ? Math.max(0, poLive - pend) : null;
     var ovSobre = tienePO ? prod - Number(m.poBalance) : null; return { m: m, prod: prod, env: env, pend: pend, ov: (tienePO && Number(m.poBalance) > 0 && prod >= Number(m.poBalance)) ? ovSobre : null, pct: m.target ? Math.min(100, Math.round(prod * 100 / m.target)) : 0, po: poLive, poFin: poFin };
   });
+  // [2026-12-21] Selector de fecha de envío: se calcula con TODO el plan y se filtra lo que se ve (tabla, KPIs, Pick List, Excel, Resumen)
+  var filasTodas = filas;
+  if (window.PisoEnvio) {
+    PisoEnvio.calcular(filas.map(function(f){ return { fecha: f.m.fecha, pend: f.pend, mods: [f.m.sm] }; }));
+    filas = filas.filter(function(f){ return PisoEnvio.pasa(f.m.fecha); });
+    var _eb = document.getElementById('envBar'); if (_eb) _eb.innerHTML = PisoEnvio.html();
+    var _cs = document.getElementById('corteSpan'); if (_cs) _cs.innerHTML = htmlCorte(ahora);
+  }
   var tot = filas.reduce(function(a, f){ a.t += f.m.target || 0; a.p += Math.min(f.prod, f.m.target || 0); return a; }, {t:0, p:0});
 
   var run = filas.filter(function(f){ return f.pend > 0 && f.m.orden; }).sort(function(a,b){ return a.m.orden - b.m.orden; });
@@ -836,7 +854,7 @@ function pintar(){
   if (vistaSem) {
     app.innerHTML = semHtml(filas.map(function(f){ return { n: f.m.orden, mdl: f.m.sm, code: f.m.code, fecha: f.m.fecha, porDia: f.m.porDia, pend: f.pend, prod: f.prod, target: (f.m.target||0), cap: (f.m.cap==null?null:f.m.cap), mat: ((f.m.cap||0)>=f.pend?'ok':((f.m.cap||0)>0?'par':'no')), faltan: ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m,k,f.pend)===false; }).map(function(k){ return {k:k,pn:(f.m.pn&&f.m.pn[k])||'',disp:(f.m.disp&&f.m.disp[k]!=null)?f.m.disp[k]:0,req:(f.m.req&&f.m.req[k]!=null)?f.m.req[k]:0}; }) }; }), (plan && plan.capacidadDia) || 13000, plan && plan.cal, (function(){
       var enSm = (enLinea && enLinea.sm) ? enLinea.sm : null, fo = null, sug = run.length ? run[0].m.sm : null;
-      if (enSm) fo = filas.filter(function(f){ return f.m.sm === enSm; })[0] || null;
+      if (enSm) fo = filasTodas.filter(function(f){ return f.m.sm === enSm; })[0] || null;
       return { enSm: enSm, sugSm: sug, enOrden: (fo && fo.m.orden) ? fo.m.orden : '', fueraPlan: !!(enSm && !fo) };
     })());
     ajustarPantalla(); return;
@@ -1123,7 +1141,7 @@ function imprimirPickList(){
   if (!dp) { alert(t('sinDatosExp')); return; }
   var ahora = new Date();
   var pub = (plan && plan.publicadoEn) ? new Date(plan.publicadoEn).toLocaleString(t('loc')) : '—';
-  var pc = proximoCorte(ahora);
+  var pc = corteActual(ahora);
   var corteTxt = pc ? t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + pc.toLocaleTimeString(t('loc'), {hour:'numeric', minute:'2-digit'}) : '—';
   var h = '<div class="ph"><div><h2>' + t('pkTitulo') + '</h2><div class="pinfo">' + t('corte') + ': ' + corteTxt + ' · ' + t('pkPlan') + ': ' + pub +
           ' · ' + t('impreso') + ': ' + ahora.toLocaleString(t('loc')) + '</div></div>' +
@@ -1163,7 +1181,7 @@ function abrirResumen(){
   if (!u) { alert(t('sinDatosExp')); return; }
   var ahora = new Date();
   var pub = (plan && plan.publicadoEn) ? new Date(plan.publicadoEn).toLocaleString(t('loc')) : '—';
-  var pc = proximoCorte(ahora);
+  var pc = corteActual(ahora);
   var corteTxt = pc ? t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + pc.toLocaleTimeString(t('loc'), {hour:'numeric', minute:'2-digit'}) : '—';
   var pendTot = Math.max(0, u.tot.t - u.tot.p), pctTot = u.tot.t ? Math.round(u.tot.p * 100 / u.tot.t) : 0;
   var h = '<div class="ph"><div><h2>' + t('resTit') + '</h2><div class="pinfo">' + t('corte') + ': ' + corteTxt + ' · ' + t('pkPlan') + ': ' + pub + ' · ' + t('impreso') + ': ' + ahora.toLocaleString(t('loc')) + '</div></div></div>';

@@ -3153,6 +3153,7 @@ function renderCons() {
       grupos[key].invMuestra = r.inv;
       grupos[key].smMuestra = r._sm;   // [2026-12-05] modelo al que corresponde el disponible mostrado
     });
+    restarSetPadP3(grupos, pl.key);   // [2026-12-22]
     // Pasada de la capa TOTAL: solo se guardan los grupos, no se pinta nada.
     if (capt) { capt[pl.key] = grupos; return; }
     const ambasAqui = (modoCons === 'ambas' && capTotal);
@@ -3927,6 +3928,7 @@ function exportarExcel(opts) {
         grupos[key].smInv = sm;   // [2026-12-05]
       });
     });
+    restarSetPadP3(grupos, plKey);   // [2026-12-22]
     return ordenGrupos.map(key => {
       const g = grupos[key];
       const d = (g.desc||'').toUpperCase();
@@ -8057,6 +8059,22 @@ async function calcularColasMedioProceso(conTargetOrdenado, produccionReal) {
   return salida;
 }
 
+// [2026-12-22] Set Pad / Phone Pad: lo que ya está en el IMS P3 (P1 ya lo entregó, P3 lo procesa) no se vuelve a pedir a P1.
+// Se aplica igual en el Consolidado en pantalla, en su Excel y en Órdenes P1, para que los tres digan lo mismo.
+function restarSetPadP3(grupos, plKey) {
+  if (plKey !== 'P1' || !grupos) return;
+  const inv3 = (typeof imsInventario !== 'undefined' && imsInventario) || {};
+  Object.keys(grupos).forEach(function (k) {
+    const g = grupos[k], d = String(g.desc || '').trim().toUpperCase();
+    if (d.indexOf('SET PAD') < 0 && d.indexOf('PHONE PAD') < 0) return;
+    const pn = String(g.pn || '').trim().toUpperCase(), kD = pn + '||' + d + '||PLANTA:P3';
+    const enP3 = Math.max(0, Number(inv3[kD] != null ? inv3[kD] : (inv3[pn + '||PLANTA:P3'] || 0)) || 0);
+    if (!enP3 || g._p3Aplicado) return;
+    g._p3Aplicado = true; g.enP3 = enP3;
+    g.faltaAcumulada = Math.max(0, (g.faltaAcumulada || 0) - enP3);
+  });
+}
+
 // ── REQUERIDO P1 (para el MES P1) ──
 // Publica en bom_simulator_p4/plan_p1_requerido la lista de códigos que P1 debe producir según el plan
 // (mismo cálculo del Consolidado, sección P1, capa urgente): una fila por N° de parte, en orden de prioridad.
@@ -8379,7 +8397,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261222-0650';
+const BUILD_BOM='idx-20261222-0745';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {
@@ -10066,7 +10084,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.22-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.22-r2'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

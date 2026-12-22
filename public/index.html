@@ -5806,11 +5806,24 @@ async function obtenerProduccionRealASSY1(auto) {
   const porModelo = {}; // { modelo: { total, cicloActual, arrastre } }
   if (!db) return porModelo;
   // AHORRO DE LECTURAS: en el ciclo automático se reutiliza la última lectura si tiene menos de 20 min
-  if (auto === true && window._cacheShipqr && window._cacheShipqr.plan === ((window.simPlanCargadoEn || '') + '|' + (window.simProduccionDesde || '')) && (Date.now() - window._cacheShipqr.t) < 20 * 60000) { window._fuenteShipqr = { tipo: 'cache', t: window._cacheShipqr.t }; return window._cacheShipqr.d; }
+  // [2026-12-21] Antes de usar el caché se revisa (1 lectura) si hay una tarima NUEVA en ShipQR. Si la hay, se vuelve a leer todo:
+  // el IMS P4 descuenta el material al crear la tarima, y si el Producido se quedaba viejo el plan pedía de más hasta 20 min
+  // (así se creó la orden de Bundle BD261221-01: "pide 8,828" cuando el plan real pedía 7,244).
+  if (auto === true && window._cacheShipqr && window._cacheShipqr.plan === ((window.simPlanCargadoEn || '') + '|' + (window.simProduccionDesde || '')) && (Date.now() - window._cacheShipqr.t) < 20 * 60000) {
+    let hayNueva = true;
+    try {
+      const qn = await db.collection('shipqr_pallets').orderBy('created_at', 'desc').limit(1).get();
+      const ultimo = qn.docs[0];
+      hayNueva = !!ultimo && ultimo.id !== window._cacheShipqr.ultimoId;
+    } catch (e) { hayNueva = true; }
+    if (!hayNueva) { window._fuenteShipqr = { tipo: 'cache', t: window._cacheShipqr.t }; return window._cacheShipqr.d; }
+  }
   const ahora = new Date();
   const inicioCicloActual = corteAnteriorEnvio(ahora); // corte ya pasado más reciente = inicio del ciclo en curso
   try {
     const snap = await db.collection('shipqr_pallets').get();
+    let ultimoId = null, ultimoMs = -1;
+    snap.forEach(doc => { const c = doc.data().created_at; const ms = (c && c.seconds) ? c.seconds * 1000 + (c.nanoseconds || 0) / 1e6 : 0; if (ms > ultimoMs) { ultimoMs = ms; ultimoId = doc.id; } });
     const desdePlan = window.simPlanCargadoEn ? Date.parse(window.simPlanCargadoEn) : NaN;
     const desdeCorte = window.simProduccionDesde ? Date.parse(window.simProduccionDesde) : 0;
     snap.forEach(doc => {
@@ -5850,7 +5863,7 @@ async function obtenerProduccionRealASSY1(auto) {
       if (esDeEsteCiclo) porModelo[modelo].cicloActual += qty;
       else porModelo[modelo].arrastre += qty; // solo informativo: sigue sumando al total
     });
-    window._cacheShipqr = { t: Date.now(), d: porModelo, plan: (window.simPlanCargadoEn || '') + '|' + (window.simProduccionDesde || '') }; window._fuenteShipqr = { tipo: 'lectura', t: window._cacheShipqr.t };
+    window._cacheShipqr = { t: Date.now(), d: porModelo, ultimoId: ultimoId, plan: (window.simPlanCargadoEn || '') + '|' + (window.simProduccionDesde || '') }; window._fuenteShipqr = { tipo: 'lectura', t: window._cacheShipqr.t };
   } catch (e) {
     console.error('Error leyendo pallets de ShipQR:', e);
     // Si falla la lectura NO se devuelve vacío (eso ponía "Producido = 0" y movía el plan): se conserva la última lectura buena
@@ -8342,7 +8355,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261221-1100';
+const BUILD_BOM='idx-20261221-1700';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {
@@ -10029,7 +10042,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.21-r3'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.21-r4'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

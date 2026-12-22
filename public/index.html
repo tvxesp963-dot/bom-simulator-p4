@@ -8091,7 +8091,12 @@ async function publicarRequeridoP1(usuario, auto) {
       const pn = String(r.pn || '').trim().toUpperCase(); if (!pn) return;
       const k = keyInvPool(pn, r.desc);
       const x = mapa[k] || (mapa[k] = { pn: pn, desc: String(r.desc || ''), falta: 0, prioridad: 999, fecha: '', modelos: [], para: [] });
-      if (x.para.indexOf(para) < 0) x.para.push(para);
+      // [2026-12-22] Set Pad / Phone Pad: P1 lo imprime y se lo entrega a P3 (Pre-Folding), que lo procesa y lo manda a P4.
+      // La cantidad sale de lo que necesita P4, pero la orden va "Para P3" (papel amarillo) y se descuenta lo que ya hay en el IMS P3.
+      const _pad = para === 'P4' && (desc.indexOf('SET PAD') >= 0 || desc.indexOf('PHONE PAD') >= 0);
+      if (_pad) x.pad = true;
+      const paraR = _pad ? 'P3' : para;
+      if (x.para.indexOf(paraR) < 0) x.para.push(paraR);
       x.falta += r.falta;
       const p = prio(sm); if (p < x.prioridad) x.prioridad = p;
       const f = fec(sm); if (f && (!x.fecha || f < x.fecha)) x.fecha = f;
@@ -8099,10 +8104,21 @@ async function publicarRequeridoP1(usuario, auto) {
     });
   });
   });
+  // [2026-12-22] Set Pad: lo que ya está en el IMS P3 (recibido de P1, en proceso) no se vuelve a pedir a P1
+  Object.keys(mapa).forEach(function (k) {
+    const x = mapa[k]; if (!x.pad) return;
+    const inv3 = (typeof imsInventario !== 'undefined' && imsInventario) || {};
+    const kD = x.pn + '||' + String(x.desc || '').trim().toUpperCase() + '||PLANTA:P3';
+    const enP3 = Number(inv3[kD] != null ? inv3[kD] : (inv3[x.pn + '||PLANTA:P3'] || 0)) || 0;
+    x.enP3 = Math.max(0, enP3);
+    x.falta = Math.max(0, x.falta - x.enP3);
+    if (!(x.falta > 0)) delete mapa[k];
+  });
   const items = Object.keys(mapa).map(function (k) {
     const x = mapa[k];
     x.modelos.sort(function (a, b) { return a.prioridad - b.prioridad; });
-    return { pn: x.pn, desc: x.desc, pide: calcularAPedir(x.falta), falta: Math.round(x.falta), prioridad: x.prioridad, fecha: x.fecha, modelos: x.modelos, para: x.para.sort().join('/') };
+    return Object.assign({ pn: x.pn, desc: x.desc, pide: calcularAPedir(x.falta), falta: Math.round(x.falta), prioridad: x.prioridad, fecha: x.fecha, modelos: x.modelos, para: x.para.sort().join('/') },
+      x.pad ? { procesoP3: 'Pre-Folding', enP3: x.enP3 || 0 } : {});
   }).sort(function (a, b) { return (a.prioridad - b.prioridad) || a.pn.localeCompare(b.pn); });
   window._reqP1Items = items;
   // En automático solo escribe si cambió algo (o cada 30 min como latido) para no gastar escrituras
@@ -8363,7 +8379,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261221-1930';
+const BUILD_BOM='idx-20261222-0650';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {
@@ -10050,7 +10066,7 @@ function lgnReset(){
 </script>
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.21-r6'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.22-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

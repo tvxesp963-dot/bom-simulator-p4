@@ -24,7 +24,7 @@ th{background:#1a3a6b;color:#fff;font-size:12px;padding:6px 5px;border:1px solid
 td{border:1px solid #c9d1df;padding:4px 5px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;height:36px}td.l{text-align:left}td.l b{font-size:13.5px}td.l small{color:#56627a;font-size:11px;margin-left:7px}
 td.n{font-size:15px;font-weight:700}td.c{text-align:center;min-width:92px}td.c small{display:block;font-size:10.5px;font-weight:500;color:#3a4760}
 .lm{display:block;font-size:10.5px;font-weight:600;white-space:normal;min-width:92px}
-.po{text-align:center;white-space:nowrap;padding:2px 3px}.po b{font-size:15px;cursor:pointer;color:#1a3a6b;display:block}.mv button{padding:2px 7px;font-size:12px;margin:0 1px;border-radius:5px}.cm{color:#1a4f9c!important;font-weight:600!important}.u .cm{color:inherit!important}td.l .fe{color:#1a3a6b;font-weight:700}#sheet.foto .mv{display:none}.sc.fit{overflow:visible}.sc.fit thead{position:sticky;top:-1px;z-index:3;background:#1a3a6b;box-shadow:0 2px 0 #1a3a6b}.sc.fit thead tr{background:#1a3a6b}
+.po{text-align:center;white-space:nowrap;padding:2px 3px}.po b{font-size:15px;cursor:pointer;color:#1a3a6b;display:block}.mv button{padding:2px 7px;font-size:12px;margin:0 1px;border-radius:5px}.nu{color:#a31b12!important;font-weight:700!important;white-space:normal!important;border-top:1px dashed #c98a84;margin-top:3px;padding-top:2px;overflow-wrap:anywhere}.u .nu{color:inherit!important;border-color:currentColor}.cm{color:#1a4f9c!important;font-weight:600!important}.u .cm{color:inherit!important}td.l .fe{color:#1a3a6b;font-weight:700}#sheet.foto .mv{display:none}.sc.fit{overflow:visible}.sc.fit thead{position:sticky;top:-1px;z-index:3;background:#1a3a6b;box-shadow:0 2px 0 #1a3a6b}.sc.fit thead tr{background:#1a3a6b}
 .sec td{background:#dfe6f3;color:#1a3a6b;font-weight:700;text-align:left;height:auto;padding:6px 9px}.tot td{background:#f2f4f9;font-weight:700}
 .ok{background:#e2f5e8;color:#0a6b34}.me{background:#fff0c2;color:#7a5200}.no{background:#fbdcd9;color:#a31b12}.sn{color:#5b677d}.sn.n{font-weight:600}.na{color:#9aa3b5}
 .u.no{background:#e3131f;color:#fff}.u.me{background:#ff9100;color:#241400}.u small{color:inherit!important}.gu{background:#00b050!important;color:#fff!important}
@@ -40,7 +40,7 @@ td.nt{background:#fffbe9;text-align:left;white-space:normal;min-width:120px;max-
 </head>
 <body><div class="w" id="root"></div>
 <script>
-var VERSION='v2026.12.24-r1';
+var VERSION='v2026.12.28-r1';
 // 24-dic r1: TOP PAD en PARA HACER TOP. Entra al mínimo de lo que se puede hacer de Top. Los modelos que no lo llevan en el BOM salen con —.
 // r6: BUSCADOR por número de parte (igual que Envíos Bundle): deja solo los modelos y columnas de ese código. Si se busca un modelo, sale su renglón completo.
 //     Es solo vista: la cascada se calcula siempre con todos los modelos. Excel, WhatsApp e Imprimir salen con lo que se esté viendo.
@@ -77,6 +77,10 @@ ko:{ti:'출하 및 부품 매트릭스',s1:'🔗 = 여러 모델이 함께 쓰�
  car:'⏳ 계획과 재고를 읽는 중…',sin:'게시된 계획이 없습니다. BOM Simulator에서 게시하세요 (Publicar TV).',viejo:'계획이 {h}시간 전에 게시되었습니다. BOM Simulator에서 다시 게시하세요 (Publicar TV).',errI:'IMS 재고를 읽지 못했습니다. 잘못된 부족 수량을 막기 위해 표를 표시하지 않습니다: ',nota:'{m} 메모 (비우면 삭제):',notaE:'메모를 저장하지 못했습니다: ',notaO:'✅ 메모 저장됨',
  gI:'⏳ 이미지 생성 중…',gX:'⏳ Excel 생성 중…',xO:'✅ Excel 다운로드됨',iC:'✅ 이미지 복사됨. WhatsApp에서 Ctrl+V로 붙여넣으세요',iD:'✅ 이미지 다운로드됨. WhatsApp에 첨부하세요',iE:'❌ 생성하지 못했습니다',hI:'재고',hF:'부족 수량',
  lg:'로그인',co:'이메일',pa:'비밀번호',ent:'로그인',eL:'이메일 또는 비밀번호가 올바르지 않습니다',olv:'비밀번호를 잊으셨나요? 여기를 클릭하여 재설정하세요',olP:'이메일을 입력하세요:',olO:'✅ 재설정 이메일을 보냈습니다. 스팸함도 확인하세요.',olE:'이메일을 보내지 못했습니다: '}};
+// [2026-12-28] Nota en piezas compartidas: quién se llevó el inventario y cuánto falta
+Object.assign(T.es,{nTodo:'⚠ Se usó todo el inventario',nFal:'Faltan',nPara:'Faltan para',nUso:'⚠ Inventario usado en',nMas:'y {n} más'});
+Object.assign(T.en,{nTodo:'⚠ All stock used',nFal:'Short',nPara:'Short for',nUso:'⚠ Stock used by',nMas:'and {n} more'});
+Object.assign(T.ko,{nTodo:'⚠ 재고 전량 사용',nFal:'부족',nPara:'부족 모델',nUso:'⚠ 재고 사용 모델',nMas:'외 {n}개'});
 var L='es',ORD='envio',V='i',C=1,F=''; 
 function lee(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}} function graba(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 var Q='';   // código buscado
@@ -143,7 +147,15 @@ function calcular(){
   o.pm=o.sinBom?0:o.hay.reduce(function(s,k){var x=o.c[k];return Math.min(s,x.u+(x.hac||0))},o.fa);
   o.fin=o.fa<=0;o.full=!o.fin&&!o.sinBom&&o.p===o.fa});
  var pos=0;A.forEach(function(o){o.pos=o.fa>0?++pos:0;Object.keys(o.c).forEach(function(k){var x=o.c[k];x.com=usan[x.key]>1})});
- return A}
+ notasInv(A);return A}
+// Una nota por celda, solo si la pieza la usan varios modelos, había inventario y ya no alcanzó para todos (el Virgen que cubre ya está descontado)
+function notasInv(A){var g={};A.forEach(function(o){Object.keys(o.c).forEach(function(k){var x=o.c[k];if(x.need>0)(g[x.key]=g[x.key]||[]).push({o:o,x:x,f:Math.max(0,x.d-(x.vir||0))})})});
+ var nm=function(o){return o.sm.replace(/^SM-/,'')},li=function(a,v){var z=a.slice(0,2).map(function(q){return nm(q.o)+': '+n(v(q))});if(a.length>2)z.push(t('nMas').replace('{n}',a.length-2));return z.join(', ')};
+ Object.keys(g).forEach(function(key){var l=g[key];if(l.length<2||!(l[0].x.inv>0)||!l.some(function(q){return q.f>0}))return;
+  var mx=l.reduce(function(a,b){return b.x.u>a.x.u?b:a});if(!mx.x.u)return;
+  l.forEach(function(q){var ot=l.filter(function(z){return z!==q}),us=ot.filter(function(z){return z.x.u>0}),co=ot.filter(function(z){return z.f>0});
+   if(q===mx)q.x.nt=[t('nTodo')].concat(q.f?[t('nFal')+' '+n(q.f)]:[],co.length?[t('nPara')+' '+li(co,function(z){return z.f})]:[]);
+   else if(q.f>0)q.x.nt=[t('nUso')+' '+li(us,function(z){return z.x.u}),t('nFal')+' '+n(q.f)]})})}
 function esMod(o){return up(o.sm).indexOf(Q)>=0||up(o.code).indexOf(Q)>=0}
 function tiene(o){return esMod(o)||Object.keys(o.c).some(function(k){return o.c[k].pn.indexOf(Q)>=0})}
 // Deja a la vista solo el código buscado (los números ya vienen calculados con todos los modelos)
@@ -180,7 +192,7 @@ function pintar(){
   h+='<tr class="sec"><td colspan="'+(K.length+9)+'">🚚 '+esc(gTit(g))+'</td></tr>';
   g.l.forEach(function(o){var e=estado(o),bad=o.urg&&!o.full,cp=o.fin?'na':o.full?(o.urg?'gu':'ok'):(o.p>0?'me':'no')+(o.urg?' u':'');
    h+='<tr class="'+(bad?'rf':o.urg?'rg':'')+'"><td class="po">'+(o.pos?'<b data-s="'+esc(o.sm)+'" onclick="pidePos(this.dataset.s)">'+o.pos+'</b><span class="mv"><button data-s="'+esc(o.sm)+'" onclick="mueve(this.dataset.s,-1)">▲</button><button data-s="'+esc(o.sm)+'" onclick="mueve(this.dataset.s,1)">▼</button></span>':'')+'</td><td class="l"><b>'+esc(o.sm)+'</b><small>'+esc(o.code)+'</small>'+(ORD==='manual'&&o.fecha?'<small class="fe">🚚 '+esc(fCorta(o.fecha))+'</small>':'')+'</td><td class="e"><span class="'+e[0]+'">'+esc(e[1])+'</span>'+(bad?'<i>🔥 '+esc(t(o.atr?'at':'ur'))+'</i>':'')+(o.conf&&!o.fin?'<i style="color:#1a3a6b">🏭 '+esc(t('cf'))+'</i>':'')+(o.falB.length&&!o.fin?'<i style="color:#8a5a00">⚠ '+esc(t('nb')+': '+o.falB.map(t).join(', '))+'</i>':'')+'</td><td>'+(o.po==null?'—':n(o.po))+'</td><td>'+n(o.en)+'</td><td>'+(o.he?n(o.he):'—')+'</td><td class="n">'+n(o.fa)+'</td><td class="n '+cp+'">'+(o.fin?'—':n(o.p)+(o.lim.length?'<small class="lm">'+esc(t('lim')+': '+o.lim.map(t).join(', '))+'</small>':'')+(o.pm>o.p?'<small class="lm">'+esc(t('pm'))+': '+n(o.pm)+'</small>':''))+'</td>'+
-   K.map(function(k){var x=o.c[k[0]];if(!x)return'<td class="c na">—</td>';var v=valor(x,V);return'<td class="n c '+clase(o,x)+'">'+(v===null?'·':V==='i'?n(v):v<0?'−'+n(-v):'✓')+(x.av?' ⚠':'')+(C?'<small>'+esc(x.pn)+'</small>':'')+(x.com?'<small class="cm">🔗 '+esc(t('de'))+' '+n(x.inv)+'</small>':'')+(x.vir?'<small>'+esc(t('vir'))+' '+n(x.vir)+'</small>':'')+(x.hac?'<small><b>+'+n(x.hac)+' '+esc(t('hac'))+'</b></small>':'')+'</td>'}).join('')+
+   K.map(function(k){var x=o.c[k[0]];if(!x)return'<td class="c na">—</td>';var v=valor(x,V);return'<td class="n c '+clase(o,x)+'">'+(v===null?'·':V==='i'?n(v):v<0?'−'+n(-v):'✓')+(x.av?' ⚠':'')+(C?'<small>'+esc(x.pn)+'</small>':'')+(x.com?'<small class="cm">🔗 '+esc(t('de'))+' '+n(x.inv)+'</small>':'')+(x.vir?'<small>'+esc(t('vir'))+' '+n(x.vir)+'</small>':'')+(x.hac?'<small><b>+'+n(x.hac)+' '+esc(t('hac'))+'</b></small>':'')+(x.nt?'<small class="nu">'+x.nt.map(esc).join('<br>')+'</small>':'')+'</td>'}).join('')+
    '<td class="nt" data-k="'+esc(o.sm+'|'+o.fecha)+'" onclick="editaNota(this.dataset.k)">'+esc(nota(o))+'</td></tr>'});
   h+='<tr class="tot"><td></td><td class="l">'+esc(t('tot'))+(g.man?'':' '+esc(fCorta(g.f)))+'</td><td></td><td>'+n(sum(g.l,'po'))+'</td><td>'+n(sum(g.l,'en'))+'</td><td>'+n(sum(g.l,'he'))+'</td><td>'+n(sum(g.l,'fa'))+'</td><td>'+n(sum(g.l,'p'))+'</td><td colspan="'+(K.length+1)+'"></td></tr>'});
  if(!W.length)h+='<tr><td colspan="'+(K.length+9)+'" style="text-align:center;padding:22px">'+esc(Q?t('bNo'):'—')+'</td></tr>';
@@ -237,8 +249,8 @@ function excel(){traba('bXl',1);msg(t('gX'));return script('https://cdnjs.cloudf
    g.l.forEach(function(o){var e=estado(o),ec=COL[e[0]],bad=o.urg&&!o.full,cp=COL[o.fin?'na':o.full?(o.urg?'gu':'ok'):(o.p>0?'me':'no')+(o.urg?' u':'')],mf=bad?'FFFFE3E1':o.urg?'FFE6F8EC':undefined;
     // cada modelo ocupa 2 renglones de Excel (número + código) unidos: el número queda como número y se puede sumar
     [[o.pos||'',{b:1}],[o.sm+(ORD==='manual'&&o.fecha?'\n'+t('env')+' '+fCorta(o.fecha):''),{b:1,h:'left',f:mf}],[o.code,{h:'left',f:mf,s:10}],[e[1]+(bad?'\n'+t(o.atr?'at':'ur'):'')+(o.conf&&!o.fin?'\n'+t('cf'):'')+(o.falB.length&&!o.fin?'\n'+t('nb')+': '+o.falB.map(t).join(', '):'')+(o.lim.length?'\n'+t('lim')+': '+o.lim.map(t).join(', '):'')+(o.pm>o.p?'\n'+t('pm')+': '+n(o.pm):''),{b:1,f:ec[0],c:ec[1]}],[o.po==null?'—':o.po,{}],[o.en,{}],[o.he,{}],[o.fa,{b:1}],[o.fin?'—':o.p,{b:1,f:cp[0],c:cp[1]}]].forEach(function(x,i){pon(r,i+1,x[0],x[1]);pon(r+1,i+1,null,x[1]);ws.mergeCells(r,i+1,r+1,i+1)});
-    K.forEach(function(k,i){var x=o.c[k[0]],q=COL[clase(o,x)],val=x?valor(x,v):'—';if(x)val=val===null?'·':val===0&&v==='f'?'✓':val;var a=pon(r,10+i,val,{b:1,s:12,f:q[0],c:q[1]}),b=pon(r+1,10+i,x?x.pn+(x.av?' ⚠':'')+(x.com?'\n🔗 '+t('de')+' '+n(x.inv):'')+(x.vir?'\n'+t('vir')+' '+n(x.vir):'')+(x.hac?'\n+'+n(x.hac)+' '+t('hac'):''):'',{s:8,f:q[0],c:q[1]});a.border={top:B,left:B,right:B};b.border={bottom:B,left:B,right:B}});
-    pon(r,nc,nota(o),{h:'left',f:'FFFFFBE9'});pon(r+1,nc,null,{f:'FFFFFBE9'});ws.mergeCells(r,nc,r+1,nc);var ln=K.reduce(function(a,k){var x=o.c[k[0]];return x?Math.max(a,1+(x.com?1:0)+(x.vir?1:0)+(x.hac?2:0)):a},1),le=1+(bad?1:0)+(o.conf&&!o.fin?1:0)+(o.falB.length&&!o.fin?2:0)+(o.lim.length?1:0)+(o.pm>o.p?2:0);ws.getRow(r).height=20;ws.getRow(r+1).height=Math.max(ln*11.5+3,le*15.5-18,14);r+=2});
+    K.forEach(function(k,i){var x=o.c[k[0]],q=COL[clase(o,x)],val=x?valor(x,v):'—';if(x)val=val===null?'·':val===0&&v==='f'?'✓':val;var a=pon(r,10+i,val,{b:1,s:12,f:q[0],c:q[1]}),b=pon(r+1,10+i,x?x.pn+(x.av?' ⚠':'')+(x.com?'\n🔗 '+t('de')+' '+n(x.inv):'')+(x.vir?'\n'+t('vir')+' '+n(x.vir):'')+(x.hac?'\n+'+n(x.hac)+' '+t('hac'):'')+(x.nt?'\n'+x.nt.join('\n'):''):'',{s:8,f:q[0],c:q[1]});a.border={top:B,left:B,right:B};b.border={bottom:B,left:B,right:B}});
+    pon(r,nc,nota(o),{h:'left',f:'FFFFFBE9'});pon(r+1,nc,null,{f:'FFFFFBE9'});ws.mergeCells(r,nc,r+1,nc);var ln=K.reduce(function(a,k){var x=o.c[k[0]];return x?Math.max(a,1+(x.com?1:0)+(x.vir?1:0)+(x.hac?2:0)+(x.nt?x.nt.length*2:0)):a},1),le=1+(bad?1:0)+(o.conf&&!o.fin?1:0)+(o.falB.length&&!o.fin?2:0)+(o.lim.length?1:0)+(o.pm>o.p?2:0);ws.getRow(r).height=20;ws.getRow(r+1).height=Math.max(ln*11.5+3,le*15.5-18,14);r+=2});
    for(var i=1;i<=nc;i++)pon(r,i,'',{f:'FFF2F4F9'});pon(r,2,t('tot')+(g.man?'':' '+fCorta(g.f)),{b:1,h:'left',f:'FFF2F4F9'});
    [['po',5],['en',6],['he',7],['fa',8],['p',9]].forEach(function(x){var l=String.fromCharCode(64+x[1]);pon(r,x[1],{formula:'SUM('+l+r0+':'+l+(r-1)+')',result:g.l.reduce(function(s,o){return s+(o[x[0]]||0)},0)},{b:1,f:'FFF2F4F9'}).numFmt='#,##0'});ws.getRow(r).height=18;r++});
   ws.mergeCells(r+1,1,r+1,nc);pon(r+1,1,t('lx'),{h:'left',bo:0,s:9,c:'FF56627A'})});

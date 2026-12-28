@@ -171,7 +171,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r2</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.28-r2</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -418,10 +418,12 @@ function semHtml(rows, capDia, cal, ctx){
 
 function fechaEnvio(f){ if(!f) return '—'; var d=new Date(f+'T00:00:00'); return isNaN(d)?'—':d.toLocaleDateString(t('loc'),{day:'2-digit',month:'short'}); }
 var FLAGS={es:'mx',en:'us',ko:'kr'};
-var MAQS=['S1','S2','S3','S4','S5','Zhongke','VC1','VC2'];
+var MAQS=['S1','S2','S3','S4','S5','Zhongke','Zhongke 2','Zhongke 3','VC1','VC2'];
+// Zhongke 2 y 3 solo se muestran cuando tienen algo en su cola (o si es la pestaña abierta)
+function maqsVis(){ return MAQS.filter(function(m){ return !/^Zhongke \d/.test(m) || m===selMaq || colaDeTodo(m).length>0; }); }
 var selMaq='S1', autoRot=false, autoTimer=null;
 /* ===== MOVER CÓDIGO ENTRE MÁQUINAS ===== */
-var MV_MAQS=['S1','S2','S3','S4','S5','Zhongke'], MV_VC=['VC1','VC2'], mvPn='', mvSel={}, mvLista=MV_MAQS, mvVC=false;
+var MV_MAQS=['S1','S2','S3','S4','S5','Zhongke','Zhongke 2','Zhongke 3'], MV_VC=['VC1','VC2'], mvPn='', mvSel={}, mvLista=MV_MAQS, mvVC=false;
 // [2026-12-07] VC1/VC2 también tienen "↔ Mover": se mueve el ranurado (Top o Bottom) a la otra VC. Se guarda con llave "VC:<PN>|TOP/BOTTOM"
 function mvMaqsDe(m){ return MV_MAQS.indexOf(m)>=0 ? MV_MAQS : (MV_VC.indexOf(m)>=0 ? MV_VC : []); }
 function mvPosVC(pn,desc){
@@ -692,7 +694,7 @@ function calcMaq(m){
   return { m:m, filas:filas, runL:runL, waitL:waitL, doneL:doneL, conf:(idx>=0?conf:null), razon:razon };
 }
 function pintarTabs(){
-  var h=MAQS.map(function(m){
+  var h=maqsVis().map(function(m){
     var c=colaDe(m).length;
     return '<button data-m="'+m+'" class="'+(m===selMaq?'on':'')+'">'+m+'<small>'+c+' '+t('items')+'</small></button>';
   }).join('')+'<button class="auto '+(autoRot?'on':'')+'" id="btnAuto" title="'+esc(t('autoT'))+'">🔄 '+t('auto')+'</button>';
@@ -702,7 +704,7 @@ function pintarTabs(){
 }
 function ponerAuto(){
   if(autoTimer){ clearInterval(autoTimer); autoTimer=null; }
-  if(autoRot) autoTimer=setInterval(function(){ selMaq=MAQS[(MAQS.indexOf(selMaq)+1)%MAQS.length]; try{localStorage.setItem('pisoMedioMaq',selMaq);}catch(e){} pintar(); },20000);
+  if(autoRot) autoTimer=setInterval(function(){ var lv=maqsVis(); selMaq=lv[(lv.indexOf(selMaq)+1)%lv.length]; try{localStorage.setItem('pisoMedioMaq',selMaq);}catch(e){} pintar(); },20000);
 }
 
 function semFalt(c){
@@ -893,7 +895,7 @@ function imprimirPlanTodas(){
   var pub=pubMs?new Date(pubMs).toLocaleString(t('loc')):'—';
   var h='<div class="ph"><div><h2>'+ts('plTit')+'</h2><div class="pinfo">'+ts('plPub')+': '+pub+' · '+ts('plGen')+': '+ahora.toLocaleString(t('loc'))+'</div></div></div>';
   var hay=false;
-  MAQS.forEach(function(m){
+  maqsVis().forEach(function(m){
     var cm=calcMaq(m), filas=[];
     cm.runL.forEach(function(f){ filas.push({f:f,t:'run'}); });
     cm.waitL.forEach(function(f){ filas.push({f:f,t:'wait'}); });
@@ -991,7 +993,7 @@ function resHtml(){
   else {
     h+='<table><tr><th>'+t('maq')+'</th><th class="r">'+ts('resItems')+'</th><th class="r">'+t('target')+'</th><th class="r">'+t('prod')+'</th><th class="r">'+t('pend')+'</th><th class="r">'+t('avance')+'</th></tr>';
     var tT=0,tP=0,tN=0,tI=0;
-    MAQS.forEach(function(m){
+    maqsVis().forEach(function(m){
       var cm=calcMaq(m), T=0,P=0,N=0;
       cm.filas.forEach(function(f){ T+=f.target; P+=f.prod; N+=f.pend; });
       tT+=T; tP+=P; tN+=N; tI+=cm.filas.length;

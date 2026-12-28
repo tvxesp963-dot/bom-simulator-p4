@@ -1098,7 +1098,9 @@ window.actualizarMaquinaElegibleCodigo = actualizarMaquinaElegibleCodigo;
 
 
 // ── MASTER modelo → máquinas (Excel) ──
-const MASTER_MAQS = ['Zhongke', 'S1', 'S2', 'S3', 'S4', 'S5'];
+// [2026-12-28] Zhongke 2 y Zhongke 3: hacen Top y Bot; solo entran al plan cuando se activan en el MES (Estado de Máquinas).
+const ZHONGKES = ['Zhongke', 'Zhongke 2', 'Zhongke 3'];
+const MASTER_MAQS = [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'];
 function masterRepintar() {
   const divRGB = document.getElementById('planSubRGB');
   if (divRGB) divRGB.innerHTML = construirTablaRGB(); else if (typeof renderPlanSemanal === 'function') renderPlanSemanal();
@@ -1138,15 +1140,15 @@ function descargarPlantillaMaster() {
     [['Top', 'Tapa'], ['Bot', 'Base']].forEach(([tipo, grupo]) => {
       if (!mats.some(m => m.grupo === grupo && m.row)) return;
       const f = window.simMasterMaquinas[tipo + '|' + String(sm).trim().toUpperCase()];
-      aoa.push([sm, tipo, ...MASTER_MAQS.map(mq => (f ? (f[mq] ? 1 : '') : (mq === 'Zhongke' || (tipo === 'Bot' && mq === 'Zhongke') ? '' : 1)))]);
+      aoa.push([sm, tipo, ...MASTER_MAQS.map(mq => (f ? (f[mq] ? 1 : '') : (ZHONGKES.includes(mq) ? '' : 1)))]);
     });
   });
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{ wch: 20 }, { wch: 7 }, ...MASTER_MAQS.map(() => ({ wch: 9 }))];
   const ins = XLSX.utils.aoa_to_sheet([
-    ['ES: Pon 1 en las máquinas donde SÍ corre cada modelo (Top = tapa, Bot = base). Vacío = no corre. Zhongke solo aplica a Top. No cambies Modelo ni Tipo. Guarda y súbelo con "Cargar master".'],
-    ['EN: Put 1 on the machines where each model DOES run (Top = lid, Bot = base). Blank = does not run. Zhongke applies to Top only. Do not edit Model or Type. Save and upload with "Cargar master".'],
-    ['KO: 각 모델이 가동되는 설비에 1을 입력하세요 (Top = 뚜껑, Bot = 바닥). 빈칸 = 가동 안 함. Zhongke는 Top에만 적용됩니다. 모델/유형은 수정하지 마세요. 저장 후 "Cargar master"로 업로드하세요.']
+    ['ES: Pon 1 en las máquinas donde SÍ corre cada modelo (Top = tapa, Bot = base). Vacío = no corre. Zhongke aplica a Top y Bot. No cambies Modelo ni Tipo. Guarda y súbelo con "Cargar master".'],
+    ['EN: Put 1 on the machines where each model DOES run (Top = lid, Bot = base). Blank = does not run. Zhongke applies to Top and Bot. Do not edit Model or Type. Save and upload with "Cargar master".'],
+    ['KO: 각 모델이 가동되는 설비에 1을 입력하세요 (Top = 뚜껑, Bot = 바닥). 빈칸 = 가동 안 함. Zhongke는 Top과 Bot 모두 적용됩니다. 모델/유형은 수정하지 마세요. 저장 후 "Cargar master"로 업로드하세요.']
   ]);
   ins['!cols'] = [{ wch: 130 }];
   const wb = XLSX.utils.book_new();
@@ -1180,7 +1182,6 @@ function cargarMasterExcel(input) {
         if (!tipo) continue;
         const o = {};
         MASTER_MAQS.forEach(mq => { o[mq] = (idx[mq] >= 0) ? si(r[idx[mq]]) : false; });
-        if (tipo === 'Bot') o.Zhongke = false;
         filas[tipo + '|' + sm] = o;
       }
       const n = Object.keys(filas).length;
@@ -6062,10 +6063,23 @@ function esElegibleParaMaquina(codeHijo, maquina) {
     if (hay) return ok;
   }
   // 3) Default: todas menos Zhongke
-  return maquina !== 'Zhongke';
+  return !ZHONGKES.includes(maquina);
 }
 
-function calcularPlanMedioProceso(tipo, maquinas, modelosOrdenados, pickPorModelo, produccionReal, targetsMaquinasObj) {
+// [2026-12-28] La Zhongke puede correr Top y Bot, pero es UNA sola máquina: lo que ya ocupa el plan de Top en cada día
+// se resta de su capacidad para Bot (así no se programan 8,000 de Top + 8,000 de Bot el mismo día).
+function usoZhongkePorDia(planTop) {
+  const uso = {};
+  ZHONGKES.forEach(mq => {
+    uso[mq] = {};
+    ((planTop && planTop.dias) || []).forEach(d => {
+      uso[mq][d.fecha.toDateString()] = (d.asignacionesPorMaquina[mq] || []).reduce((s, a) => s + a.qty, 0);
+    });
+  });
+  return uso;
+}
+
+function calcularPlanMedioProceso(tipo, maquinas, modelosOrdenados, pickPorModelo, produccionReal, targetsMaquinasObj, ocupado) {
   produccionReal = produccionReal || {};
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const grupoMaterial = tipo === 'Top' ? 'Tapa' : 'Base';
@@ -6132,12 +6146,15 @@ function calcularPlanMedioProceso(tipo, maquinas, modelosOrdenados, pickPorModel
     const _fct = factorDiaCal(cursor);
     if (_fct > 0) {
       const asignacionesPorMaquina = {};
+      let hayOcupado = false;
 
       // Cada máquina toma su propia cola filtrada y ordenada por prioridad —
       // así Zhongke solo ve los códigos marcados como elegibles (625A y las
       // excepciones que se marquen a mano), mientras S1-S5 ven todos.
       maquinas.forEach(maquina => {
         let capacidadRestante = Math.round((targetsMaquinasObj[maquina] || 0) * _fct);
+        const yaOcupado = (ocupado && ocupado[maquina] && ocupado[maquina][cursor.toDateString()]) || 0;
+        if (yaOcupado > 0) { capacidadRestante = Math.max(0, capacidadRestante - yaOcupado); hayOcupado = true; }
         const asignacionesMaquina = [];
         while (capacidadRestante > 0) {
           const activosMaquina = items
@@ -6159,7 +6176,7 @@ function calcularPlanMedioProceso(tipo, maquinas, modelosOrdenados, pickPorModel
 
       const usoTotal = Object.values(asignacionesPorMaquina).reduce((s, arr) => s + arr.reduce((s2, a) => s2 + a.qty, 0), 0);
       diasGenerados.push({ fecha: new Date(cursor), asignacionesPorMaquina, corteEnvio: cicloDeEnvioDelDia(cursor) });
-      diasSinAvanceSeguidos = usoTotal > 0 ? 0 : diasSinAvanceSeguidos + 1;
+      diasSinAvanceSeguidos = (usoTotal > 0 || hayOcupado) ? 0 : diasSinAvanceSeguidos + 1;
       if (diasSinAvanceSeguidos > 14) break;
     }
     cursor.setDate(cursor.getDate() + 1);
@@ -6199,8 +6216,8 @@ function construirTablaRGB() {
   // sigue existiendo para el Plan Pre-Ensamble, pero ya no limita esta tabla). Qué
   // máquina corre cada código específico lo decide el checkbox "Máquinas por código"
   // de abajo (por default todas menos Zhongke, que solo hace el 625A y casos puntuales).
-  const maquinasTop = ['Zhongke', 'S1', 'S2', 'S3', 'S4', 'S5'];
-  const maquinasBot = ['S1', 'S2', 'S3', 'S4', 'S5'];
+  const maquinasTop = [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'];
+  const maquinasBot = [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'];
 
   // El Code Hijo (GH69) y si un modelo necesita Top/Bot salen del MISMO desglose que
   // ya usa la tabla 1 (window._planPickList — Strip/Top/Bot/Bundle, identificados por
@@ -6217,7 +6234,7 @@ function construirTablaRGB() {
   // modelo de la fila, con el material crudo en almacén como tope duro total por
   // modelo (ver calcularPlanMedioProceso, arriba en el archivo).
   const planTop = calcularPlanMedioProceso('Top', maquinasTop, modelosRGBOrdenados, pickPorModelo, produccionReal, targetsMaquinas);
-  const planBot = calcularPlanMedioProceso('Bot', maquinasBot, modelosRGBOrdenados, pickPorModelo, produccionReal, targetsMaquinas);
+  const planBot = calcularPlanMedioProceso('Bot', maquinasBot, modelosRGBOrdenados, pickPorModelo, produccionReal, targetsMaquinas, usoZhongkePorDia(planTop));
 
   const celdaAsignacion = (dia, maquina) => {
     const asigns = dia.asignacionesPorMaquina[maquina] || [];
@@ -6367,7 +6384,7 @@ function construirTablaRGB() {
       ${(() => {
         const sin = [];
         [['Top', codigosTopMap, maquinasTop], ['Bot', codigosBotMap, maquinasBot]].forEach(([tp, mapa, maqs]) => {
-          maqs.forEach(mq => { if (mq === 'Zhongke') return; const n = Object.keys(mapa).filter(c => esElegibleParaMaquina(c, mq)).length; if (!n) sin.push(tp + ' ' + mq); });
+          maqs.forEach(mq => { if (ZHONGKES.includes(mq)) return; const n = Object.keys(mapa).filter(c => esElegibleParaMaquina(c, mq)).length; if (!n) sin.push(tp + ' ' + mq); });
         });
         return sin.length ? '<div style="font-size:12px;color:var(--yellow);margin:0 0 .8rem">⚠ Sin ningún código asignado (no tendrán plan): <b>' + sin.join(', ') + '</b> — revisa el master o los checkbox.</div>' : '';
       })()}
@@ -6810,7 +6827,7 @@ window.actualizarColchon = actualizarColchon;
 
 // Lee en vivo los targets de máquina que ya administra el MES (colección 'targets',
 // mismo proyecto Firebase) — si cambian ahí, aquí se reflejan solos.
-const TARGET_MEDIO_FIJO = { S1: 6000, S2: 6000, S3: 6000, S4: 6000, S5: 6000, Zhongke: 8000 };
+const TARGET_MEDIO_FIJO = { S1: 6000, S2: 6000, S3: 6000, S4: 6000, S5: 6000, Zhongke: 8000, 'Zhongke 2': 8000, 'Zhongke 3': 8000 };
 async function obtenerTargetsMaquinas() {
   const targets = {};
   if (!db) return targets;
@@ -6824,13 +6841,17 @@ async function obtenerTargetsMaquinas() {
     console.error('Error leyendo targets de máquinas:', e);
   }
   // Estado de Máquinas del MES (interruptor Activa/Inactiva): una máquina Inactiva queda en 0 y fuera del plan
+  // Zhongke 2 y 3 se consideran Inactivas mientras nadie las haya activado en el MES.
+  const zkActivas = {};
   try {
     const sm = await db.collection('maquinas_status').get();
     sm.forEach(doc => {
       const d = doc.data();
+      if (d.nombre && d.activa === true) zkActivas[d.nombre] = true;
       if (d.nombre && d.activa === false && ['S1','S2','S3','S4','S5','Zhongke','VC1','VC2'].includes(d.nombre)) targets[d.nombre] = 0;
     });
   } catch (e) { console.warn('[maquinas_status]', e); }
+  ['Zhongke 2', 'Zhongke 3'].forEach(k => { if (!zkActivas[k]) targets[k] = 0; });
   // Target diario fijo de medio proceso (definido por Tavox 2026-10-10): S1–S5 = 6,000 pzas/día, Zhongke = 8,000 pzas/día
   // Si una máquina está en 0 en el MES (apagada / no trabajará) se respeta el 0 y queda fuera del plan.
   // Desde 2026-10-13 manda el target de la pantalla Targets por Máquina del MES; el fijo solo se usa si esa máquina no tiene target en el MES.
@@ -6840,7 +6861,7 @@ async function obtenerTargetsMaquinas() {
 
 function capacidadesPreEnsamble(targets) {
   const t = (n) => targets[n] || 0;
-  let capTop = t('Zhongke');
+  let capTop = ZHONGKES.reduce((s, z) => s + t(z), 0);
   let capBot = 0;
   ['S1', 'S2', 'S3', 'S4', 'S5'].forEach(m => {
     const tipo = window.simTipoMaquinaPreEnsamble[m] || 'TOP';
@@ -7925,8 +7946,8 @@ async function calcularColasMedioProceso(conTargetOrdenado, produccionReal) {
   });
   const prio = (sm) => (window.simPrioridadPorModelo && window.simPrioridadPorModelo[sm]) || 999;
   const ordenados = conTargetOrdenado.slice().sort((a, b) => prio(a) - prio(b));
-  const planTop = calcularPlanMedioProceso('Top', ['Zhongke', 'S1', 'S2', 'S3', 'S4', 'S5'], ordenados, pickPorModelo, produccionReal, targetsMaq);
-  const planBot = calcularPlanMedioProceso('Bot', ['S1', 'S2', 'S3', 'S4', 'S5'], ordenados, pickPorModelo, produccionReal, targetsMaq);
+  const planTop = calcularPlanMedioProceso('Top', [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'], ordenados, pickPorModelo, produccionReal, targetsMaq);
+  const planBot = calcularPlanMedioProceso('Bot', [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'], ordenados, pickPorModelo, produccionReal, targetsMaq, usoZhongkePorDia(planTop));
   const descDe = (tipo, modelos) => {
     const sm = modelos[0];
     const pick = (pickPorModelo[sm] || {})[tipo];
@@ -7974,8 +7995,8 @@ async function calcularColasMedioProceso(conTargetOrdenado, produccionReal) {
     });
     (colas[maq] = colas[maq] || []).push(...Object.values(porCodigo));
   };
-  ['Zhongke', 'S1', 'S2', 'S3', 'S4', 'S5'].forEach(m => agregar(m, 'Top', planTop));
-  ['S1', 'S2', 'S3', 'S4', 'S5'].forEach(m => agregar(m, 'Bot', planBot));
+  [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'].forEach(m => agregar(m, 'Top', planTop));
+  [...ZHONGKES, 'S1', 'S2', 'S3', 'S4', 'S5'].forEach(m => agregar(m, 'Bot', planBot));
 
   // VC1 (Chip Board Top) y VC2 (Chip Board Bottom) — [FIX-VC 2026-11-27]
   //  · Lo que hay que ranurar sale de lo MISMO que necesitan las máquinas de Top/Bottom (Pendiente − caja terminada ya en
@@ -10085,7 +10106,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.23-r1'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.28-r2'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

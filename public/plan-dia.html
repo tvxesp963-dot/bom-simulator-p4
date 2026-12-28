@@ -521,7 +521,7 @@ function unirSinMat(rows, sumar){
 }
 function armar(){
   var DM = datosArea('medio'), DB = datosArea('bundle');
-  var A = { assy: filasAssy(DATOS.assy), medio: filasColas(DM, ['Zhongke','S1','S2','S3','S4','S5','VC1','VC2'], function(k){ return k; }), bundle: filasColas(DB, ['B1','B2','PRE'], function(k){ return k === 'PRE' ? 'Pre kit' : k; }) };
+  var A = { assy: filasAssy(DATOS.assy), medio: filasColas(DM, ['Zhongke','Zhongke 2','Zhongke 3','S1','S2','S3','S4','S5','VC1','VC2'], function(k){ return k; }), bundle: filasColas(DB, ['B1','B2','PRE'], function(k){ return k === 'PRE' ? 'Pre kit' : k; }) };
   var N = {};
   Object.keys(A).forEach(function(k){ if (k === 'assy') { N[k] = []; return; } N[k] = A[k].filter(function(r){ return r.cls === 'no' && !r.guiado; }); A[k] = A[k].filter(function(r){ return !(r.cls === 'no' && !r.guiado); }); });
   if (MODO === 'cascada') {
@@ -605,7 +605,7 @@ function pintar(){
   if (AREAS.bundle) { secs += '<div class="sec b">' + esc(T.bundle) + '</div>' + bloque('bundle', X); if (DATOS.bundle) pubs.push('Bundle ' + fechaHora(DATOS.bundle.publicadoEn)); }
   var sem = 'W' + isoSemana(new Date());   // misma semana que el asunto del correo (fecha de hoy)
   root.innerHTML =
-    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.21-r1</span></h1>' +
+    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.28-r2</span></h1>' +
     '<span class="noprint">' + ['assy','medio','bundle'].map(function(k){ return '<label class="chk"><input type="checkbox" ' + (AREAS[k] ? 'checked' : '') + ' onchange="AREAS.' + k + '=this.checked;pintar()"> ' + (k === 'assy' ? 'ASSY' : k === 'medio' ? 'Medio proceso' : 'Bundle') + '</label>'; }).join('') + '</span>' +
     '<button class="btn" onclick="window.print()">' + esc(T.imprimir) + '</button><button class="btn w" id="btnWa" onclick="enviarWhatsApp()">' + esc(T.wa) + '</button><button class="btn x" id="btnXl" onclick="exportarExcel()">' + esc(T.excel) + '</button><button class="btn g" onclick="fijarPlan()">' + esc(T.fijar) + '</button><button class="btn g" onclick="verCambios()">' + esc(T.cambios) + '</button><button class="btn g" onclick="verVivo()">' + esc(T.act) + '</button><button class="btn g" onclick="setModo(MODO===\'cascada\'?\'actual\':\'cascada\')">' + esc(MODO === 'cascada' ? T.modoC : T.modoA) + '</button></div>' +
     '<div class="msg" id="msg"></div>' +

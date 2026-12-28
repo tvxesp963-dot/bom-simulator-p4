@@ -16,12 +16,12 @@
     window.goTab = function (n) {
       var r = og.apply(this, arguments);
       // La página se carga hasta que se abre la pestaña y se quita al salir: así no gasta lecturas de Firebase cuando no se usa
-      if (n === 'matriz') { if (!pag.firstChild) pag.innerHTML = '<iframe src="matriz-envio.html" title="Matriz de envío" allow="clipboard-write; web-share" style="border:0;width:100%;height:calc(100vh - 110px);display:block;background:#eef1f6"></iframe>'; }
+      if (n === 'matriz' && window.puedeVerModulo('matriz')) { if (!pag.firstChild) pag.innerHTML = '<iframe src="matriz-envio.html" title="Matriz de envío" allow="clipboard-write; web-share" style="border:0;width:100%;height:calc(100vh - 110px);display:block;background:#eef1f6"></iframe>'; }
       else if (pag.firstChild) pag.innerHTML = '';
       return r;
     };
-    var ocultar = function () { tab.style.display = 'none'; };
-    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) ocultar();
+    var ocultar = function () { tab.style.display = window.puedeVerModulo('matriz') ? '' : 'none'; };
+    ocultar();
     if (typeof window.activarModoSoloSimulador === 'function') { var oa = window.activarModoSoloSimulador; window.activarModoSoloSimulador = function () { var r = oa.apply(this, arguments); ocultar(); return r; }; }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poner); else poner();

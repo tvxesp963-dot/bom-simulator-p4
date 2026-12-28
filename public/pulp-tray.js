@@ -338,12 +338,12 @@
     pag.innerHTML = '<div id="ptCaja" style="max-width:1400px;margin:0 auto;color:var(--text,#fff);font-size:13px"></div>';
     var ref = $('page-admin');
     if (ref && ref.parentNode) ref.parentNode.insertBefore(pag, ref); else document.body.appendChild(pag);
-    // Usuarios de solo lectura no ven esta pestaña (igual que Consolidado, Producir y Admin)
-    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) tab.style.display = 'none';
+    // Usuarios de lectura: la ven solo si tienen marcada la pestaña Pulp Tray
+    if (!puedeVerModulo('pulp')) tab.style.display = 'none';
     if (typeof activarModoSoloSimulador === 'function' && !window.__ptWrapLectura) {
       window.__ptWrapLectura = true;
       var orig = activarModoSoloSimulador;
-      window.activarModoSoloSimulador = function () { var r = orig.apply(this, arguments); var tb = $('tab-pulp'); if (tb) tb.style.display = 'none'; return r; };
+      window.activarModoSoloSimulador = function () { var r = orig.apply(this, arguments); var tb = $('tab-pulp'); if (tb) tb.style.display = puedeVerModulo('pulp') ? '' : 'none'; return r; };
     }
     // goTab ya muestra/oculta páginas por id; solo avisamos al abrir la nuestra
     if (typeof goTab === 'function' && !window.__ptWrapGoTab) {
@@ -933,6 +933,7 @@
     });
   }
   function guardarHist() {
+    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) return Promise.resolve(); // Lectura: no guarda para los demás
     if (!S.fc || typeof db === 'undefined' || !db) return Promise.resolve();
     var fm = firma(S.fc);
     return leerHist().then(function (l) {

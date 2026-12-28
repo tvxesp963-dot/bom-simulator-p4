@@ -644,6 +644,7 @@
     });
   }
   function guardarHist() {
+    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) return Promise.resolve(); // Lectura: no guarda para los demás
     if (!S.fc || typeof db === 'undefined' || !db) return Promise.resolve();
     var fm = firma(S.fc);
     return (H.lista ? Promise.resolve(H.lista) : leerHist()).then(function (l) {
@@ -717,11 +718,11 @@
     pag.innerHTML = '<div id="fpCaja" style="max-width:1600px;margin:0 auto;color:var(--text);font-size:13px"></div>';
     var ref = $('page-admin');
     if (ref && ref.parentNode) ref.parentNode.insertBefore(pag, ref); else document.body.appendChild(pag);
-    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) tab.style.display = 'none';
+    if (!puedeVerModulo('fcst')) tab.style.display = 'none';
     if (typeof activarModoSoloSimulador === 'function' && !window.__fpWrapLectura) {
       window.__fpWrapLectura = true;
       var orig = activarModoSoloSimulador;
-      window.activarModoSoloSimulador = function () { var r = orig.apply(this, arguments); var tb = $('tab-fcst'); if (tb) tb.style.display = 'none'; return r; };
+      window.activarModoSoloSimulador = function () { var r = orig.apply(this, arguments); var tb = $('tab-fcst'); if (tb) tb.style.display = puedeVerModulo('fcst') ? '' : 'none'; return r; };
     }
     if (typeof goTab === 'function' && !window.__fpWrapGoTab) {
       window.__fpWrapGoTab = true;
@@ -1592,6 +1593,7 @@
 
   // ---------- Iniciar plan: el PO Balance entra por el MISMO lector del Excel de siempre ----------
   function iniciar() {
+    if (typeof modoSoloSimulador !== 'undefined' && modoSoloSimulador) { alert('Solo el administrador puede iniciar el plan.'); return; }
     if (!S.res) { msg(t('vacio'), 'warn'); return; }
     if (typeof cargarPlanMultiExcel !== 'function') { msg(t('error') + 'cargarPlanMultiExcel', 'err'); return; }
     var p = libroPO(S.res); if (!p.n) { msg(t('nadaPO'), 'warn'); return; }

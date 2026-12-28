@@ -36,11 +36,13 @@ td.nt{background:#fffbe9;text-align:left;white-space:normal;min-width:120px;max-
 .login{max-width:340px;margin:60px auto;background:#fff;border:1px solid #d3dae7;border-radius:12px;padding:18px;display:grid;gap:10px}.login input{border:1px solid #b9c3d6;border-radius:8px;padding:10px;font-size:15px}.login a{color:#1a5fc4;font-size:13px;cursor:pointer;text-decoration:underline}.err{color:#b3161d;font-size:13px}
 #sheet.foto{width:max-content;border:0;padding:22px}#sheet.foto .sc{overflow:visible}#sheet.foto table{zoom:1!important}#sheet.foto thead{position:static!important;box-shadow:none!important}#sheet.foto thead,#sheet.foto thead tr{background:none!important}#sheet.foto .sub{max-width:1900px}
 @media print{@page{size:landscape;margin:6mm}body{background:#fff}.np,.mv{display:none!important}.w{padding:0;max-width:none}#sheet{border:0;padding:0}.sc{overflow:visible}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}#sheet{zoom:.6}table{zoom:1!important}.sc.fit thead{position:static;box-shadow:none}tr{page-break-inside:avoid}}
+.bd{padding:4px 7px;line-height:0;background:#fff}.bd img{width:28px;height:19px;object-fit:cover;border-radius:3px;border:1px solid #d3dae7;display:block}.bd.on{background:#fff;border-color:#1a73e8;box-shadow:0 0 0 2px #1a73e8}.bd:not(.on) img{opacity:.6}
+#ntM{position:fixed;inset:0;background:rgba(10,20,40,.55);display:grid;place-items:center;z-index:50;padding:14px}#ntM>div{background:#fff;border-radius:12px;padding:18px;width:min(460px,100%);display:grid;gap:11px}#ntM h3{margin:0;font-size:17px;color:#1a3a6b}#ntM textarea{border:1px solid #b9c3d6;border-radius:8px;padding:10px;font:15px "Segoe UI",system-ui,sans-serif;min-height:80px;resize:vertical;width:100%}#ntM label{display:flex;gap:9px;align-items:flex-start;border:1px solid #d3dae7;border-radius:8px;padding:9px 11px;cursor:pointer}#ntM label small{display:block;color:#56627a}#ntM .f{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}td.nt.st{background:#fbdcd9;color:#a31b12;font-weight:700}
 </style>
 </head>
 <body><div class="w" id="root"></div>
 <script>
-var VERSION='v2026.12.28-r1';
+var VERSION='v2026.12.28-r2';
 // 24-dic r1: TOP PAD en PARA HACER TOP. Entra al mínimo de lo que se puede hacer de Top. Los modelos que no lo llevan en el BOM salen con —.
 // r6: BUSCADOR por número de parte (igual que Envíos Bundle): deja solo los modelos y columnas de ese código. Si se busca un modelo, sale su renglón completo.
 //     Es solo vista: la cascada se calcula siempre con todos los modelos. Excel, WhatsApp e Imprimir salen con lo que se esté viendo.
@@ -81,6 +83,11 @@ ko:{ti:'출하 및 부품 매트릭스',s1:'🔗 = 여러 모델이 함께 쓰�
 Object.assign(T.es,{nTodo:'⚠ Se usó todo el inventario',nFal:'Faltan',nPara:'Faltan para',nUso:'⚠ Inventario usado en',nMas:'y {n} más'});
 Object.assign(T.en,{nTodo:'⚠ All stock used',nFal:'Short',nPara:'Short for',nUso:'⚠ Stock used by',nMas:'and {n} more'});
 Object.assign(T.ko,{nTodo:'⚠ 재고 전량 사용',nFal:'부족',nPara:'부족 모델',nUso:'⚠ 재고 사용 모델',nMas:'외 {n}개'});
+// [2026-12-28 r2] Banderas como en las demás pantallas, y nota que detiene el modelo
+Object.assign(T.es,{NOTA:'Nota',ntT:'Nota de {m}',ntS:'⛔ No se puede correr',ntSs:'El modelo sale DETENIDO',ntI:'ℹ️ Solo informativa',ntIs:'No cambia el estado del modelo',ntG:'Guardar',ntB:'Borrar nota',ntC:'Cancelar',ntE:'Escribe el motivo…'});
+Object.assign(T.en,{NOTA:'Note',ntT:'Note for {m}',ntS:'⛔ Cannot run',ntSs:'The model shows ON HOLD',ntI:'ℹ️ Information only',ntIs:'Does not change the model status',ntG:'Save',ntB:'Delete note',ntC:'Cancel',ntE:'Type the reason…'});
+Object.assign(T.ko,{NOTA:'메모',ntT:'{m} 메모',ntS:'⛔ 가동 불가',ntSs:'모델이 대기로 표시됩니다',ntI:'ℹ️ 참고용',ntIs:'모델 상태는 바뀌지 않습니다',ntG:'저장',ntB:'메모 삭제',ntC:'취소',ntE:'사유를 입력하세요…'});
+function band(l,on,js){return'<button type="button" class="bd'+(on?' on':'')+'" title="'+{es:'Español',en:'English',ko:'한국어'}[l]+'" onclick="'+js+'"><img src="https://flagcdn.com/w40/'+{es:'mx',en:'us',ko:'kr'}[l]+'.png" alt="'+l.toUpperCase()+'"></button>'}
 var L='es',ORD='envio',V='i',C=1,F=''; 
 function lee(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}} function graba(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 var Q='';   // código buscado
@@ -116,7 +123,7 @@ function inv(r){var pn=up(r.pn),a=INV[pn]||[];if(!a.length)return{q:0};if(/^GH6[
 function modelos(){return((PLAN&&PLAN.modelos)||[]).map(function(m){var f=(BOM||[]).filter(function(r){return r.sm===m.sm});return{m:m,f:f}})}
 function calcular(){
  var pool={},hoy=iso(new Date()),man=new Date();man.setDate(man.getDate()+1);man=iso(man);
- var A=modelos().map(function(x){var m=x.m,o={sm:m.sm,code:m.code||'',po:m.poBalance,en:m.target||0,he:m.producido||0,fa:Math.max(0,m.pendiente||0),fecha:m.fecha||'',pr:m.prioridad||999,conf:!!m.confirmado,x:x,c:{}};o.urg=!!o.fecha&&o.fecha<=man&&o.fa>0;o.atr=!!o.fecha&&o.fecha<hoy&&o.fa>0;return o});
+ var A=modelos().map(function(x){var m=x.m,o={sm:m.sm,code:m.code||'',po:m.poBalance,en:m.target||0,he:m.producido||0,fa:Math.max(0,m.pendiente||0),fecha:m.fecha||'',pr:m.prioridad||999,conf:!!m.confirmado,x:x,c:{}};o.urg=!!o.fecha&&o.fecha<=man&&o.fa>0;o.atr=!!o.fecha&&o.fecha<hoy&&o.fa>0;o.par=o.fa>0&&para(o.sm,o.fecha);return o});
  var fe=function(o){return o.fecha||'9999'};
  var mano=ORD==='manual'&&MANO.plan===(PLAN.planCargadoEn||'')&&MANO.l?MANO.l:null;
  A.sort(function(a,b){if(mano){var x=mano.indexOf(a.sm),y=mano.indexOf(b.sm);x=x<0?999:x;y=y<0?999:y;var q=(a.fa>0?0:1)-(b.fa>0?0:1)||x-y;if(q)return q}var k=(b.conf&&b.fa>0?1:0)-(a.conf&&a.fa>0?1:0);return ORD==='prio'?k||a.pr-b.pr||fe(a).localeCompare(fe(b)):fe(a).localeCompare(fe(b))||k||a.pr-b.pr});
@@ -131,8 +138,8 @@ function calcular(){
  var toma=function(x,q){var z=Math.max(0,Math.min(pool[x.key],q));pool[x.key]-=z;x.u+=z};
  // 2) lo que puede correr = mínimo de sus piezas con lo que queda en la cascada
  A.forEach(function(o){var lib={};o.hay.forEach(function(k){lib[k]=pool[o.c[k].key]});
-  o.p=o.sinBom?0:o.hay.reduce(function(s,k){return Math.min(s,lib[k])},o.fa);
-  o.lim=o.p<o.fa?o.hay.filter(function(k){return lib[k]<=o.p}):[];
+  o.p=o.sinBom||o.par?0:o.hay.reduce(function(s,k){return Math.min(s,lib[k])},o.fa);
+  o.lim=o.p<o.fa?o.hay.filter(function(k){return lib[k]<=o.p}):[];if(o.par)o.lim=['NOTA'].concat(o.lim);
   o.hay.forEach(function(k){toma(o.c[k],ORD==='prio'?o.fa:o.p)})});
  // 3) lo que sobró se aparta, en el mismo orden, para lo que sigue pendiente (así el faltante total siempre es necesidad − inventario)
  if(ORD!=='prio')A.forEach(function(o){o.hay.forEach(function(k){toma(o.c[k],o.fa-o.c[k].u)})});
@@ -144,8 +151,8 @@ function calcular(){
    if(VIRGEN[h[0]]&&x.d>0){var w=comp(fl,VIRGEN[h[0]]);if(w){var ky='H|'+up(w.pn)+'|'+nd(w.desc);abre(ky,inv(w).q);var z=Math.min(pool[ky],x.d);pool[ky]-=z;if(z>0)x.vir=z}}});
   // lo que se puede hacer del Top/Bottom que falta: el mínimo de sus materiales (sin materiales en el BOM = no se puede saber = 0)
   ['Top','Bot'].forEach(function(k){var x=o.c[k];if(!x||x.d<=0)return;var hs=HIJOS.filter(function(h){return h[2]===k&&o.c[h[0]]});x.hac=hs.length?hs.reduce(function(s,h){var y=o.c[h[0]];return Math.min(s,y.u+(y.vir||0))},x.d):0});
-  o.pm=o.sinBom?0:o.hay.reduce(function(s,k){var x=o.c[k];return Math.min(s,x.u+(x.hac||0))},o.fa);
-  o.fin=o.fa<=0;o.full=!o.fin&&!o.sinBom&&o.p===o.fa});
+  o.pm=o.sinBom||o.par?0:o.hay.reduce(function(s,k){var x=o.c[k];return Math.min(s,x.u+(x.hac||0))},o.fa);
+  o.fin=o.fa<=0;o.full=!o.fin&&!o.sinBom&&!o.par&&o.p===o.fa});
  var pos=0;A.forEach(function(o){o.pos=o.fa>0?++pos:0;Object.keys(o.c).forEach(function(k){var x=o.c[k];x.com=usan[x.key]>1})});
  notasInv(A);return A}
 // Una nota por celda, solo si la pieza la usan varios modelos, había inventario y ya no alcanzó para todos (el Virgen que cubre ya está descontado)
@@ -172,6 +179,8 @@ function lista(){return calcular().filter(function(o){return o.fa>0}).map(functi
 function pone(sm,idx){var l=lista(),i=l.indexOf(sm);if(i<0)return;l.splice(i,1);l.splice(Math.max(0,Math.min(l.length,idx)),0,sm);MANO={plan:PLAN.planCargadoEn||'',l:l};graba('matrizMano',JSON.stringify(MANO));orden('manual')}
 function mueve(sm,d){var v=[];grupos(calcular()).g.forEach(function(g){g.l.forEach(function(o){if(o.fa>0)v.push(o.sm)})});var i=v.indexOf(sm),z=v[i+d];if(z)pone(sm,lista().indexOf(z))}   // se compara con el renglón visible de arriba/abajo
 function pidePos(sm){var l=lista(),x=parseInt(prompt(t('pos').replace('{m}',sm).replace('{n}',l.length),l.indexOf(sm)+1));if(x>=1)pone(sm,x-1)}
+// Toda nota detiene el modelo, menos las guardadas como "Solo informativa" (d:false)
+function para(sm,f){var x=NOTAS[sm+'|'+f];return!!(x&&x.t&&x.d!==false)}
 function nota(o){var x=NOTAS[o.sm+'|'+o.fecha];return x&&x.t||''}
 
 function pintar(){
@@ -181,7 +190,7 @@ function pintar(){
  if(F&&F!=='u'&&!PLAN.modelos.some(function(m){return(m.fecha||'')===F}))F='';
  var A=calcular(),G=grupos(A),W=G.W,fs=[],cods={};A.forEach(function(o){Object.keys(o.c).forEach(function(k){(cods[o.c[k].pn]=cods[o.c[k].pn]||{})[t(k)]=1})});var K=soloQ(W,columnas(A));A.forEach(function(o){if(o.fecha&&fs.indexOf(o.fecha)<0)fs.push(o.fecha)});fs.sort();
  var sum=function(a,k){return a.reduce(function(s,o){return s+(o[k]||0)},0)},b=function(on,js,tx,cl){return'<button class="'+(on?'on':'')+(cl?' '+cl:'')+'" onclick="'+js+'">'+esc(tx)+'</button>'};
- var h='<div class="bar np"><h1>🧩 '+esc(t('ti'))+' <small>'+VERSION+'</small></h1><span class="sp"></span>'+b(0,'window.print()',t('pr'),'bp')+'<button class="bw" id="bWa" onclick="whats()">📱 WhatsApp</button><button class="bx" id="bXl" onclick="excel()">📊 Excel</button>'+b(0,'cargar()',t('act'))+['es','en','ko'].map(function(l){return b(L===l,"idioma('"+l+"')",l.toUpperCase())}).join('')+'</div>'+
+ var h='<div class="bar np"><h1>🧩 '+esc(t('ti'))+' <small>'+VERSION+'</small></h1><span class="sp"></span>'+b(0,'window.print()',t('pr'),'bp')+'<button class="bw" id="bWa" onclick="whats()">📱 WhatsApp</button><button class="bx" id="bXl" onclick="excel()">📊 Excel</button>'+b(0,'cargar()',t('act'))+['es','en','ko'].map(function(l){return band(l,L===l,"idioma('"+l+"')")}).join('')+'</div>'+
  '<div class="bar np">'+b(!F&&!Q,"fil('')",t('all'))+b(F==='u',"fil('u')",t('soloU'))+(fs.length>6?'<select onchange="fil(this.value)"><option value="">'+esc(t('env'))+'…</option>'+fs.map(function(f){return'<option value="'+f+'"'+(F===f?' selected':'')+'>'+esc(fCorta(f))+'</option>'}).join('')+'</select>':fs.map(function(f){return b(F===f,"fil('"+f+"')",fCorta(f))}).join(''))+'<span style="width:8px"></span>'+b(V==='i',"V='i';pintar()",t('inv'))+b(V==='f',"V='f';pintar()",t('fal'))+b(C,'C=C?0:1;pintar()',t('cod'))+'<span style="width:8px"></span><select title="'+esc(t('or'))+'" onchange="orden(this.value)"><option value="envio"'+(ORD==='envio'?' selected':'')+'>'+esc(t('o1'))+'</option><option value="prio"'+(ORD==='prio'?' selected':'')+'>'+esc(t('o2'))+'</option>'+(ORD==='manual'?'<option value="manual" selected>'+esc(t('o3'))+'</option>':'')+'</select>'+(ORD==='manual'?b(0,"orden('envio')",t('qui')):'')+'</div><div class="bar np"><input id="bTxt" autocomplete="off" value="'+esc(Q)+'" placeholder="'+esc(t('bPh'))+'" oninput="busca(this.value)"><select id="bSel" onchange="busca(this.value)"><option value="">'+esc(t('bSel'))+'</option>'+Object.keys(cods).sort().map(function(c){return'<option value="'+esc(c)+'"'+(c===Q?' selected':'')+'>'+esc(c+' · '+Object.keys(cods[c]).join(' / '))+'</option>'}).join('')+'</select>'+(Q?b(1,"busca('')",t('bX')):'')+'</div><div id="msg" class="msg np '+MSG[1]+'">'+esc(MSG[0])+'</div>';
  var ed=(Date.now()-Date.parse(PLAN.publicadoEn||0))/36e5,av=A.some(function(o){return Object.keys(o.c).some(function(k){return o.c[k].av&&o.c[k].need})});
  h+='<div id="sheet"><h2>'+esc(t('ti'))+' — '+semana(new Date())+(Q?' · 🔎 '+esc(t('bT'))+' '+esc(Q):'')+'</h2><div class="sub">'+esc(t('plan'))+': <b>'+fHora(PLAN.publicadoEn)+'</b> · '+esc(t('ims'))+': <b>'+fHora(INVms)+'</b> · '+esc(t('arch'))+': '+esc(PLAN.planArchivo||'—')+'<br>'+esc(t({prio:'o2',manual:'o3l'}[ORD]||'o1'))+'. '+esc(t(ORD==='prio'?'s2':'s1'))+'</div>'+(ed>2?'<div class="warn">⚠ '+esc(t('viejo').replace('{h}',Math.round(ed)))+'</div>':'');
@@ -193,7 +202,7 @@ function pintar(){
   g.l.forEach(function(o){var e=estado(o),bad=o.urg&&!o.full,cp=o.fin?'na':o.full?(o.urg?'gu':'ok'):(o.p>0?'me':'no')+(o.urg?' u':'');
    h+='<tr class="'+(bad?'rf':o.urg?'rg':'')+'"><td class="po">'+(o.pos?'<b data-s="'+esc(o.sm)+'" onclick="pidePos(this.dataset.s)">'+o.pos+'</b><span class="mv"><button data-s="'+esc(o.sm)+'" onclick="mueve(this.dataset.s,-1)">▲</button><button data-s="'+esc(o.sm)+'" onclick="mueve(this.dataset.s,1)">▼</button></span>':'')+'</td><td class="l"><b>'+esc(o.sm)+'</b><small>'+esc(o.code)+'</small>'+(ORD==='manual'&&o.fecha?'<small class="fe">🚚 '+esc(fCorta(o.fecha))+'</small>':'')+'</td><td class="e"><span class="'+e[0]+'">'+esc(e[1])+'</span>'+(bad?'<i>🔥 '+esc(t(o.atr?'at':'ur'))+'</i>':'')+(o.conf&&!o.fin?'<i style="color:#1a3a6b">🏭 '+esc(t('cf'))+'</i>':'')+(o.falB.length&&!o.fin?'<i style="color:#8a5a00">⚠ '+esc(t('nb')+': '+o.falB.map(t).join(', '))+'</i>':'')+'</td><td>'+(o.po==null?'—':n(o.po))+'</td><td>'+n(o.en)+'</td><td>'+(o.he?n(o.he):'—')+'</td><td class="n">'+n(o.fa)+'</td><td class="n '+cp+'">'+(o.fin?'—':n(o.p)+(o.lim.length?'<small class="lm">'+esc(t('lim')+': '+o.lim.map(t).join(', '))+'</small>':'')+(o.pm>o.p?'<small class="lm">'+esc(t('pm'))+': '+n(o.pm)+'</small>':''))+'</td>'+
    K.map(function(k){var x=o.c[k[0]];if(!x)return'<td class="c na">—</td>';var v=valor(x,V);return'<td class="n c '+clase(o,x)+'">'+(v===null?'·':V==='i'?n(v):v<0?'−'+n(-v):'✓')+(x.av?' ⚠':'')+(C?'<small>'+esc(x.pn)+'</small>':'')+(x.com?'<small class="cm">🔗 '+esc(t('de'))+' '+n(x.inv)+'</small>':'')+(x.vir?'<small>'+esc(t('vir'))+' '+n(x.vir)+'</small>':'')+(x.hac?'<small><b>+'+n(x.hac)+' '+esc(t('hac'))+'</b></small>':'')+(x.nt?'<small class="nu">'+x.nt.map(esc).join('<br>')+'</small>':'')+'</td>'}).join('')+
-   '<td class="nt" data-k="'+esc(o.sm+'|'+o.fecha)+'" onclick="editaNota(this.dataset.k)">'+esc(nota(o))+'</td></tr>'});
+   '<td class="nt'+(o.par?' st':'')+'" data-k="'+esc(o.sm+'|'+o.fecha)+'" onclick="editaNota(this.dataset.k)">'+esc(nota(o))+'</td></tr>'});
   h+='<tr class="tot"><td></td><td class="l">'+esc(t('tot'))+(g.man?'':' '+esc(fCorta(g.f)))+'</td><td></td><td>'+n(sum(g.l,'po'))+'</td><td>'+n(sum(g.l,'en'))+'</td><td>'+n(sum(g.l,'he'))+'</td><td>'+n(sum(g.l,'fa'))+'</td><td>'+n(sum(g.l,'p'))+'</td><td colspan="'+(K.length+1)+'"></td></tr>'});
  if(!W.length)h+='<tr><td colspan="'+(K.length+9)+'" style="text-align:center;padding:22px">'+esc(Q?t('bNo'):'—')+'</td></tr>';
  h+='</tbody></table></div><div class="lg"><span><i style="background:#e3131f"></i><i style="background:#ff9100"></i>'+esc(t('l0'))+'</span>'+[['#e2f5e8','l1'],['#fff0c2','l2'],['#fbdcd9','l3'],['#fff','l4'],['#fffbe9','l5']].map(function(x){return'<span><i style="background:'+x[0]+'"></i>'+esc(t(x[1]))+'</span>'}).join('')+(av?'<span>'+esc(t('l6'))+'</span>':'')+'</div></div>';
@@ -202,8 +211,16 @@ function pintar(){
 function ajusta(){var sc=document.querySelector('.sc'),tb=sc&&sc.querySelector('table');if(!tb)return;sc.className='sc';tb.style.zoom=1;tb.style.width='auto';var w=sc.clientWidth,z=w/(tb.offsetWidth+2);tb.style.width='100%';if(z>=1){sc.className='sc fit';return}if(z<.58)return;tb.style.zoom=Math.floor(z*1000)/1000;sc.className='sc fit'}
 var RZ;window.addEventListener('resize',function(){clearTimeout(RZ);RZ=setTimeout(ajusta,120)});
 function idioma(l){L=l;graba('autoChkLang',l);pintar()} function orden(v){ORD=v;graba('matrizOrden',v);pintar()}
-function editaNota(k){var a=k.split('|'),x=prompt(t('nota').replace('{m}',a[0]),(NOTAS[k]||{}).t||'');if(x===null)return;x=x.trim().slice(0,140);
- var o={};o[k]=x?{t:x,por:(firebase.auth().currentUser||{}).email||'',en:new Date().toISOString()}:firebase.firestore.FieldValue.delete();
+function cierraNota(){var m=document.getElementById('ntM');if(m)m.remove()}
+function editaNota(k){cierraNota();var a=k.split('|'),v=NOTAS[k]||{},m=document.createElement('div');m.id='ntM';
+ var op=function(val,on,x,y){return'<label><input type="radio" name="ntR" value="'+val+'"'+(on?' checked':'')+'><span><b>'+esc(t(x))+'</b><small>'+esc(t(y))+'</small></span></label>'};
+ m.innerHTML='<div><h3>📝 '+esc(t('ntT').replace('{m}',a[0]))+'</h3><textarea id="ntX" maxlength="140" placeholder="'+esc(t('ntE'))+'">'+esc(v.t||'')+'</textarea>'+op('1',v.d!==false,'ntS','ntSs')+op('0',v.d===false,'ntI','ntIs')+'<div class="f">'+(v.t?'<button id="ntB">'+esc(t('ntB'))+'</button>':'')+'<button id="ntC">'+esc(t('ntC'))+'</button><button class="on" id="ntG">'+esc(t('ntG'))+'</button></div></div>';
+ document.body.appendChild(m);var tx=document.getElementById('ntX');tx.focus();
+ m.onclick=function(e){if(e.target===m)cierraNota()};m.onkeydown=function(e){if(e.key==='Escape')cierraNota()};document.getElementById('ntC').onclick=cierraNota;
+ var bo=document.getElementById('ntB');if(bo)bo.onclick=function(){guardaNota(k,'',true)};
+ document.getElementById('ntG').onclick=function(){guardaNota(k,tx.value,m.querySelector('input[name=ntR]:checked').value==='1')}}
+function guardaNota(k,x,d){x=String(x).trim().slice(0,140);cierraNota();
+ var o={};o[k]=x?{t:x,d:d,por:(firebase.auth().currentUser||{}).email||'',en:new Date().toISOString()}:firebase.firestore.FieldValue.delete();
  db.collection('bom_simulator_p4').doc('matriz_notas').set({notas:o},{merge:true}).then(function(){msg(t('notaO'),'ok')}).catch(function(e){msg(t('notaE')+(e&&e.message||e),'er')})}
 
 /* ===== Lectura de datos ===== */
@@ -250,14 +267,14 @@ function excel(){traba('bXl',1);msg(t('gX'));return script('https://cdnjs.cloudf
     // cada modelo ocupa 2 renglones de Excel (número + código) unidos: el número queda como número y se puede sumar
     [[o.pos||'',{b:1}],[o.sm+(ORD==='manual'&&o.fecha?'\n'+t('env')+' '+fCorta(o.fecha):''),{b:1,h:'left',f:mf}],[o.code,{h:'left',f:mf,s:10}],[e[1]+(bad?'\n'+t(o.atr?'at':'ur'):'')+(o.conf&&!o.fin?'\n'+t('cf'):'')+(o.falB.length&&!o.fin?'\n'+t('nb')+': '+o.falB.map(t).join(', '):'')+(o.lim.length?'\n'+t('lim')+': '+o.lim.map(t).join(', '):'')+(o.pm>o.p?'\n'+t('pm')+': '+n(o.pm):''),{b:1,f:ec[0],c:ec[1]}],[o.po==null?'—':o.po,{}],[o.en,{}],[o.he,{}],[o.fa,{b:1}],[o.fin?'—':o.p,{b:1,f:cp[0],c:cp[1]}]].forEach(function(x,i){pon(r,i+1,x[0],x[1]);pon(r+1,i+1,null,x[1]);ws.mergeCells(r,i+1,r+1,i+1)});
     K.forEach(function(k,i){var x=o.c[k[0]],q=COL[clase(o,x)],val=x?valor(x,v):'—';if(x)val=val===null?'·':val===0&&v==='f'?'✓':val;var a=pon(r,10+i,val,{b:1,s:12,f:q[0],c:q[1]}),b=pon(r+1,10+i,x?x.pn+(x.av?' ⚠':'')+(x.com?'\n🔗 '+t('de')+' '+n(x.inv):'')+(x.vir?'\n'+t('vir')+' '+n(x.vir):'')+(x.hac?'\n+'+n(x.hac)+' '+t('hac'):'')+(x.nt?'\n'+x.nt.join('\n'):''):'',{s:8,f:q[0],c:q[1]});a.border={top:B,left:B,right:B};b.border={bottom:B,left:B,right:B}});
-    pon(r,nc,nota(o),{h:'left',f:'FFFFFBE9'});pon(r+1,nc,null,{f:'FFFFFBE9'});ws.mergeCells(r,nc,r+1,nc);var ln=K.reduce(function(a,k){var x=o.c[k[0]];return x?Math.max(a,1+(x.com?1:0)+(x.vir?1:0)+(x.hac?2:0)+(x.nt?x.nt.length*2:0)):a},1),le=1+(bad?1:0)+(o.conf&&!o.fin?1:0)+(o.falB.length&&!o.fin?2:0)+(o.lim.length?1:0)+(o.pm>o.p?2:0);ws.getRow(r).height=20;ws.getRow(r+1).height=Math.max(ln*11.5+3,le*15.5-18,14);r+=2});
+    pon(r,nc,nota(o),{h:'left',b:o.par,f:o.par?'FFFBDCD9':'FFFFFBE9',c:o.par?'FFA31B12':undefined});pon(r+1,nc,null,{f:o.par?'FFFBDCD9':'FFFFFBE9'});ws.mergeCells(r,nc,r+1,nc);var ln=K.reduce(function(a,k){var x=o.c[k[0]];return x?Math.max(a,1+(x.com?1:0)+(x.vir?1:0)+(x.hac?2:0)+(x.nt?x.nt.length*2:0)):a},1),le=1+(bad?1:0)+(o.conf&&!o.fin?1:0)+(o.falB.length&&!o.fin?2:0)+(o.lim.length?1:0)+(o.pm>o.p?2:0);ws.getRow(r).height=20;ws.getRow(r+1).height=Math.max(ln*11.5+3,le*15.5-18,14);r+=2});
    for(var i=1;i<=nc;i++)pon(r,i,'',{f:'FFF2F4F9'});pon(r,2,t('tot')+(g.man?'':' '+fCorta(g.f)),{b:1,h:'left',f:'FFF2F4F9'});
    [['po',5],['en',6],['he',7],['fa',8],['p',9]].forEach(function(x){var l=String.fromCharCode(64+x[1]);pon(r,x[1],{formula:'SUM('+l+r0+':'+l+(r-1)+')',result:g.l.reduce(function(s,o){return s+(o[x[0]]||0)},0)},{b:1,f:'FFF2F4F9'}).numFmt='#,##0'});ws.getRow(r).height=18;r++});
   ws.mergeCells(r+1,1,r+1,nc);pon(r+1,1,t('lx'),{h:'left',bo:0,s:9,c:'FF56627A'})});
  return wb.xlsx.writeBuffer()}).then(function(b){bajar(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),nombre('.xlsx'));msg(t('xO'),'ok')}).catch(function(e){console.error(e);msg(t('iE')+': '+(e&&e.message||''),'er')}).then(function(){traba('bXl',0)})}
 
 /* ===== Sesión ===== */
-function login(){UNSUB.forEach(function(f){f()});UNSUB=[];LISTO=false;root.innerHTML='<form class="login" id="fL"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">'+esc(t('lg'))+'</b>'+['es','en','ko'].map(function(l){return'<button type="button" class="'+(L===l?'on':'')+'" onclick="L=\''+l+'\';login()">'+l.toUpperCase()+'</button>'}).join('')+'</div><input id="lE" type="email" autocomplete="username" placeholder="'+esc(t('co'))+'"><input id="lP" type="password" autocomplete="current-password" placeholder="'+esc(t('pa'))+'"><button class="on">'+esc(t('ent'))+'</button><a id="lO">'+esc(t('olv'))+'</a><div class="err" id="lX"></div></form>';
+function login(){UNSUB.forEach(function(f){f()});UNSUB=[];LISTO=false;root.innerHTML='<form class="login" id="fL"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">'+esc(t('lg'))+'</b>'+['es','en','ko'].map(function(l){return band(l,L===l,"L='"+l+"';login()")}).join('')+'</div><input id="lE" type="email" autocomplete="username" placeholder="'+esc(t('co'))+'"><input id="lP" type="password" autocomplete="current-password" placeholder="'+esc(t('pa'))+'"><button class="on">'+esc(t('ent'))+'</button><a id="lO">'+esc(t('olv'))+'</a><div class="err" id="lX"></div></form>';
  var X=document.getElementById('lX');document.getElementById('fL').onsubmit=function(e){e.preventDefault();firebase.auth().signInWithEmailAndPassword(document.getElementById('lE').value.trim(),document.getElementById('lP').value).catch(function(){X.textContent=t('eL')})};
  document.getElementById('lO').onclick=function(){var c=(prompt(t('olP'),document.getElementById('lE').value)||'').trim();if(!c)return;firebase.auth().languageCode=L;firebase.auth().sendPasswordResetEmail(c).then(function(){X.style.color='#0a6b34';X.textContent=t('olO')}).catch(function(e){X.style.color='';X.textContent=t('olE')+(e&&e.message||'')})}}
 firebase.auth().onAuthStateChanged(function(u){if(u)cargar();else login()});

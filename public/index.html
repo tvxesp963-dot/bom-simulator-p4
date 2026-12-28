@@ -166,13 +166,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
     <div id="lgnForgot" onclick="lgnReset()" style="text-align:center;font-size:12px;color:#7fb2ff;cursor:pointer;text-decoration:underline">¿Olvidaste tu contraseña? Da clic aquí para restablecerla</div>
     <div id="lgnMsg" style="display:none;font-size:12px;text-align:center"></div>
     <select id="lgnLangSel" onchange="lgnSetLang(this.value)" style="background:#1a1f2b;color:#8a93a6;border:1px solid #333;border-radius:6px;padding:4px;font-size:12px;align-self:center"><option value="es">Español</option><option value="en">English</option><option value="ko">한국어</option></select>
-    <div onclick="mostrarLoginAdmin()" style="text-align:center;font-size:11px;color:#8a93a6;cursor:pointer;margin-top:6px;text-decoration:underline">¿Eres administrador? Entra aquí</div>
-  </div>
-  <div id="loginAdminBox" style="display:none;flex-direction:column;gap:10px;width:260px;margin-top:10px">
-    <input id="loginAdminPass" type="password" placeholder="Contraseña de Admin" style="padding:10px 12px;border-radius:8px;border:1px solid #333;background:#1a1f2b;color:#fff;font-size:14px" onkeydown="if(event.key==='Enter')checkLoginAdmin()">
-    <button onclick="checkLoginAdmin()" style="padding:10px 12px;border-radius:8px;border:none;background:#FFBA00;color:#111;font-size:14px;font-weight:600;cursor:pointer">Entrar como Admin</button>
-    <div id="loginAdminErr" style="display:none;color:#ff4444;font-size:12px;text-align:center">Contraseña incorrecta</div>
-    <div onclick="document.getElementById('loginAdminBox').style.display='none';document.getElementById('loginUserBox').style.display='flex'" style="text-align:center;font-size:11px;color:#8a93a6;cursor:pointer;margin-top:6px;text-decoration:underline">← Volver</div>
   </div>
 </div>
 
@@ -4588,33 +4581,6 @@ function doLogoutBom() {
   firebase.auth().signOut();
 }
 
-function mostrarLoginAdmin() {
-  document.getElementById('loginUserBox').style.display = 'none';
-  document.getElementById('loginAdminBox').style.display = 'flex';
-}
-
-// Acceso directo de admin desde el login, sin pasar por Firebase Auth.
-// Resuelve el arranque inicial: el admin no depende de tener ya un usuario
-// creado en Firebase para poder entrar y crear el primer usuario.
-function checkLoginAdmin() {
-  var pass = document.getElementById('loginAdminPass').value;
-  var err = document.getElementById('loginAdminErr');
-  if (pass === 'BomP4!2026') {
-    adminAuthed = true; if (typeof alEntrarAdminPlan === "function") setTimeout(alEntrarAdminPlan, 1500);
-    document.getElementById('loginOverlay').style.display = 'none';
-    if (!db) initIMS();
-    goTab('admin');
-    document.getElementById('adminLock').style.display = 'none';
-    document.getElementById('adminPanel').style.display = 'block';
-    cargarBomActivo();
-    cargarUsuariosBom();
-    var bp = document.getElementById('btnPublicar'); if (bp) bp.style.display = ''; var bcp = document.getElementById('btnCorreoPlan'); if (bcp) bcp.style.display = ''; var bcs = document.getElementById('btnCorreoSeg'); if (bcs) bcs.style.display = '';
-  } else {
-    err.style.display = 'block';
-    document.getElementById('loginAdminPass').value = '';
-  }
-}
-
 // Crear usuario desde el panel Admin sin cerrar la sesión actual (misma técnica del MES)
 function resetPassBom() {
   var email = document.getElementById('resetBomEmail').value.trim().toLowerCase();
@@ -4799,7 +4765,9 @@ function eliminarUsuarioBom(docId, email) {
 
 function iniciarAuthListener() {
   firebase.auth().onAuthStateChanged(function(user) {
-    if (adminAuthed) return; // el admin ya entró por su propia contraseña, no tocar el overlay
+    // Al salir se recarga la página, para que no quede abierto el permiso del usuario anterior
+    if (!user && (adminAuthed || modoSoloSimulador)) { location.reload(); return; }
+    if (adminAuthed) return;
     var overlay = document.getElementById('loginOverlay');
     var err = document.getElementById('loginErr');
     if (!user) { overlay.style.display = 'flex'; return; }
@@ -5306,20 +5274,6 @@ function sincIMS() {
     if (typeof programarAutochequeo === 'function') programarAutochequeo();
     });
   }).catch(function() { st.textContent='⬤ Sin conexión'; st.style.color='#ff4444'; });
-}
-
-function checkAdminKey() {
-  if (document.getElementById('adminKey').value === 'BomP4!2026') {
-    adminAuthed = true; if (typeof alEntrarAdminPlan === "function") setTimeout(alEntrarAdminPlan, 1500);
-    document.getElementById('adminLock').style.display = 'none';
-    document.getElementById('adminPanel').style.display = 'block';
-    cargarBomActivo();
-    cargarUsuariosBom();
-    var bp2 = document.getElementById('btnPublicar'); if (bp2) bp2.style.display = ''; var bcp = document.getElementById('btnCorreoPlan'); if (bcp) bcp.style.display = ''; var bcs = document.getElementById('btnCorreoSeg'); if (bcs) bcs.style.display = '';
-  } else {
-    document.getElementById('adminKeyErr').style.display = 'block';
-    document.getElementById('adminKey').value = '';
-  }
 }
 
 function cargarBomActivo() {
@@ -9486,19 +9440,6 @@ function _admMostrarToast(msg, tipo) {
 })();
 window._admMostrarToast = _admMostrarToast;
 
-// Auto-renderizar al entrar al panel Admin (después de validar contraseña)
-(function(){
-  var oldCheck = window.checkAdminKey;
-  if (typeof oldCheck === 'function') {
-    window.checkAdminKey = function() {
-      var r = oldCheck.apply(this, arguments);
-      setTimeout(function(){ try { renderAdminPartes(); } catch(e){} }, 100);
-      setTimeout(function(){ try { renderCortesEspeciales(); } catch(e){} }, 100);
-      return r;
-    };
-  }
-})();
-
 window.addEventListener('DOMContentLoaded', function() {
   // targets siempre arrancan en 0 al cargar la página
   restaurarBomFijado(); // si hay un Excel fijado, se restaura primero (gana sobre el BOM activo de Firebase)
@@ -9512,11 +9453,7 @@ window.addEventListener('DOMContentLoaded', function() {
   <div id="adminLock" style="padding:3rem;text-align:center">
     <div style="font-size:40px;margin-bottom:1rem">🔒</div>
     <div style="font-family:Rajdhani,sans-serif;font-size:20px;font-weight:700;color:var(--text);margin-bottom:.5rem">Acceso Admin</div>
-    <div style="display:flex;gap:.5rem;justify-content:center;max-width:300px;margin:1rem auto">
-      <input id="adminKey" type="password" class="si" placeholder="Contraseña..." style="flex:1">
-      <button class="btn btn-primary" onclick="checkAdminKey()">Entrar</button>
-    </div>
-    <div id="adminKeyErr" style="color:var(--red);font-size:12px;margin-top:.5rem;display:none">Contraseña incorrecta</div>
+    <div style="font-size:12px;color:var(--text2)">Entra con un correo que tenga permiso Admin.</div>
   </div>
   <div id="adminPanel" style="display:none">
     <div class="card" style="margin-bottom:1rem">
@@ -10185,7 +10122,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.28-r6'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.28-r7'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

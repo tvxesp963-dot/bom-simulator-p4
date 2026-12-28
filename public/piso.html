@@ -216,7 +216,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r2</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.28-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -246,7 +246,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 var T = {
   es:{title:'Orden de producción · ASSY1',loading:'Cargando plan...',corte:'Corte',faltan:'faltan',publicado:'Publicado',viejo:'(plan de hace más de 12 h)',
       target:'Target',prod:'Producido',pend:'Pendiente',avance:'Avance',orden:'Orden',envio:'Envío',modelo:'Modelo',material:'Material',estado:'Estado',
-      run:'Se pueden correr',wait:'Esperando material',done:'Completados',ocultosHist:'envíos anteriores ocultos',verHist:'👁 ver',ocultarHist:'ocultar',histTag:'envío anterior',listo:'Listo',de:'de',falta:'Falta',sinDatos:'Sin datos de material',completo:'Completo',
+      run:'Se pueden correr',detenido:'Detenido',wait:'Esperando material',done:'Completados',ocultosHist:'envíos anteriores ocultos',verHist:'👁 ver',ocultarHist:'ocultar',histTag:'envío anterior',listo:'Listo',de:'de',falta:'Falta',sinDatos:'Sin datos de material',completo:'Completo',
       vacio:'Todavía no hay un plan publicado. Publícalo desde el BOM Simulator (Plan Semanal → Publicar al piso).',
       sinDatosExp:'Sin datos para exportar',enLinea:'En línea ASSY1',corriendo:'CORRIENDO',ultPallet:'último pallet',confPor:'confirmado por',sinConf:'Sin modelo confirmado en ASSY1',porCorrer:'POR CORRER',prio:'Prioridad',sugPlan:'sugerido por el plan',metaOk:'envío cumplido',mvOff:'el BOM Simulator no está publicando (cerrado, PC suspendida o falta presionar Publicar TV)',mvUlt:'último aviso',mvChk:'Autochequeo con alertas: no se publica',mvErr:'error al publicar',zoomMenos:'Hacer más chico',zoomMas:'Hacer más grande',zoomReset:'Tamaño normal (100%)',tipInvTot:'Inventario total',tipDisp:'Disponible para este modelo',tipReq:'Requerido',tipFalta:'Falta para completar',tipSinInv:'✗ Sin inventario disponible',tipOk:'✓ Completo',tipPrio:'(los modelos de mayor prioridad toman primero)',tipRepub:'Vuelve a publicar desde el BOM Simulator para ver inventario',pkVista:'Vista previa · Pick List',pkImprimir:'🖨️ Imprimir',pkCerrar:'✕ Cerrar',pkTitulo:'Pick List · Almacén → ASSY1',pkPrep:'Preparar',pkEntregar:'Entregar',pkYa:'YA (primero)',pkHoy:'hoy',pkManana:'mañana',pkDespues:'después de',pkMaterial:'Material',pkPN:'No. de parte',pkDesc:'Descripción',pkCant:'Cantidad',pkNota:'Nota',pkPrepChk:'Prep.',pkEntrChk:'Entr.',pkPreparo:'Preparó',pkEntrego:'Entregó',pkRecibio:'Recibió (línea)',pkResumen:'Resumen por número de parte',pkModelos:'Modelos',pkReqLote:'Requerido lote',pkFaltaLote:'Falta p/ completar',pkSolo:'✗ alcanza solo para',pkNada:'No hay modelos listos para correr.',pkRepub:'Faltan números de parte: vuelve a publicar desde el BOM Simulator (📤 Publicar TV).',pkEstim:'Hora estimada según orden y capacidad de línea',pkPlan:'Plan publicado',matViejo:'Material de hace',
       hojaPlan:'Orden',impreso:'Generado',codigo:'Número de parte',seccion:'Sección',
@@ -256,7 +256,7 @@ var T = {
       d:'d',h:'h',m:'min',pzas:'pzas',dias:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],loc:'es-MX'},
   en:{title:'Production order · ASSY1',loading:'Loading plan...',corte:'Cutoff',faltan:'left',publicado:'Published',viejo:'(plan older than 12 h)',
       target:'Target',prod:'Produced',pend:'Pending',avance:'Progress',orden:'Order',envio:'Ship date',modelo:'Model',material:'Material',estado:'Status',
-      run:'Ready to run',wait:'Waiting for material',done:'Completed',ocultosHist:'earlier shipments hidden',verHist:'👁 show',ocultarHist:'hide',histTag:'earlier shipment',listo:'Ready',de:'of',falta:'Missing',sinDatos:'No material data',completo:'Complete',
+      run:'Ready to run',detenido:'On hold',wait:'Waiting for material',done:'Completed',ocultosHist:'earlier shipments hidden',verHist:'👁 show',ocultarHist:'hide',histTag:'earlier shipment',listo:'Ready',de:'of',falta:'Missing',sinDatos:'No material data',completo:'Complete',
       vacio:'No plan has been published yet. Publish it from the BOM Simulator (Weekly Plan → Publish to floor).',
       sinDatosExp:'No data to export',enLinea:'Running on ASSY1',corriendo:'RUNNING',ultPallet:'last pallet',confPor:'confirmed by',sinConf:'No model confirmed on ASSY1',porCorrer:'NEXT TO RUN',prio:'Priority',sugPlan:'suggested by the plan',metaOk:'shipment target met',mvOff:'BOM Simulator is not publishing (closed, PC asleep or Publish TV not pressed)',mvUlt:'last signal',mvChk:'Self-check has alerts: not publishing',mvErr:'publish error',zoomMenos:'Smaller',zoomMas:'Larger',zoomReset:'Normal size (100%)',tipInvTot:'Total inventory',tipDisp:'Available for this model',tipReq:'Required',tipFalta:'Short to complete',tipSinInv:'✗ No inventory available',tipOk:'✓ Complete',tipPrio:'(higher-priority models take first)',tipRepub:'Publish again from BOM Simulator to see inventory',pkVista:'Preview · Pick List',pkImprimir:'🖨️ Print',pkCerrar:'✕ Close',pkTitulo:'Pick List · Warehouse → ASSY1',pkPrep:'Prepare',pkEntregar:'Deliver',pkYa:'NOW (first)',pkHoy:'today',pkManana:'tomorrow',pkDespues:'after',pkMaterial:'Material',pkPN:'Part number',pkDesc:'Description',pkCant:'Qty',pkNota:'Note',pkPrepChk:'Prep.',pkEntrChk:'Deliv.',pkPreparo:'Prepared by',pkEntrego:'Delivered by',pkRecibio:'Received (line)',pkResumen:'Summary by part number',pkModelos:'Models',pkReqLote:'Lot required',pkFaltaLote:'Short to complete',pkSolo:'✗ only enough for',pkNada:'No models ready to run.',pkRepub:'Part numbers missing: publish again from BOM Simulator (📤 Publicar TV).',pkEstim:'Estimated time based on order and line capacity',pkPlan:'Plan published',matViejo:'Material data from',
       hojaPlan:'Order',impreso:'Generated',codigo:'Part number',seccion:'Section',
@@ -266,7 +266,7 @@ var T = {
       d:'d',h:'h',m:'min',pzas:'pcs',dias:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],loc:'en-US'},
   ko:{title:'생산 순서 · ASSY1',loading:'계획 불러오는 중...',corte:'출하 마감',faltan:'남음',publicado:'게시',viejo:'(12시간 이상 지난 계획)',
       target:'목표',prod:'생산',pend:'잔량',avance:'진척률',orden:'순서',envio:'출하일',modelo:'모델',material:'자재',estado:'상태',
-      run:'생산 가능',wait:'자재 대기',done:'완료',ocultosHist:'이전 출하 숨김',verHist:'👁 보기',ocultarHist:'숨기기',histTag:'이전 출하',listo:'준비',de:'/',falta:'부족',sinDatos:'자재 데이터 없음',completo:'완료',
+      run:'생산 가능',detenido:'대기',wait:'자재 대기',done:'완료',ocultosHist:'이전 출하 숨김',verHist:'👁 보기',ocultarHist:'숨기기',histTag:'이전 출하',listo:'준비',de:'/',falta:'부족',sinDatos:'자재 데이터 없음',completo:'완료',
       vacio:'아직 게시된 계획이 없습니다. BOM Simulator에서 게시하세요 (주간 계획 → 현장에 게시).',
       sinDatosExp:'내보낼 데이터가 없습니다',enLinea:'ASSY1 생산 중',corriendo:'생산 중',ultPallet:'마지막 팔레트',confPor:'확인자',sinConf:'ASSY1 확정 모델 없음',porCorrer:'가동 예정',prio:'우선순위',sugPlan:'계획 추천',metaOk:'출하 목표 달성',mvOff:'BOM Simulator가 게시하지 않음 (종료, PC 절전 또는 TV 게시 미클릭)',mvUlt:'마지막 신호',mvChk:'자체점검 경고: 게시 안 함',mvErr:'게시 오류',zoomMenos:'작게',zoomMas:'크게',zoomReset:'기본 크기 (100%)',tipInvTot:'총 재고',tipDisp:'이 모델 사용 가능',tipReq:'필요 수량',tipFalta:'부족 수량',tipSinInv:'✗ 가용 재고 없음',tipOk:'✓ 충분',tipPrio:'(우선순위 높은 모델이 먼저 사용)',tipRepub:'재고를 보려면 BOM Simulator에서 다시 게시하세요',pkVista:'미리보기 · 피킹 리스트',pkImprimir:'🖨️ 인쇄',pkCerrar:'✕ 닫기',pkTitulo:'피킹 리스트 · 창고 → ASSY1',pkPrep:'준비',pkEntregar:'납품',pkYa:'즉시 (첫 번째)',pkHoy:'오늘',pkManana:'내일',pkDespues:'이후',pkMaterial:'자재',pkPN:'부품 번호',pkDesc:'설명',pkCant:'수량',pkNota:'비고',pkPrepChk:'준비',pkEntrChk:'납품',pkPreparo:'준비자',pkEntrego:'납품자',pkRecibio:'수령자 (라인)',pkResumen:'부품 번호별 합계',pkModelos:'모델',pkReqLote:'로트 필요량',pkFaltaLote:'완료까지 부족',pkSolo:'✗ 가능 수량',pkNada:'생산 가능한 모델이 없습니다.',pkRepub:'부품 번호 없음: BOM Simulator에서 다시 게시하세요 (📤 Publicar TV).',pkEstim:'순서와 라인 능력 기준 예상 시간',pkPlan:'계획 게시',matViejo:'자재 데이터 경과',
       hojaPlan:'순서',impreso:'생성',codigo:'부품 번호',seccion:'구분',
@@ -970,7 +970,7 @@ function pintar(){
     } else {
       num = '<span class="num wait">⏳</span>';
       var faltan = ['Strip','Top','Bot','Bundle'].filter(function(k){ return m.materiales && matEst(m, k, f.pend) === false; });
-      est = '<span class="est" style="color:var(--red)">' + (faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank" rel="opener">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
+      est = '<span class="est" style="color:var(--red)">' + (m.detenido ? '⛔ ' + t('detenido') + '<div style="font-size:12px;font-weight:600;white-space:normal;max-width:220px">' + esc(m.detenido) + '</div>' : '') + (m.detenido && !faltan.length ? '' : faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank" rel="opener">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
     }
     var grp = tipo === 'run' ? run : wait, gi = grp.indexOf(f), smA = esc(m.sm || '');
     num += '<span class="sqbox"><button class="sqb" title="' + esc(t('sqSubir')) + '" data-sm="' + smA + '" data-d="-1"' + (gi <= 0 ? ' disabled' : '') + '>▲</button><button class="sqb" title="' + esc(t('sqBajar')) + '" data-sm="' + smA + '" data-d="1"' + (gi < 0 || gi >= grp.length - 1 ? ' disabled' : '') + '>▼</button></span>';
@@ -1195,19 +1195,19 @@ function abrirResumen(){
     g[1].forEach(function(f){
       var est;
       if (g[0] === 'run') { var cap = f.m.cap || 0; est = '⚡ ' + t('listo') + ' ' + n(cap >= f.pend ? f.pend : cap) + (cap >= f.pend ? '' : ' / ' + n(f.pend)); }
-      else if (g[0] === 'wait') { var fl = falt(f); est = '⏳ ' + (fl.length ? t('falta') + ': ' + fl.join(', ') : t('sinDatos')); }
+      else if (g[0] === 'wait') { var fl = falt(f); est = (f.m.detenido ? '⛔ ' + t('detenido') + ': ' + esc(f.m.detenido) + ' ' : '⏳ ') + (f.m.detenido && !fl.length ? '' : fl.length ? t('falta') + ': ' + fl.join(', ') : t('sinDatos')); }
       else est = '✓ ' + t('completo');
       h += '<tr><td><b>' + (g[0] === 'run' ? f.m.orden : '—') + '</b></td><td>' + esc(f.m.sm) + '</td><td><b>' + esc(f.m.code || '') + '</b></td><td>' + fechaEnvio(f.m.fecha) + '</td><td class="r">' + n(f.m.target || 0) + '</td><td class="r">' + n(f.prod) + '</td><td class="r"><b>' + n(f.pend) + '</b></td><td class="r">' + f.pct + '%</td>' +
            (hayPO ? '<td class="r">' + (f.po === null || f.po === undefined ? '—' : n(f.po)) + '</td>' : '') + '<td>' + est + '</td></tr>';
     });
   });
   h += '</table>';
-  var bl = u.wait.filter(function(f){ return falt(f).length; });
+  var bl = u.wait.filter(function(f){ return falt(f).length || f.m.detenido; });
   h += '<div class="mh"><span>' + t('resBloq') + '</span><span>' + bl.length + '</span></div>';
   if (!bl.length) h += '<div style="font-size:12px;padding:6px 8px">' + t('resNoBloq') + '</div>';
   else {
     h += '<table>';
-    bl.forEach(function(f){ h += '<tr><td style="width:30%"><b>' + esc(f.m.sm) + '</b></td><td style="width:15%">' + esc(f.m.code || '') + '</td><td>' + falt(f).join(', ') + '</td><td class="r" style="width:12%">' + n(f.pend) + '</td></tr>'; });
+    bl.forEach(function(f){ h += '<tr><td style="width:30%"><b>' + esc(f.m.sm) + '</b></td><td style="width:15%">' + esc(f.m.code || '') + '</td><td>' + (f.m.detenido ? '⛔ ' + esc(f.m.detenido) + (falt(f).length ? ' · ' : '') : '') + falt(f).join(', ') + '</td><td class="r" style="width:12%">' + n(f.pend) + '</td></tr>'; });
     h += '</table>';
   }
   h += '<div class="pfoot">' + t('resNota') + '</div>';
@@ -1232,7 +1232,7 @@ function exportarExcel(){
   var mat = function(m, k, pend){ var v = m.materiales ? matEst(m, k, pend) : null; if (v === false) { var ec = estadoComp(m, k); return ec ? '✗ ' + ec.txt : '✗'; } return v === true ? '✓' : 'N/A'; };
   var estado = function(f, tipo){
     if (tipo === 'run') { var cap = f.m.cap || 0; return t('listo') + ' ' + (cap >= f.pend ? f.pend : cap + ' ' + t('de') + ' ' + f.pend); }
-    if (tipo === 'wait') { var fl = ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m, k, f.pend) === false; }); return fl.length ? t('falta') + ' ' + fl.join(', ') : t('sinDatos'); }
+    if (tipo === 'wait') { var fl = ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m, k, f.pend) === false; }), dt = f.m.detenido ? t('detenido') + ': ' + f.m.detenido : ''; return fl.length ? (dt ? dt + ' · ' : '') + t('falta') + ' ' + fl.join(', ') : (dt || t('sinDatos')); }
     return t('completo') + (f.prod > (f.m.target || 0) ? ' (+' + (f.prod - f.m.target) + ')' : '');
   };
   var filas = [], tipos = [];

@@ -266,11 +266,12 @@ function faltantesObj(mat, pend){ var o = []; Object.keys(mat || {}).forEach(fun
 function filasAssy(doc){
   if (!doc || !doc.modelos) return [];
   return repartoAssy(doc.modelos.filter(function(m){ return (m.pendiente || 0) > 0 || (m.porDia && m.porDia.length); }).map(function(m){
-    var pend = m.pendiente || 0, cap = m.cap || 0, est, cls;
-    if (cap >= pend && pend > 0) { est = T.listo; cls = 'ok'; }
+    var pend = m.pendiente || 0, cap = m.cap || 0, est, cls, DET = m.detenido ? '⛔ ' + tr3(['Detenido', 'On hold', '대기']) + '\n' + m.detenido : '';
+    if (DET) { est = DET; cls = 'no'; }
+    else if (cap >= pend && pend > 0) { est = T.listo; cls = 'ok'; }
     else if (cap > 0) { est = conDetalle(T.parcial + ' ' + num(cap) + ' / ' + num(pend), detalleMatAssy(m)); cls = 'mid'; }
     else { var f = faltantesObj(m.materiales), dl = detalleMatAssy(m); est = dl.length ? conDetalle(T.falta, dl) : T.falta + (f.length ? ': ' + f.join(', ') : ''); cls = 'no'; }
-    return { et: m.sm, sub: m.code || '', pieza: m.code || '', fecha: m.fecha || '', porDia: m.porDia || [], total: sumaDia(m.porDia) || pend, est: est, cls: cls, orden: (m.porDia && m.porDia[0]) ? m.porDia[0].f : '9999', prio: m.prioridad || 999, ord: m.orden || 999, cap: (m.cap == null ? null : m.cap), capTot: m.cap || 0, pend: pend, disp: m.disp || null, pn: m.pn || null, req: m.req || null, mat: m.materiales || null, falta: m.falta || null, conf: !!m.confirmado, alerta: (FIJO && VIVO && VIVO[m.sm] != null && VIVO[m.sm] < Math.min(m.cap || 0, pend)) ? VIVO[m.sm] : null };
+    return { et: m.sm, sub: m.code || '', pieza: m.code || '', fecha: m.fecha || '', porDia: m.porDia || [], total: sumaDia(m.porDia) || pend, est: est, cls: cls, orden: (m.porDia && m.porDia[0]) ? m.porDia[0].f : '9999', prio: m.prioridad || 999, ord: m.orden || 999, cap: (m.cap == null ? null : m.cap), capTot: m.cap || 0, pend: pend, disp: m.disp || null, pn: m.pn || null, req: m.req || null, mat: m.materiales || null, falta: m.falta || null, conf: !!m.confirmado, det: DET, alerta: (FIJO && VIVO && VIVO[m.sm] != null && VIVO[m.sm] < Math.min(m.cap || 0, pend)) ? VIVO[m.sm] : null };
   }), doc);
 }
 // ASSY: reparto propio con la capacidad diaria (13,000): solo modelos con material,
@@ -301,7 +302,7 @@ function repartoAssy(rows, doc){
   // Pasada 1: lo que YA tiene material (más material primero)
   listos.forEach(function(r){ poner(r, Math.min(r.capTot, r.pend), false); });
   // Pasada 2: lo que falta producir de cada modelo, como guía — MISMA lógica: primero el que más material tiene, hacia abajo (luego envío y prioridad)
-  rows.filter(function(r){ return r.pend - Math.min(r.capTot, r.pend) > 0; })
+  rows.filter(function(r){ return !r.det && r.pend - Math.min(r.capTot, r.pend) > 0; })
     .sort(function(a, b){ return (Math.min(b.capTot, b.pend) - Math.min(a.capTot, a.pend)) || ((a.fecha || '9999') < (b.fecha || '9999') ? -1 : (a.fecha || '9999') > (b.fecha || '9999') ? 1 : 0) || (a.prio - b.prio); })
     .forEach(function(r){ poner(r, r.pend - Math.min(r.capTot, r.pend), true); });
   rows.forEach(function(r){
@@ -399,6 +400,7 @@ function llegadasMateriales(doc, medio, bundle){
 }
 // Máximo acumulado que se puede haber producido en ASSY de este modelo con el material que hay ANTES del día "hasta" (inventario + lo entregado en días anteriores)
 function maxPorMaterial(r, hasta, arr){
+  if (r.det) return 0;   // detenido por nota en la Matriz de envío
   if (!r.disp) return r.capTot || 0;
   var lim = Infinity, usado = false, m = r.mat || {};
   ['Strip', 'Top', 'Bot', 'Bundle'].forEach(function(k){
@@ -432,6 +434,7 @@ function necesidadAssy(rows){
   return out;
 }
 function estadoFaltaAssy(r, arr){
+  if (r.det) return r.det;
   var lin = [], m = r.mat || {};
   if (r.disp) ['Strip', 'Top', 'Bot', 'Bundle'].forEach(function(k){
     if (m[k] == null || r.disp[k] == null) return;
@@ -605,7 +608,7 @@ function pintar(){
   if (AREAS.bundle) { secs += '<div class="sec b">' + esc(T.bundle) + '</div>' + bloque('bundle', X); if (DATOS.bundle) pubs.push('Bundle ' + fechaHora(DATOS.bundle.publicadoEn)); }
   var sem = 'W' + isoSemana(new Date());   // misma semana que el asunto del correo (fecha de hoy)
   root.innerHTML =
-    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.28-r2</span></h1>' +
+    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.28-r3</span></h1>' +
     '<span class="noprint">' + ['assy','medio','bundle'].map(function(k){ return '<label class="chk"><input type="checkbox" ' + (AREAS[k] ? 'checked' : '') + ' onchange="AREAS.' + k + '=this.checked;pintar()"> ' + (k === 'assy' ? 'ASSY' : k === 'medio' ? 'Medio proceso' : 'Bundle') + '</label>'; }).join('') + '</span>' +
     '<button class="btn" onclick="window.print()">' + esc(T.imprimir) + '</button><button class="btn w" id="btnWa" onclick="enviarWhatsApp()">' + esc(T.wa) + '</button><button class="btn x" id="btnXl" onclick="exportarExcel()">' + esc(T.excel) + '</button><button class="btn g" onclick="fijarPlan()">' + esc(T.fijar) + '</button><button class="btn g" onclick="verCambios()">' + esc(T.cambios) + '</button><button class="btn g" onclick="verVivo()">' + esc(T.act) + '</button><button class="btn g" onclick="setModo(MODO===\'cascada\'?\'actual\':\'cascada\')">' + esc(MODO === 'cascada' ? T.modoC : T.modoA) + '</button></div>' +
     '<div class="msg" id="msg"></div>' +

@@ -7008,13 +7008,14 @@ async function renderPlanSemanal() {
     // pendiente por producir (no tiene caso avisar de uno ya completo).
     const capMaterial = (window._planMaterialCapPorModelo && window._planMaterialCapPorModelo[sm] !== undefined)
       ? window._planMaterialCapPorModelo[sm] : 0;
-    const listoParaCorrer = pendiente > 0 && isFinite(capMaterial) && capMaterial > 0;
+    const paroTxt = pendiente > 0 ? paroNota(sm) : '';
+    const listoParaCorrer = !paroTxt && pendiente > 0 && isFinite(capMaterial) && capMaterial > 0;
 
     return `
       <tr style="border-bottom:1px solid var(--border)">
         <td style="padding:10px 8px;text-align:center;font-weight:700">${prioridad}</td>
         <td style="padding:10px 8px;font-weight:700;color:var(--accent)">
-          ${sm}
+          ${sm}${paroTxt ? `<div style="color:var(--red);font-size:12px;font-weight:700;margin-top:3px">⛔ ${paroTxt.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</div>` : ''}
           ${listoParaCorrer ? `<div class="plan-listo-badge" id="plan-listo-${sm.replace(/[^a-zA-Z0-9]/g, '_')}" data-cap="${Math.floor(capMaterial)}" data-completo="${capMaterial >= pendiente ? 1 : 0}" title="Strip/Gift Top/Lower Bottom/Bundle tienen material suficiente para arrancar, con el inventario que queda tras los modelos de mayor prioridad"><span class="plan-listo-num"></span>⚡ Listo: ${Math.floor(capMaterial).toLocaleString('en-US')} pzas</div>` : ''}
         </td>
         <td style="padding:10px 8px;color:var(--text2);font-size:12px">${numParte}</td>
@@ -8369,6 +8370,17 @@ async function publicarPlanPisoP1(auto, usuario) {
 }
 window.publicarPlanPisoP1 = publicarPlanPisoP1;
 
+// [2026-12-28] Modelos detenidos con nota en la Matriz de envío ("No se puede correr"): el piso, el plan del día y el simulador
+// los muestran detenidos igual que la Matriz. 1 lectura por publicación. Las notas "Solo informativa" (d:false) no detienen.
+async function cargarNotasParo() {
+  try { const d = await db.collection('bom_simulator_p4').doc('matriz_notas').get(); window._notasParo = (d.exists && d.data().notas) || {}; }
+  catch (e) { console.warn('[notas de la Matriz]', e); }
+}
+function paroNota(sm) {
+  const f = (window.simFechaEntregaPorModelo && window.simFechaEntregaPorModelo[sm]) || '';
+  const x = (window._notasParo || {})[sm + '|' + f];
+  return (x && x.t && x.d !== false) ? String(x.t) : '';
+}
 async function publicarPlanMedio(auto, usuario, conTargetOrdenado, produccionReal) {
   const colas = await calcularColasMedioProceso(conTargetOrdenado, produccionReal);
   await db.collection('bom_simulator_p4').doc('plan_piso_medio').set({
@@ -8497,11 +8509,13 @@ async function publicarPlanPiso(auto) {
     if (!conTarget.length) { alert('No hay modelos con target en el Plan Requerido.'); regresar(); return; }
 
     // Modelo confirmado por el leader: toma el material primero (solo si tiene pendiente); el resto sigue su prioridad del Excel.
+    await cargarNotasParo();
     const smConf = await modeloConfirmadoAsy1();
-    const confVigente = (smConf && conTarget.includes(smConf) && Math.max(0, (simTargetsPorModelo[smConf] || 0) - (produccionReal[smConf] || 0)) > 0) ? smConf : null;
+    const confVigente = (smConf && !paroNota(smConf) && conTarget.includes(smConf) && Math.max(0, (simTargetsPorModelo[smConf] || 0) - (produccionReal[smConf] || 0)) > 0) ? smConf : null;
     const ordenReparto = confVigente ? [confVigente, ...conTarget.filter(sm => sm !== confVigente)] : conTarget;
     calcularFaltantesPorModeloPlan(ordenReparto, produccionReal);
-    const caps = window._planMaterialCapPorModelo || {};
+    const caps = { ...(window._planMaterialCapPorModelo || {}) };
+    conTarget.forEach(sm => { if (paroNota(sm)) caps[sm] = 0; });   // detenido por nota: no está listo aunque haya material
     const pick = window._planPickList || [];
     const { semanas } = calcularPlanSemanal(produccionReal, caps);
 
@@ -8542,7 +8556,7 @@ async function publicarPlanPiso(auto) {
       const porDiaA = [];
       semanas.forEach(sw => (sw.dias || []).forEach(d => { (d.asignaciones || []).forEach(a => { if (a.sm !== sm || !(a.qty > 0)) return; const f = d.fecha, fIso = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0'); porDiaA.push({ f: fIso, q: Math.round(a.qty) }); }); }));
       return { sm, envio: (window.simEnvioOriginalPorModelo && window.simEnvioOriginalPorModelo[sm] != null) ? window.simEnvioOriginalPorModelo[sm] : null, porDia: porDiaA, prioridad: prio(sm), code: (strip && strip.pn) || (bundle && bundle.pn) || '', fecha, target, poBalance: (window.simPOBalancePorModelo && window.simPOBalancePorModelo[sm] != null) ? window.simPOBalancePorModelo[sm] : null, producido, pendiente, cap, materiales, pn, desc, req, falta, disp, invTotal,
-               listo: pendiente > 0 && cap !== null && cap > 0, orden: null, confirmado: sm === confVigente };
+               listo: pendiente > 0 && cap !== null && cap > 0, orden: null, confirmado: sm === confVigente, detenido: pendiente > 0 ? (paroNota(sm) || null) : null };
     });
     // Numeración igual que iniciarParpadeoPlanListo(): de mayor a menor pzas listas
     // Primero los modelos con material completo para todo su pendiente, luego los parciales;
@@ -10106,7 +10120,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.28-r4'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.28-r5'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

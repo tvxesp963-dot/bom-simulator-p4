@@ -8311,7 +8311,7 @@ async function itemsOrdenesP1() {
   const junta = {};
   s.forEach(function (d) {
     const o = d.data(), k = nk(o.pn, o.desc), r = porK[k] || {};
-    const j = junta[k] || (junta[k] = { pn: String(o.pn || '').toUpperCase().trim(), desc: o.desc || r.desc || '', pide: 0, prioridad: r.prioridad || o.prioridad || 999, fecha: r.fecha || o.fecha || '',
+    const j = junta[k] || (junta[k] = { pn: String(o.pn || '').toUpperCase().trim(), desc: o.desc || r.desc || '', pide: 0, prioridad: r.prioridad || (o.manual ? (o.prioridad || 1) : 1000 + (o.prioridad || 999)) /* [2026-12-28] lo que ya no pide el plan nuevo va después */, fecha: r.fecha || o.fecha || '',
       modelos: r.modelos || (o.modelos || []).map(function (sm) { return { sm: sm }; }), ord: { no: '', hojasPlan: 0, extra: 0, sobrante: 0, formas: Number(o.formas) || 0, aprobadaMs: Number(o.aprobadaMs) || 0 } });
     j.pide += Number(o.planPzs) || 0;
     j.ord.no = j.ord.no ? j.ord.no + ' / ' + d.id : d.id;
@@ -10106,7 +10106,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.28-r2'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.28-r3'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

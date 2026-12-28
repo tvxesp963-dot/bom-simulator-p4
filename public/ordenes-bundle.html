@@ -117,7 +117,9 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.21-r1';
+var VERSION='v2026.12.28-r1';
+/* v2026.12.28-r1: al llegar un plan nuevo la prioridad se reacomoda UNA vez: primero los códigos que pide el plan (en su orden),
+   después las órdenes de planes anteriores. Luego ▲▼ sigue mandando. El Piso Bundle toma esa prioridad. */
 // [2026-12-21] Selector de fecha de envío (igual que los pisos). Una orden cuya fecha ya no está en el plan se sigue mostrando.
 var _envSet={};
 function envOk(f){ if(!window.PisoEnvio) return true; var a=PisoEnvio.activo(); return !a || f===a || !_envSet[f]; }
@@ -325,6 +327,25 @@ function procesarPlanNuevo(){
     .catch(function(e){ console.warn('[Plan nuevo]',e); procPlan[kid]=0; });
 }
 var avisoPlanNuevo='';
+// [2026-12-28] Prioridad del plan nuevo, una sola vez por Excel (cfg.planesOrdenados). Espera a que ya existan las órdenes extra.
+var ordPlan={};
+function ordenarPorPlan(){
+  if(!plan||!plan.colas||!plan.planCargadoEn) return;
+  if(!(LISTO.A&&LISTO.R&&LISTO.cfg&&LISTO.plan&&LISTO.regs&&LISTO.pals)) return;
+  var key=plan.planCargadoEn, kid=idPlan(key); if(!kid || ordPlan[kid] || (cfg.planesOrdenados||{})[kid]) return;
+  var vivas=ordenes.filter(function(o){ return o.estado!=='RECHAZADA'; });
+  if(vivas.some(function(o){ return (o.planCargadoEn||'')>key; })) return;                       // plan más viejo que las órdenes: no se toca
+  var h=(cfg.planesHechos||{})[kid], deEste=ordenes.filter(function(o){ return o.planCargadoEn===key; }).length;
+  if(h ? deEste<(h.n||0) : !deEste) return;                                                       // faltan por llegar las órdenes nuevas
+  var a=activas(); if(!a.length) return;
+  ordPlan[kid]=1;
+  var R=requeridos(), pr=function(o){ var r=R[up(o.pn)]; return r&&r.pend>0?r.prioridad:100000; };
+  a.sort(function(x,y){ return (pr(x)-pr(y)) || (pr(x)<100000 ? (up(x.pn)<up(y.pn)?-1:up(x.pn)>up(y.pn)?1:(x.creadaMs||0)-(y.creadaMs||0)) : (x.prioridad||999)-(y.prioridad||999)); });
+  var b=db.batch(), upd={}; upd['planesOrdenados.'+kid]={ms:Date.now(),por:yo()};
+  a.forEach(function(o,k){ if(o.prioridad!==k+1) b.update(db.collection(COL).doc(o.id),{prioridad:k+1}); });
+  b.update(CFG,upd);
+  b.commit().catch(function(e){ console.warn('[Orden plan]',e); ordPlan[kid]=0; });
+}
 // [r9] Recalcular: rechaza las órdenes del plan nuevo que siguen "Por liberar" SIN firmas y vuelve a generarlas con el cálculo actual
 function porRecalcular(){
   var key=plan&&plan.planCargadoEn; if(!key) return [];
@@ -543,6 +564,7 @@ function cabecera(){
 function pintar(){
   if(!firebase.auth().currentUser) return;
   try{ procesarPlanNuevo(); }catch(e){ console.warn('[Plan nuevo]',e); }
+  try{ ordenarPorPlan(); }catch(e){ console.warn('[Orden plan]',e); }
   cabecera();
   var app=document.getElementById('app');
   var REQ=requeridos(), PR=producidos();

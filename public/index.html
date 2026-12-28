@@ -444,7 +444,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min
 let BOM = [], workbook = null, simFiltro = 'todos', simTargetsPorModelo = {}, bomNombreArchivo = '';
 
 function goTab(n) {
-  if (modoSoloSimulador && n !== 'sim' && n !== 'plan') return;
+  if (modoSoloSimulador && !puedeVerModulo(n)) return;
   if (modoSoloSimulador) { try { sessionStorage.setItem('bomTabLectura', n); } catch (e) {} }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -4639,6 +4639,7 @@ function crearUsuarioBom() {
   var rol = document.getElementById('nuBomRol').value;
   var pass = document.getElementById('nuBomPass').value;
   var st = document.getElementById('nuBomStatus');
+  var modulos = modulosValidos(casillasMarcadas(document.getElementById('nuBomModulos')));
   if (!email || !pass || pass.length < 6) {
     st.textContent = '⚠️ Completa correo y contraseña (mín. 6 caracteres)';
     st.style.color = 'var(--amber)';
@@ -4651,7 +4652,7 @@ function crearUsuarioBom() {
   secondApp.auth().createUserWithEmailAndPassword(email, pass).then(function() {
     return secondApp.auth().signOut();
   }).then(function() {
-    return db.collection('usuarios_bom').add({email: email, nombre: nombre, rol: rol, activo: true, createdAt: new Date()});
+    return db.collection('usuarios_bom').add({email: email, nombre: nombre, rol: rol, modulos: modulos, activo: true, createdAt: new Date()});
   }).then(function() {
     st.textContent = '✅ Usuario "' + (nombre || email) + '" creado como ' + (rol === 'admin' ? 'Admin' : 'Lectura') + '. Ya puede iniciar sesión.';
     st.style.color = 'var(--green)';
@@ -4670,7 +4671,7 @@ function crearUsuarioBom() {
           secondApp.delete();
           return;
         }
-        db.collection('usuarios_bom').add({email: email, nombre: nombre, rol: rol, activo: true, createdAt: new Date()}).then(function() {
+        db.collection('usuarios_bom').add({email: email, nombre: nombre, rol: rol, modulos: modulos, activo: true, createdAt: new Date()}).then(function() {
           st.textContent = '✅ La cuenta ya existía en Firebase; se agregó su autorización como ' + (rol === 'admin' ? 'Admin' : 'Lectura') + '.';
           st.style.color = 'var(--green)';
           document.getElementById('nuBomEmail').value = '';
@@ -4694,6 +4695,37 @@ function crearUsuarioBom() {
 
 var USUARIOS_BOM_CACHE = [];
 
+// Casillas de pestañas: una por módulo. "extra" son los atributos de cada casilla.
+function casillasModulos(lista, extra) {
+  var sel = modulosValidos(lista);
+  return MODULOS_BOM.map(function (m) {
+    return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 12px 2px 0;font-size:11px;cursor:pointer;white-space:nowrap">' +
+      '<input type="checkbox" value="' + m.id + '"' + (sel.indexOf(m.id) >= 0 ? ' checked' : '') + ' ' + (extra || '') + '>' + m.nombre + '</label>';
+  }).join('');
+}
+function casillasMarcadas(caja) {
+  return Array.prototype.map.call(caja.querySelectorAll('input[type=checkbox]:checked'), function (c) { return c.value; });
+}
+// Guarda al marcar o desmarcar (1 escritura, sin volver a leer toda la lista de usuarios)
+function cambiarModulosUsuarioBom(docId, casilla) {
+  var caja = document.getElementById('modBom_' + docId), st = document.getElementById('modBomSt_' + docId);
+  var lista = casillasMarcadas(caja);
+  if (!lista.length) { casilla.checked = true; st.textContent = '⚠️ Deja al menos una pestaña'; st.style.color = 'var(--amber)'; return; }
+  st.textContent = '⏳'; st.style.color = 'var(--text2)';
+  db.collection('usuarios_bom').doc(docId).update({ modulos: lista }).then(function () {
+    USUARIOS_BOM_CACHE.forEach(function (u) { if (u.docId === docId) u.modulos = lista; });
+    st.textContent = '✅ Guardado'; st.style.color = 'var(--green)';
+  }).catch(function (e) {
+    casilla.checked = !casilla.checked;
+    st.textContent = '❌ No se guardó: ' + e.message; st.style.color = 'var(--red)';
+  });
+}
+function pintarModulosNuevoUsuario() {
+  var caja = document.getElementById('nuBomModulos'); if (!caja) return;
+  if (!caja.firstChild) caja.innerHTML = '<div style="font-size:11px;color:var(--text2);margin-bottom:2px">Pestañas que puede ver:</div>' + casillasModulos();
+  caja.style.display = document.getElementById('nuBomRol').value === 'admin' ? 'none' : '';
+}
+
 function cargarUsuariosBom() {
   var cont = document.getElementById('usuariosBomTabla');
   if (!cont || !db) return;
@@ -4706,6 +4738,7 @@ function cargarUsuariosBom() {
 }
 
 function renderUsuariosBom() {
+  pintarModulosNuevoUsuario();
   var cont = document.getElementById('usuariosBomTabla');
   var titulo = document.getElementById('usuariosBomTitulo');
   if (!cont) return;
@@ -4734,6 +4767,12 @@ function renderUsuariosBom() {
       '<td style="padding:.5rem;font-size:12px;text-align:center">' +
         '<button class="btn btn-secondary btn-sm" style="font-size:10px;padding:.3rem .5rem" onclick="toggleUsuarioBom(\'' + u.docId + '\',' + (u.activo !== false) + ')">' + (u.activo === false ? 'Activar' : 'Desactivar') + '</button> ' +
         '<button class="btn btn-sm" style="font-size:10px;padding:.3rem .5rem;background:rgba(255,68,68,.15);border:1px solid rgba(255,68,68,.4);color:#ff4444" onclick="eliminarUsuarioBom(\'' + u.docId + '\',\'' + u.email + '\')">✕</button>' +
+      '</td></tr>' +
+      '<tr style="border-bottom:1px solid var(--border)"><td colspan="5" style="padding:.2rem .5rem .6rem">' +
+        (rolActual === 'admin'
+          ? '<span style="font-size:11px;color:var(--text2)">👁️ Admin: ve todas las pestañas</span>'
+          : '<div id="modBom_' + u.docId + '">' + casillasModulos(u.modulos, 'onchange="cambiarModulosUsuarioBom(\'' + u.docId + '\',this)"') + '</div>' +
+            '<span id="modBomSt_' + u.docId + '" style="font-size:11px"></span>') +
       '</td></tr>';
   }).join('');
   cont.innerHTML = '<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--border)">' +
@@ -4782,7 +4821,7 @@ function iniciarAuthListener() {
         if (typeof renderCortesEspeciales === 'function') renderCortesEspeciales();
         var bp3 = document.getElementById('btnPublicar'); if (bp3) bp3.style.display = ''; var bcp = document.getElementById('btnCorreoPlan'); if (bcp) bcp.style.display = ''; var bcs = document.getElementById('btnCorreoSeg'); if (bcs) bcs.style.display = '';
       } else {
-        activarModoSoloSimulador();
+        activarModoSoloSimulador(snap.docs[0].data().modulos);
       }
     }).catch(function() {
       err.textContent = 'Error verificando acceso, intenta de nuevo.';
@@ -4792,21 +4831,43 @@ function iniciarAuthListener() {
   });
 }
 
-// Por el momento, los usuarios de solo lectura solo pueden ver la pestaña Simulador.
-// Las demás (Consolidado, Producir/Ranurar, Admin) quedan ocultas hasta que se revisen.
-var modoSoloSimulador = false;
-function activarModoSoloSimulador() {
+// ===== PERMISOS POR PESTAÑA (usuarios de Lectura) =====
+// Cada usuario guarda en "usuarios_bom" su lista: modulos: ['sim', 'plan', ...].
+// Si todavía no tiene lista, ve Simulador y Plan Semanal, igual que antes.
+// Admin BOM no está aquí: esa pestaña es solo para el permiso Admin.
+var MODULOS_BOM = [
+  { id: 'sim', nombre: '⚡ Simulador' },
+  { id: 'cons', nombre: '📦 Consolidado Pedidos' },
+  { id: 'prod', nombre: '🔧 Producir / Ranurar' },
+  { id: 'plan', nombre: '📅 Plan Semanal' },
+  { id: 'empaque', nombre: '📦 Empaque' },
+  { id: 'pulp', nombre: '🧻 Pulp Tray' },
+  { id: 'fcst', nombre: '📈 Plan Forecast' },
+  { id: 'matriz', nombre: '🧩 Matriz de envío' }
+];
+var MODULOS_BASE = ['sim', 'plan'];
+function modulosValidos(lista) {
+  if (!Array.isArray(lista)) return MODULOS_BASE.slice();
+  var ok = MODULOS_BOM.map(function (m) { return m.id; }).filter(function (id) { return lista.indexOf(id) >= 0; });
+  return ok.length ? ok : MODULOS_BASE.slice();
+}
+var modoSoloSimulador = false; // true = usuario de Lectura
+var modulosUsuario = MODULOS_BASE.slice();
+function puedeVerModulo(id) { return !modoSoloSimulador || modulosUsuario.indexOf(id) >= 0; }
+window.puedeVerModulo = puedeVerModulo;
+
+function activarModoSoloSimulador(modulos) {
   modoSoloSimulador = true;
-  // Lectura: ve Simulador y Plan Semanal (solo ver). Lo demás queda oculto.
-  ['tab-cons', 'tab-prod', 'tab-empaque', 'tab-admin'].forEach(function(id) {
-    var el = document.getElementById(id);
-    if (el) el.style.display = 'none';
+  modulosUsuario = modulosValidos(modulos);
+  MODULOS_BOM.forEach(function (m) {
+    var el = document.getElementById('tab-' + m.id);
+    if (el) el.style.display = puedeVerModulo(m.id) ? '' : 'none';
   });
-  var tp = document.getElementById('tab-plan'); if (tp) tp.style.display = '';
+  var ta = document.getElementById('tab-admin'); if (ta) ta.style.display = 'none';
   prepararPlanSoloLectura();
   cargarPlanCompartido();
   var ultima = null; try { ultima = sessionStorage.getItem('bomTabLectura'); } catch (e) {}
-  goTab(ultima === 'plan' ? 'plan' : 'sim');
+  goTab(ultima && puedeVerModulo(ultima) && document.getElementById('page-' + ultima) ? ultima : modulosUsuario[0]);
 }
 
 // ===== PLAN COMPARTIDO (admin → usuarios de solo lectura) =====
@@ -5373,6 +5434,9 @@ function autoCargarBOM() {
     document.getElementById('semanaRef').value=d.semana||'';
     actualizarInvBOM();
     renderPreview(); renderSim(); renderCons(); renderProd();
+    // Lectura puede arrancar en cualquier pestaña: se vuelve a pintar ahora que ya hay BOM
+    var act = document.querySelector('.page.active');
+    if (modoSoloSimulador && act && act.id !== 'page-sim') goTab(act.id.replace('page-', ''));
   }).catch(function(){});
 }
 
@@ -9493,11 +9557,12 @@ window.addEventListener('DOMContentLoaded', function() {
       <div style="display:grid;gap:.5rem;max-width:340px">
         <input id="nuBomEmail" type="email" placeholder="Correo" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;padding:.5rem .6rem;color:var(--text);font-size:12px">
         <input id="nuBomNombre" type="text" placeholder="Nombre (opcional)" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;padding:.5rem .6rem;color:var(--text);font-size:12px">
-        <select id="nuBomRol" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;padding:.5rem .6rem;color:var(--text);font-size:12px">
-          <option value="lectura">👁️ Lectura (solo ver Simulador)</option>
+        <select id="nuBomRol" onchange="pintarModulosNuevoUsuario()" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;padding:.5rem .6rem;color:var(--text);font-size:12px">
+          <option value="lectura">👁️ Lectura (solo ver las pestañas marcadas)</option>
           <option value="admin">🔑 Admin (acceso completo)</option>
         </select>
         <input id="nuBomPass" type="password" placeholder="Contraseña (mín. 6)" style="background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;padding:.5rem .6rem;color:var(--text);font-size:12px">
+        <div id="nuBomModulos"></div>
         <button class="btn btn-primary btn-sm" onclick="crearUsuarioBom()">➕ Crear Usuario</button>
       </div>
       <div id="nuBomStatus" style="margin-top:.6rem;font-size:12px"></div>
@@ -10120,7 +10185,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.28-r5'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.28-r6'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

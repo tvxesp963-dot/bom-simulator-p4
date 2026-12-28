@@ -160,7 +160,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.21-r2</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.28-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -287,14 +287,15 @@ Object.assign(SEMT.ko,{mvBtn:'↔ 이동',mvT:'이동',mvS:'이 부품을 생산
 Object.assign(SEMT.es,{fVolver:'← Regresar',fTit:'🔎 Filtro desde Assy',fMod:'Modelo',fParte:'Parte',fEsta:'Está en',fNo:'Sin orden para esta parte en el plan publicado',fQuitar:'✕ Quitar filtro'});
 Object.assign(SEMT.en,{fVolver:'← Back',fTit:'🔎 Filter from Assy',fMod:'Model',fParte:'Part',fEsta:'Found on',fNo:'No order for this part in the published plan',fQuitar:'✕ Clear filter'});
 Object.assign(SEMT.ko,{fVolver:'← 돌아가기',fTit:'🔎 조립에서 필터',fMod:'모델',fParte:'부품',fEsta:'위치',fNo:'게시된 계획에 이 부품의 오더 없음',fQuitar:'✕ 필터 해제'});
-Object.assign(SEMT.es,{ordBtn:'📋 Órdenes',ordTag:'Orden',ordPrio:'prioridad de la orden'});
-Object.assign(SEMT.en,{ordBtn:'📋 Orders',ordTag:'Order',ordPrio:'order priority'});
-Object.assign(SEMT.ko,{ordBtn:'📋 작업지시',ordTag:'작업지시',ordPrio:'작업지시 우선순위'});
+Object.assign(SEMT.es,{ordBtn:'📋 Órdenes',ordTag:'Orden',ordPrio:'prioridad del plan'});
+Object.assign(SEMT.en,{ordBtn:'📋 Orders',ordTag:'Order',ordPrio:'plan priority'});
+Object.assign(SEMT.ko,{ordBtn:'📋 작업지시',ordTag:'작업지시',ordPrio:'계획 우선순위'});
 function ts(k){ return (SEMT[lang]||SEMT.es)[k]; }
 /* ===== [2026-12-17] ÓRDENES BUNDLE P3: las órdenes LIBERADAS mandan el orden de la cola (prioridad ▲▼ de ordenes-bundle.html) ===== */
 var ORD={};   // N° de parte → {prioridad, num, linea}
 function ordDe(pn){ return ORD[String(pn||'').trim().toUpperCase()]||null; }
-function porOrden(a,b){ var oa=ordDe(a.c.pn), ob=ordDe(b.c.pn); if(oa&&ob) return oa.prioridad-ob.prioridad; if(oa) return -1; if(ob) return 1; return 0; }
+// [2026-12-28] REGLA: siempre manda la prioridad del plan (Excel); la de la orden solo desempata.
+function porOrden(a,b){ var pa=a.c.prioridad||999, pb=b.c.prioridad||999; if(pa!==pb) return pa-pb; var oa=ordDe(a.c.pn), ob=ordDe(b.c.pn); if(oa&&ob) return oa.prioridad-ob.prioridad; if(oa) return -1; if(ob) return 1; return 0; }
 /* ===== [2026-11-29] Material que viene de Planta 1 -> estado en el Piso P1 (enlace filtrado por número de parte) ===== */
 Object.assign(SEMT.es,{p1Sin:'P1: sin orden',p1Falta:'P1: falta capturar {x}',p1m_codigo:'código',p1m_maquinas:'máquinas',p1m_formas:'formas',p1Corre:'P1: corriendo en {m}',p1Papel:'P1: sin papel',p1Plan:'P1: en plan · {m}'});
 Object.assign(SEMT.en,{p1Sin:'P1: no order',p1Falta:'P1: missing {x}',p1m_codigo:'part setup',p1m_maquinas:'machines',p1m_formas:'forms',p1Corre:'P1: running on {m}',p1Papel:'P1: no paper',p1Plan:'P1: planned · {m}'});
@@ -643,7 +644,7 @@ function calcMaq(m){
   var idx=-1, razon='';
   if(conf && conf.pn){ runL.forEach(function(f,i){ if(idx<0 && f.c.pn===conf.pn) idx=i; }); }
   if(idx>=0){ runL[idx].corre=true; runL[idx].confirmado=true; }
-  else if(!terminada && runL.length){ var o0=ordDe(runL[0].c.pn); var rc=o0?runL[0]:recomendada(runL); rc.corre=true; razon=o0?(ts('ordTag')+' '+o0.num+' · '+ts('ordPrio')+' #'+o0.prioridad):razonDe(rc); }
+  else if(!terminada && runL.length){ var o0=ordDe(runL[0].c.pn); var rc=o0?runL[0]:recomendada(runL); rc.corre=true; razon=o0?(ts('ordTag')+' '+o0.num+' · '+ts('ordPrio')+' #'+(runL[0].c.prioridad||o0.prioridad)):razonDe(rc); }
   return { m:m, filas:filas, runL:runL, waitL:waitL, doneL:doneL, conf:(idx>=0?conf:null), razon:razon };
 }
 function pintarTabs(){
@@ -724,7 +725,7 @@ function pintar(){
       est='<span class="est" style="color:var(--red)">'+(fl.length?t('falta')+' '+esc(fl.join(', ')):t('sinDatos'))+'</span>';
     }
     return '<tr data-vk="'+esc(String(c.pn||'').trim().toUpperCase())+'"'+(function(cl){ return cl?' class="'+cl.trim()+'"':''; })((f.corre?'run-now':'')+irCls(c.pn))+'><td>'+num+'</td><td><div class="mdl">'+esc(modTxt(c))+'<button class="mvbtn" data-pn="'+esc(c.pn)+'" data-mdl="'+esc(modTxt(c))+'">'+ts('mvBtn')+'</button></div><div class="code">'+esc(c.pn)+'</div>'+
-      (f.corre?'<span class="runtag">▶ '+(f.confirmado?t('corriendo'):t('porCorrer'))+'</span>':'')+(function(o){ return o?' <span class="runtag" style="background:#f1c40f;color:#2b2200">'+esc(o.num)+' · #'+o.prioridad+'</span>':''; })(ordDe(c.pn))+'</td>'+
+      (f.corre?'<span class="runtag">▶ '+(f.confirmado?t('corriendo'):t('porCorrer'))+'</span>':'')+(function(o){ return o?' <span class="runtag" style="background:#f1c40f;color:#2b2200">'+esc(o.num)+' · #'+(c.prioridad||o.prioridad)+'</span>':''; })(ordDe(c.pn))+'</td>'+
       '<td style="white-space:nowrap">'+fechaEnvio(c.fecha)+'</td><td class="r">'+n(f.target)+'</td><td class="r">'+n(f.prod)+'</td><td class="r" style="font-weight:800">'+n(f.pend)+'</td>'+
       '<td style="width:14%">'+bar(f.pct,tipo==='run'?'var(--green)':'#5c6678')+'</td><td>'+chips(c,selMaq)+'</td><td>'+est+'</td></tr>';
   };

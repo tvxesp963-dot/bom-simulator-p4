@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="uso-lecturas.js" data-app="Ordenes Bundle"></script>
 <script src="piso-envio.js"></script>
+<script src="piso-busca.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff;--orange:#ffb84d}
 *{box-sizing:border-box}
@@ -117,7 +118,7 @@ body.vista #hoja{display:block;max-width:1000px;margin:16px auto;padding:24px;bo
    - Producido = registros del MES P3 (registros_p3, campo "parte" = N° de parte de la orden) desde la fecha de la orden
    - Ruta de aprobación: lista en bom_simulator_p4/ordenes_bundle_cfg.ruta (vacía = libera quien esté conectado)
    ============================================================================ */
-var VERSION='v2026.12.28-r3';
+var VERSION='v2026.12.29-r1';
 /* v2026.12.28-r2: mismas secciones que Envíos P3. Primero el plan nuevo con el # de prioridad del Excel, luego planes anteriores y al
    final las completas por cerrar. REGLA: lo del plan va SIEMPRE en el orden del Excel; ▲▼ solo mueve lo de planes anteriores. */
 /* v2026.12.28-r1: al llegar un plan nuevo la prioridad se reacomoda UNA vez: primero los códigos que pide el plan (en su orden),
@@ -598,6 +599,11 @@ function cabecera(){
   document.getElementById('lnkPiso').textContent=t('piso');
   document.getElementById('langs').innerHTML=langsHtml();
 }
+/* ===== [2026-12-29] BUSCADOR: código, modelo, No. de orden o código de componente. Abre las secciones plegadas y no toma en cuenta la fecha de envío.
+   Los totales de arriba, avisos, impresión y Excel no cambian. ===== */
+function busComps(pn,REQ){ var r=REQ[up(pn)]; return ((r&&r.materiales)||[]).map(function(x){ return {k:matLabel(x.k),pn:x.pn||''}; }); }
+function busHit(o,REQ){ return PisoBusca.hay([o.num,o.pn].concat(o.modelos||[]).concat(busComps(o.pn,REQ).map(function(x){ return x.pn; }))); }
+PisoBusca.iniciar(function(){ pintar(); },true);
 function pintar(){
   if(!firebase.auth().currentUser) return;
   try{ procesarPlanNuevo(); }catch(e){ console.warn('[Plan nuevo]',e); }
@@ -609,6 +615,8 @@ function pintar(){
   // Requeridos sin orden: lo que pide el plan − lo que les falta a las órdenes activas de ese N° de parte
   var sinOrden=filasSinOrden().filter(function(f){ return envOk(f.fecha); }).map(function(f){ return {r:{pn:f.pn,modelos:f.modelos,lineas:f.lineas,fecha:f.fecha},falta:f.cant,linea:f.linea}; });
 
+  var bus=PisoBusca.q(), bLst=[];
+  ordenes.forEach(function(o){ bLst.push({c:o.pn,t:(o.modelos||[])[0]}); }); Object.keys(REQ).forEach(function(k){ bLst.push({c:k,t:REQ[k].modelos[0]}); busComps(k,REQ).forEach(function(x){ bLst.push({c:x.pn,t:x.k}); }); }); PisoBusca.lista(bLst);
   var AV=avisosPlan(REQ,PR), nAv=Object.keys(AV).length, AJ=ajustesBajo(REQ,PR);
   var tReq=Object.keys(REQ).reduce(function(s,k){ return s+(envOk(REQ[k].fecha)?REQ[k].pend:0); },0);
   var act=activas().filter(function(o){ return envOk(o.entrega) && secVis(secOrd(o,REQ,PR)); }), tLib=act.filter(function(o){ return o.estado==='LIBERADA'; }).reduce(function(s,o){ return s+(o.cant||0); },0);
@@ -647,21 +655,23 @@ function pintar(){
   var lista=ordenes.filter(function(o){
     if(filtroLin && o.linea!==filtroLin) return false;
     var ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA');
-    if(ab && !envOk(o.entrega)) return false;
+    if(bus){ if(!busHit(o,REQ)) return false; } else if(ab && !envOk(o.entrega)) return false;
     return filtroEst==='todas'||(filtroEst==='abiertas'?ab:!ab);
   }).sort(cmpSec(REQ,PR));
+  if(bus && !lista.length){ var otr=ordenes.filter(function(o){ return busHit(o,REQ); }).length, cb0=cubiertos(plan,{}).filter(function(c){ return PisoBusca.hay([c.sm,c.pn]); });
+    app.innerHTML=h+'<div class="msg">'+esc(PisoBusca.txt('noO'))+(otr?'<br><button class="btn on" style="margin-top:10px" onclick="filtroLin=\'\';setEst(\'todas\')">'+esc(PisoBusca.txt('ver').replace('{n}',otr))+'</button>':'')+'</div>'+(plan&&plan.colas&&cb0.length?'<div class="tblwrap"><table class="tbl"><tbody>'+cubFilas(cb0.filter(function(c){ return !REQ[up(c.pn)]; }),8)+'</tbody></table></div>':''); return; }
   if(!lista.length){ app.innerHTML=h+'<div class="msg">'+t('vacio')+'</div>'; return; }
   var ruta=cfg.ruta||[];
   h+='<div class="tblwrap"><table class="tbl"><thead><tr><th>'+t('cPrio')+'</th><th>'+t('cNum')+'</th><th>'+t('cCod')+'</th><th>'+t('cLin')+'</th><th class="r">'+t('cPlan')+'</th><th class="r">'+t('cProd')+'</th><th>'+t('cComp')+'</th><th>'+t('cEst')+'</th></tr></thead><tbody>';
   var secA=-1, vistoPn={}, ENTR=entregadoPorOrden(), remPn={}, cubL=[];
   activas().forEach(function(o){ var k=up(o.pn); remPn[k]=(remPn[k]||0)+Math.max(0,(o.cant||0)-(ENTR[o.id]||0)); });
-  if(plan&&plan.colas&&!filtroLin&&filtroEst!=='cerradas'){ var vmo={}; Object.keys(REQ).forEach(function(k){ if(REQ[k].pend>0) vmo[k]=REQ[k].modelos; }); cubL=cubiertos(plan,vmo); }
+  if(plan&&plan.colas&&!filtroLin&&filtroEst!=='cerradas'){ var vmo={}; Object.keys(REQ).forEach(function(k){ if(REQ[k].pend>0) vmo[k]=REQ[k].modelos; }); cubL=cubiertos(plan,vmo); if(bus) cubL=cubL.filter(function(c){ return PisoBusca.hay([c.sm,c.pn]); }); }
   h+=lista.map(function(o){
     var sc=secOrd(o,REQ,PR), banda='', pp=prioPlan(o,REQ), pr1=sc===0&&!vistoPn[up(o.pn)]; if(pr1) vistoPn[up(o.pn)]=1;
     if(sc!==secA){ if(secA===0) banda=sacaCub(cubL,1e9,8); secA=sc; if(sc<3 && plan&&plan.colas){ var cs=[['#06291a','var(--green)','🆕 '],['#1b2233','var(--text2)','📦 '],['#10201a','var(--text2)','✅ ']][sc], cu={}, nd=0; lista.forEach(function(x){ if(secOrd(x,REQ,PR)===sc){ cu[up(x.pn)]=1; if(AV[x.id]) nd++; } });
       banda+='<tr><td colspan="8"'+secClic(sc)+' style="'+(sc?'cursor:pointer;':'')+'background:'+cs[0]+';color:'+cs[1]+';font-weight:800;font-size:15px">'+secFlecha(sc)+cs[2]+esc(secOrdTxt(sc))+' ('+Object.keys(cu).length+')'+(sc&&nd?' <span style="color:var(--orange)">· ⚠ '+nd+' '+t('porDec')+'</span>':'')+secPista(sc)+'</td></tr>'; } }
     if(pr1) banda+=sacaCub(cubL,pp||999,8);
-    if(!secVis(sc)) return banda;
+    if(!bus && !secVis(sc)) return banda;
     var prod=PR[o.id]||0, ev=estadoVista(o,prod), ab=(o.estado==='POR_LIBERAR'||o.estado==='LIBERADA');
     var r=REQ[up(o.pn)], pct=o.cant?Math.min(100,Math.round(prod*100/o.cant)):0;
     var comp=r&&r.materiales&&r.materiales.length?r.materiales.map(function(x){ var c=x.e==='ok'?'c-ok':(x.e==='parcial'?'c-par':'c-no'); return '<span class="chip '+c+'" title="'+esc(x.pn||'')+'">'+esc(matLabel(x.k))+(x.e==='ok'?' ✓':' '+n(x.disp)+'/'+n(x.req))+'</span>'; }).join(''):'<span class="s">'+(ab&&!r?t('noPlan'):t('sinComp'))+'</span>';
@@ -675,7 +685,7 @@ function pintar(){
     acts+='<button class="btn sm" onclick="hojaDe([\''+o.id+'\'])">'+t('vista')+'</button>';
     return banda+'<tr><td style="white-space:nowrap">'+(ab?(sc===0&&pp?'<span class="prio"'+(pr1?'':' style="background:transparent;border:1px solid var(--yellow);color:var(--yellow)"')+'>#'+pp+'</span>':'')+(sc===1?'<button class="arr" onclick="mover(\''+o.id+'\',-1)">▲</button><button class="arr" onclick="mover(\''+o.id+'\',1)">▼</button>':''):'<span class="s">—</span>')+'</td>'+
       '<td><div class="num">'+esc(o.num)+'</div><div>'+tagPlan(o)+'</div>'+(o.planCargadoEn&&!o.manual&&motivoDe(o)?'<div class="s" style="max-width:260px">'+esc(motivoDe(o))+'</div>':'')+'<div class="s">'+t('creada')+' '+fHora(o.creadaMs)+'</div>'+(o.manual?'<span class="tag t-man">'+t('manualTag')+'</span><div class="s">'+t('motivo')+': '+esc(o.motivo||'')+'</div>':'')+'</td>'+
-      '<td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div>'+(pr1?'<div style="font-size:13px;font-weight:800;color:var('+(REQ[up(o.pn)].pend<(remPn[up(o.pn)]||0)?'--orange':'--green')+')">'+esc(t('pideP').replace('{p}',planLbl().split(' ')[0]).replace('{q}',n(REQ[up(o.pn)].pend)).replace('{r}',n(remPn[up(o.pn)])))+'</div>':'')+'</td>'+
+      '<td><div class="pn">'+esc(o.pn)+'</div><div class="s">'+esc((o.modelos||[]).join(', '))+'</div>'+(bus?PisoBusca.porque(busComps(o.pn,REQ)):'')+(pr1?'<div style="font-size:13px;font-weight:800;color:var('+(REQ[up(o.pn)].pend<(remPn[up(o.pn)]||0)?'--orange':'--green')+')">'+esc(t('pideP').replace('{p}',planLbl().split(' ')[0]).replace('{q}',n(REQ[up(o.pn)].pend)).replace('{r}',n(remPn[up(o.pn)])))+'</div>':'')+'</td>'+
       '<td><b>'+esc(ml(o.linea))+'</b>'+((o.lineas||[]).length>1?'<div class="s">'+esc(o.lineas.map(ml).join(' / '))+'</div>':'')+'<div class="s">'+fCorta(o.entrega)+'</div></td>'+
       '<td class="r"><b>'+n(o.cant)+'</b></td>'+
       '<td class="r">'+n(prod)+'<div class="s">'+t('falta')+' '+n(Math.max(0,(o.cant||0)-prod))+'</div><div class="pbar"><div style="width:'+pct+'%"></div></div></td>'+
@@ -872,7 +882,7 @@ function exportarExcel(){
 
 /* ---------- Login (con restablecer contraseña) ---------- */
 function mostrarLogin(){
-  cabecera();
+  PisoBusca.ocultar(); cabecera();
   document.getElementById('app').innerHTML='<div class="login"><b>'+t('login')+'</b><input id="lgE" type="email" placeholder="'+t('correo')+'"><input id="lgP" type="password" placeholder="'+t('pass')+'"><button id="lgB">'+t('entrar')+'</button><div class="err" id="lgErr"></div><a id="lgF">'+t('forgot')+'</a></div>';
   document.getElementById('lgB').onclick=function(){ firebase.auth().signInWithEmailAndPassword(document.getElementById('lgE').value.trim(),document.getElementById('lgP').value).catch(function(){ document.getElementById('lgErr').textContent=t('errLogin'); }); };
   document.getElementById('lgF').onclick=function(){

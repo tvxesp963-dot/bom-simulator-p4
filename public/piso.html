@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.2/firebase-auth-compat.min.js"></script>
 <script src="uso-lecturas.js" data-app="Piso ASSY"></script>
 <script src="piso-envio.js"></script>
+<script src="piso-busca.js"></script>
 <style>
 :root{--bg:#0a0e1a;--card:#111827;--card2:#0d1220;--border:#1f2a3d;--text:#e8edf5;--text2:#8b96a8;--text3:#5c6678;--green:#00e676;--red:#ff4d4d;--yellow:#f1c40f;--accent:#4da6ff}
 *{box-sizing:border-box}
@@ -216,7 +217,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.28-r1</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.29-r1</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -506,6 +507,7 @@ var producidoVivo = null;   // { modelo: piezas } desde ShipQR
 var arrancado = false, unsubPlan = null;
 
 function mostrarLogin(){
+  PisoBusca.ocultar();
   document.getElementById('app').innerHTML =
     '<div class="login"><div style="font-weight:700;margin-bottom:8px">' + t('login') + '</div>' +
     '<input id="lgE" type="email" placeholder="' + t('correo') + '"><input id="lgP" type="password" placeholder="' + t('pass') + '">' +
@@ -709,6 +711,11 @@ function htmlCorte(ahora){
   var cls = ms <= 36e5 ? ' rojo' : (ms <= 4 * 36e5 ? ' ambar' : '');
   return '<span class="corte' + cls + '">⏰ ' + t('corte') + ': ' + t('dias')[pc.getDay()] + ' ' + fechaCorta(pc) + ' ' + h12 + ':' + String(pc.getMinutes()).padStart(2,'0') + ampm + ' · ' + t('faltan') + ' <b>' + falta + '</b></span>';
 }
+/* ===== [2026-12-29] BUSCADOR: modelo, código GH90 o código de Strip/Top/Bottom/Bundle. Solo filtra lo que se ve; Pick List, Excel y Resumen no cambian ===== */
+var COMPS4 = ['Strip', 'Top', 'Bot', 'Bundle'];
+function busComps(m){ return COMPS4.filter(function(k){ return m.pn && m.pn[k]; }).map(function(k){ return { k: k === 'Bot' ? 'Bottom' : k, pn: m.pn[k] }; }); }
+function busHit(f){ return PisoBusca.hay([f.m.sm, f.m.code].concat(busComps(f.m).map(function(x){ return x.pn; }))); }
+PisoBusca.iniciar(function(){ pintar(); });
 function pintar(){
   document.documentElement.lang = lang;
   document.title = t('title'); pintarVistaSw();
@@ -772,7 +779,7 @@ function pintar(){
   if (window.PisoEnvio) {
     PisoEnvio.calcular(filas.map(function(f){ return { fecha: f.m.fecha, pend: f.pend, mods: [f.m.sm] }; }));
     filas = filas.filter(function(f){ return PisoEnvio.pasa(f.m.fecha); });
-    var _eb = document.getElementById('envBar'); if (_eb) _eb.innerHTML = PisoEnvio.html();
+    var _eb = document.getElementById('envBar'); if (_eb) _eb.innerHTML = PisoBusca.q() ? '' : PisoEnvio.html();
     var _cs = document.getElementById('corteSpan'); if (_cs) _cs.innerHTML = htmlCorte(ahora);
   }
   var tot = filas.reduce(function(a, f){ a.t += f.m.target || 0; a.p += Math.min(f.prod, f.m.target || 0); return a; }, {t:0, p:0});
@@ -802,6 +809,7 @@ function pintar(){
   var nOcultos = doneTodos.length - doneVis.length;
   var done = verHist ? doneTodos : doneVis;
   window._ultimo = { run: run, wait: wait, done: done, tot: tot };
+  var bLst = []; mods.forEach(function(m){ bLst.push({ c: m.sm, t: m.code }, { c: m.code, t: m.sm }); busComps(m).forEach(function(x){ bLst.push({ c: x.pn, t: x.k }); }); }); PisoBusca.lista(bLst);
 
   // Modelo que corre en ASSY1: el del último pallet. Si ese modelo ya se completó, deja de parpadear
   // y el parpadeo pasa al siguiente de la fila (primero en "Se pueden correr"), hasta que salga un pallet nuevo.
@@ -853,7 +861,7 @@ function pintar(){
   var ovLista = filas.filter(function(f){ return f.ov !== null; });
   if (ovLista.length) html += '<div class="ovbanner">' + t('ovAviso') + '<br>' + ovLista.map(function(f){ return '<span>' + esc(f.m.sm) + (f.ov > 0 ? ' +' + n(f.ov) : ' =PO') + '</span>'; }).join('') + '</div>';
   if (vistaSem) {
-    app.innerHTML = semHtml(filas.map(function(f){ return { n: f.m.orden, mdl: f.m.sm, code: f.m.code, fecha: f.m.fecha, porDia: f.m.porDia, pend: f.pend, prod: f.prod, target: (f.m.target||0), cap: (f.m.cap==null?null:f.m.cap), mat: ((f.m.cap||0)>=f.pend?'ok':((f.m.cap||0)>0?'par':'no')), faltan: ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m,k,f.pend)===false; }).map(function(k){ return {k:k,pn:(f.m.pn&&f.m.pn[k])||'',disp:(f.m.disp&&f.m.disp[k]!=null)?f.m.disp[k]:0,req:(f.m.req&&f.m.req[k]!=null)?f.m.req[k]:0}; }) }; }), (plan && plan.capacidadDia) || 13000, plan && plan.cal, (function(){
+    app.innerHTML = (PisoBusca.q() && !filasTodas.some(busHit) ? '<div class="msg">' + esc(PisoBusca.txt('no')) + '</div>' : '') + semHtml((PisoBusca.q() ? filasTodas.filter(busHit) : filas).map(function(f){ return { n: f.m.orden, mdl: f.m.sm, code: f.m.code, fecha: f.m.fecha, porDia: f.m.porDia, pend: f.pend, prod: f.prod, target: (f.m.target||0), cap: (f.m.cap==null?null:f.m.cap), mat: ((f.m.cap||0)>=f.pend?'ok':((f.m.cap||0)>0?'par':'no')), faltan: ['Strip','Top','Bot','Bundle'].filter(function(k){ return f.m.materiales && matEst(f.m,k,f.pend)===false; }).map(function(k){ return {k:k,pn:(f.m.pn&&f.m.pn[k])||'',disp:(f.m.disp&&f.m.disp[k]!=null)?f.m.disp[k]:0,req:(f.m.req&&f.m.req[k]!=null)?f.m.req[k]:0}; }) }; }), (plan && plan.capacidadDia) || 13000, plan && plan.cal, (function(){
       var enSm = (enLinea && enLinea.sm) ? enLinea.sm : null, fo = null, sug = run.length ? run[0].m.sm : null;
       if (enSm) fo = filasTodas.filter(function(f){ return f.m.sm === enSm; })[0] || null;
       return { enSm: enSm, sugSm: sug, enOrden: (fo && fo.m.orden) ? fo.m.orden : '', fueraPlan: !!(enSm && !fo) };
@@ -944,6 +952,19 @@ function pintar(){
     }
   }
 
+  // [2026-12-29] Con búsqueda: solo la tabla, con los modelos de TODAS las fechas de envío que tengan ese código (cada uno con el # de su fecha)
+  var bus = PisoBusca.q();
+  if (bus) {
+    var fu = filasTodas.filter(busHit), enVista = filas, num1 = {};
+    var ordR = run.concat(ordenarPorSecuencia(filasTodas.filter(function(f){ return enVista.indexOf(f) < 0 && f.pend > 0 && f.m.orden; }).sort(function(a,b){ return a.m.orden - b.m.orden; })));
+    var act1 = window.PisoEnvio && PisoEnvio.activo();
+    ordR.forEach(function(f){ var k = act1 ? (f.m.fecha || '') : '*'; num1[k] = (num1[k] || 0) + 1; f.m = Object.assign({}, f.m, { orden: num1[k] }); });
+    run = ordR.filter(busHit);
+    wait = ordenarPorSecuencia(filasTodas.filter(function(f){ return f.pend > 0 && !f.m.orden; }).sort(function(a,b){ return (a.m.prioridad||999) - (b.m.prioridad||999); })).filter(busHit);
+    done = fu.filter(function(f){ return f.pend === 0; }); nOcultos = 0;
+    html = fu.length ? '' : '<div class="msg">' + esc(PisoBusca.txt('no')) + '</div>';
+  }
+
   var chips = function(m, pend){
     var mat = m.materiales;
     return ['Strip','Top','Bot','Bundle'].map(function(k){
@@ -973,9 +994,9 @@ function pintar(){
       est = '<span class="est" style="color:var(--red)">' + (m.detenido ? '⛔ ' + t('detenido') + '<div style="font-size:12px;font-weight:600;white-space:normal;max-width:220px">' + esc(m.detenido) + '</div>' : '') + (m.detenido && !faltan.length ? '' : faltan.length ? t('falta') + ' ' + faltan.map(function(k){ var ec = estadoComp(m, k); return ec ? '<a class="flk" href="' + esc(linkComp(m, ec)) + '" target="_blank" rel="opener">' + k + '</a>' : k; }).join(', ') : t('sinDatos')) + '</span>';
     }
     var grp = tipo === 'run' ? run : wait, gi = grp.indexOf(f), smA = esc(m.sm || '');
-    num += '<span class="sqbox"><button class="sqb" title="' + esc(t('sqSubir')) + '" data-sm="' + smA + '" data-d="-1"' + (gi <= 0 ? ' disabled' : '') + '>▲</button><button class="sqb" title="' + esc(t('sqBajar')) + '" data-sm="' + smA + '" data-d="1"' + (gi < 0 || gi >= grp.length - 1 ? ' disabled' : '') + '>▼</button></span>';
+    if (!bus) num += '<span class="sqbox"><button class="sqb" title="' + esc(t('sqSubir')) + '" data-sm="' + smA + '" data-d="-1"' + (gi <= 0 ? ' disabled' : '') + '>▲</button><button class="sqb" title="' + esc(t('sqBajar')) + '" data-sm="' + smA + '" data-d="1"' + (gi < 0 || gi >= grp.length - 1 ? ' disabled' : '') + '>▼</button></span>';
     var corre = corriendoSM === m.sm;
-    return '<tr data-vk="' + esc(String(m.sm || '').trim().toUpperCase()) + '"' + (function(cl){ return cl ? ' class="' + cl.trim() + '"' : ''; })((corre ? 'run-now' : '') + irCls(m.sm)) + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + ovTag(f) +
+    return '<tr data-vk="' + esc(String(m.sm || '').trim().toUpperCase()) + '"' + (function(cl){ return cl ? ' class="' + cl.trim() + '"' : ''; })((corre ? 'run-now' : '') + irCls(m.sm)) + '><td>' + num + '</td><td><div class="mdl">' + esc(m.sm) + '</div><div class="code">' + esc(m.code || '') + '</div>' + (bus ? PisoBusca.porque(busComps(m)) : '') + ovTag(f) +
       (corre ? '<span class="runtag">▶ ' + etiquetaRun + '</span>' : '') + '</td>' +
       '<td style="white-space:nowrap">' + fechaEnvio(m.fecha) + '</td>' +
       '<td class="r hide-sm">' + n(m.target) + '</td><td class="r">' + n(f.prod) + envTag(f) + '</td><td class="r" style="font-weight:800">' + n(f.pend) + '</td>' +
@@ -984,12 +1005,12 @@ function pintar(){
   };
 
   var pmV = prioManVigente();
-  if (pmV && !pmV.restaurar && pmV.orden && pmV.orden.length) {
+  if (!bus && pmV && !pmV.restaurar && pmV.orden && pmV.orden.length) {
     var pubMs = plan.publicadoEn ? Date.parse(plan.publicadoEn) : 0, tsM = new Date(Number(pmV.ts) || 0);
     html += '<div class="sqban">✋ ' + t('sqPor') + ' <b>' + esc(pmV.por || '—') + '</b> · ' + tsM.toLocaleString(t('loc'), {weekday:'short', hour:'numeric', minute:'2-digit'}) +
             ((Number(pmV.ts) || 0) > pubMs ? ' · ⏳ ' + t('sqEsp') : '') + '<button onclick="restaurarSecuencia()">' + t('sqRest') + '</button></div>';
   }
-  html += '<div class="tblwrap tblmain" id="tblMain"><table class="tbl"><thead><tr><th style="width:96px">' + t('orden') + '</th><th>' + t('modelo') + '</th><th>' + t('envio') + '</th><th class="r hide-sm">' + t('target') + '</th><th class="r">' + t('prod') +
+  if (!bus || fu.length) html += '<div class="tblwrap tblmain" id="tblMain"><table class="tbl"><thead><tr><th style="width:96px">' + t('orden') + '</th><th>' + t('modelo') + '</th><th>' + t('envio') + '</th><th class="r hide-sm">' + t('target') + '</th><th class="r">' + t('prod') +
           '</th><th class="r">' + t('pend') + '</th><th class="hide-sm">' + t('avance') + '</th><th class="r">' + t('poTot') + '</th><th class="r" style="color:#7dd3fc">' + t('poBal') + '</th><th class="r" style="color:var(--green)">' + t('poFinal') + '</th><th>' + t('material') + '</th><th>' + t('estado') + '</th></tr></thead><tbody>';
   if (run.length) html += '<tr class="sep"><td colspan="12">⚡ ' + t('run') + '</td></tr>' + run.map(function(f){ return fila(f, 'run'); }).join('');
   if (wait.length) html += '<tr class="sep"><td colspan="12">⏳ ' + t('wait') + '</td></tr>' + wait.map(function(f){ return fila(f, 'wait'); }).join('');
@@ -997,13 +1018,13 @@ function pintar(){
     var extra = f.prod - (f.m.target || 0);
     var correD = corriendoSM === f.m.sm;
     var hist = esHist(f);
-    return '<tr class="done' + (correD ? ' run-now' : '') + '"' + (hist ? ' style="opacity:.55"' : '') + '><td><span class="num ok">✓</span></td><td><div class="mdl">' + esc(f.m.sm) + '</div><div class="code">' + esc(f.m.code || '') + '</div>' + ovTag(f) + (correD ? '<span class="runtag">▶ ' + etiquetaRun + ' · ' + t('metaOk') + '</span>' : '') + '</td>' +
+    return '<tr class="done' + (correD ? ' run-now' : '') + '"' + (hist ? ' style="opacity:.55"' : '') + '><td><span class="num ok">✓</span></td><td><div class="mdl">' + esc(f.m.sm) + '</div><div class="code">' + esc(f.m.code || '') + '</div>' + (bus ? PisoBusca.porque(busComps(f.m)) : '') + ovTag(f) + (correD ? '<span class="runtag">▶ ' + etiquetaRun + ' · ' + t('metaOk') + '</span>' : '') + '</td>' +
            '<td style="white-space:nowrap">' + fechaEnvio(f.m.fecha) + '</td><td class="r hide-sm">' + n(f.m.target) + '</td>' +
            '<td class="r"><span class="prodok">' + n(f.prod) + '</span>' + (extra > 0 ? '<span class="extra">+' + n(extra) + '</span>' : '') + envTag(f) + '</td>' +
            '<td class="r" style="color:var(--green);font-weight:800">0</td><td class="hide-sm">' + bar(f, 'var(--green)') + '</td>' + poCells(f) + '<td></td>' +
            '<td><span class="est" style="color:var(--green)">✓ ' + t('completo') + '</span>' + (hist ? '<div class="code">' + t('histTag') + '</div>' : '') + '</td></tr>';
   }).join('');
-  html += '</tbody></table></div>';
+  if (!bus || fu.length) html += '</tbody></table></div>';
   var tmPrev = document.getElementById('tblMain'), tmTop = tmPrev ? tmPrev.scrollTop : 0, tmLeft = tmPrev ? tmPrev.scrollLeft : 0;
   app.innerHTML = html;
   ajustarPantalla();

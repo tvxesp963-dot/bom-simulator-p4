@@ -55,7 +55,8 @@ td.nt{background:#fffbe9;text-align:left;white-space:normal;min-width:120px;max-
 </head>
 <body><div class="w" id="root"></div>
 <script>
-var VERSION='v2026.12.30-r4';
+var VERSION='v2026.12.30-r5';
+// [2026-12-30 r5] "Qué falta en total" (P3, P4 y material) también sale en la simulación, abierta desde el inicio; ya incluye lo simulado.
 // [2026-12-30 r4] La fecha de la simulación ya no empieza en el día del plan (se elige y se recuerda), y el extra de un renglón del plan se puede pasar a otro día con un clic.
 // [2026-12-30 r3] Simulación por día: el mismo modelo en otra fecha de envío sale en su propio renglón (solo se suma si es el mismo modelo y el mismo día). El remanente se reparte del día más cercano al más lejano.
 // [2026-12-30 r2] Selector de la simulación con TODOS los modelos del BOM Simulator (también los que ya están en el plan: ahí la cantidad se suma como extra y usa el remanente).
@@ -217,13 +218,14 @@ function barraPisos(){if(SIM)return'';if(ORD!=='prio')return'<div class="cq sim"
  return D.length?'<div class="cq no2" onclick="verDif()">⚠ '+D.length+' '+esc(t('qNo'))+' · <u>'+esc(t('qVe'))+'</u></div>':'<div class="cq si">✅ '+esc(t('qOk'))+': ASSY · '+esc(t('qMe').replace(/^Piso /,''))+' · Bundle P3</div>'}
 function verDif(){cierraNota();var D=difer()||[],m=document.createElement('div');m.id='ntM';m.innerHTML='<div class="dt" style="width:min(760px,100%)"><h3>⚠ '+D.length+' '+esc(t('qNo'))+'</h3><div style="overflow:auto"><table><tr>'+['qP','qQ','qM','qF'].map(function(k){return'<th>'+esc(t(k))+'</th>'}).join('')+'</tr>'+D.map(function(d){return'<tr><td class="l">'+esc(d[0])+'</td><td class="l">'+esc(d[1])+'</td><td><b>'+esc(d[2])+'</b></td><td><b>'+esc(d[3])+'</b></td></tr>'}).join('')+'</table></div><div>'+esc(t('qH'))+'</div><div class="f"><button class="on" onclick="cierraNota()">'+esc(t('vC'))+'</button></div></div>';document.body.appendChild(m);m.onclick=function(e){if(e.target===m)cierraNota()}}
 // Plegado al inicio; cada PC recuerda si lo dejó abierto
-var RA=lee('matrizResumen','0')==='1';function abreRes(){RA=!RA;graba('matrizResumen',RA?'1':'0');pintar()}
+var RA=lee('matrizResumen','0')==='1';function abreRes(){if(SIM){RS=!RS;graba('matrizResSim',RS?'1':'0')}else{RA=!RA;graba('matrizResumen',RA?'1':'0')}pintar()}
+var RS=lee('matrizResSim','1')==='1';
 // Resumen ya sumado: lo que falta de cada pieza entre todos los modelos que la usan
-function resumen(A){var g={},l=[];A.forEach(function(o){Object.keys(o.c).forEach(function(k){var x=o.c[k],f=x.need>0?ne(x):0;if(!f)return;var q=g[x.key];if(!q)l.push(q=g[x.key]={k:k,pn:x.pn,f:0,h:0,p:[]});q.f+=f;q.h+=x.hac||0;q.t3=(q.t3||0)+(x.t3||0);q.p.push(o.pos)})});
+function resumen(A){var RA=SIM?RS:window.RA,g={},l=[];A.forEach(function(o){Object.keys(o.c).forEach(function(k){var x=o.c[k],f=x.need>0?ne(x):0;if(!f)return;var q=g[x.key];if(!q)l.push(q=g[x.key]={k:k,pn:x.pn,f:0,h:0,p:[]});q.f+=f;q.h+=x.hac||0;q.t3=(q.t3||0)+(x.t3||0);q.p.push(o.pos)})});
  l.sort(function(a,b){return b.f-a.f});
  var col=function(ti,cl,fn){var z=l.filter(fn);return'<div class="'+cl+'"><h4>'+esc(t(ti))+'</h4>'+(z.length?z.map(function(q){return'<div class="rl"><span><b>'+esc(t(q.k))+'</b><small>'+esc(q.pn)+'</small>'+circ(q.p)+(q.h?'<small class="rk">'+esc(t('rK').replace('{q}',n(q.h)))+'</small>':'')+(q.t3?'<span class="p3">'+esc(t('p3T'))+' '+n(q.t3)+'</span>':'')+'</span><b class="rq">'+n(q.f)+'</b></div>'}).join(''):'<div class="rl rv">'+esc(t('rS'))+'</div>')+'</div>'};
  var su=function(ks){return n(l.reduce(function(a,q){return a+(ks(q.k)?q.f:0)},0))},b=function(k){return k==='Bundle'},h=function(k){return k==='Top'||k==='Bot'};
- var cab='<button type="button" class="rh" aria-expanded="'+RA+'" onclick="abreRes()"><b>'+(RA?'▼ ':'▶ ')+esc(t('rT'))+'</b><span class="ch" style="background:#0f6b3c">'+esc(t('rB'))+' <b>'+su(b)+'</b></span><span class="ch" style="background:#6a4a10">'+esc(t('rH'))+' <b>'+su(h)+'</b></span><span class="ch" style="background:#5a2d6e">'+esc(t('rM'))+' <b>'+su(function(k){return!b(k)&&!h(k)})+'</b></span><small class="np mv">'+esc(t(RA?'rC':'rA'))+'</small></button>';
+ var cab='<button type="button" class="rh" aria-expanded="'+RA+'" onclick="abreRes()"><b>'+(RA?'▼ ':'▶ ')+esc(t('rT'))+'</b>'+(SIM?'':'<span class="ch" style="background:#0f6b3c">'+esc(t('rB'))+' <b>'+su(b)+'</b></span><span class="ch" style="background:#6a4a10">'+esc(t('rH'))+' <b>'+su(h)+'</b></span><span class="ch" style="background:#5a2d6e">'+esc(t('rM'))+' <b>'+su(function(k){return!b(k)&&!h(k)})+'</b></span>')+'<small class="np mv">'+esc(t(RA?'rC':'rA'))+'</small></button>';
  return cab+(!RA?'':'<div class="rs">'+col('rB','r1',function(q){return q.k==='Bundle'})+col('rH','r2',function(q){return q.k==='Top'||q.k==='Bot'})+col('rM','r3',function(q){return q.k!=='Bundle'&&q.k!=='Top'&&q.k!=='Bot'})+'</div>')}
 function ne(x){return Math.max(0,(x.d||0)-(x.vir||0))}
 function barra(x){var a=100*Math.min(1,x.u/x.need),v=100*Math.min(1,(x.vir||0)/x.need);return'<span class="br"><i style="width:'+a+'%"></i><i class="vi" style="width:'+v+'%"></i></span>'}
@@ -359,7 +361,7 @@ function pintar(){
  var ed=(Date.now()-Date.parse(PLAN.publicadoEn||0))/36e5,av=A.some(function(o){return Object.keys(o.c).some(function(k){return o.c[k].av&&o.c[k].need})});
  h+='<div id="sheet"><h2>'+esc(t('ti'))+' — '+semana(new Date())+(Q?' · 🔎 '+esc(t('bT'))+' '+esc(Q):'')+'</h2><div class="sub">'+esc(t('plan'))+': <b>'+fHora(PLAN.publicadoEn)+'</b> · '+esc(t('ims'))+': <b>'+fHora(INVms)+'</b> · '+esc(t('arch'))+': '+esc(PLAN.planArchivo||'—')+'<br>'+esc(t({prio:'o2',manual:'o3l'}[ORD]||'o1'))+'</div>'+(ed>2?'<div class="warn">⚠ '+esc(t('viejo').replace('{h}',Math.round(ed)))+'</div>':'');
  if(!SIM)h+='<div class="k"><div><b>'+n(sum(W,'fa'))+'</b><span>'+esc(t('k1'))+'</span></div><div><b style="color:#0a6b34">'+n(sum(W,'p'))+'</b><span>'+esc(t('k2'))+'</span></div><div><b style="color:#1a5fc4">'+n(sum(W,'he'))+'</b><span>'+esc(t('k0'))+'</span></div><div><b style="color:#a31b12">'+n(sum(W,'fa')-sum(W,'p'))+'</b><span>'+esc(t('k3'))+'</span></div><div><b style="color:#0a6b34">▶ '+W.filter(function(o){return o.full}).length+'</b><span>'+esc(t('k5'))+'</span></div><div'+(W.some(function(o){return o.urg&&!o.full})?' class="r"':'')+'><b>🔥 '+W.filter(function(o){return o.urg&&!o.full}).length+'</b><span>'+esc(t('k6'))+'</span></div></div>';
- h+=SIM?barraSim(W,grupos(B0).W,fs):barraPisos()+resumen(Q||F?W:A);
+ h+=SIM?barraSim(W,grupos(B0).W,fs)+resumen(W):barraPisos()+resumen(Q||F?W:A);
  var cg=function(g){return K.filter(function(k){return k[1]===g}).length};
  h+='<div class="sc"><table><thead><tr><th colspan="8">'+esc(t('g1'))+'</th>'+['g2','g3','g4'].map(function(g){return cg(g)?'<th class="'+g+'" colspan="'+cg(g)+'">'+esc(t(g))+'</th>':''}).join('')+'<th rowspan="2">'+esc(t('no'))+'</th></tr><tr>'+['#','m','es','po','en','he','fa','pu'].map(function(k){return'<th>'+esc(t(k))+'</th>'}).join('')+K.map(function(k){return'<th class="'+k[1]+'">'+esc(t(k[0]))+'</th>'}).join('')+'</tr></thead><tbody>';
  G.g.forEach(function(g){

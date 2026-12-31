@@ -608,7 +608,7 @@ function pintar(){
   if (AREAS.bundle) { secs += '<div class="sec b">' + esc(T.bundle) + '</div>' + bloque('bundle', X); if (DATOS.bundle) pubs.push('Bundle ' + fechaHora(DATOS.bundle.publicadoEn)); }
   var sem = 'W' + isoSemana(new Date());   // misma semana que el asunto del correo (fecha de hoy)
   root.innerHTML =
-    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.28-r3</span></h1>' +
+    '<div class="bar"><h1>' + esc(T.titulo) + ' <span style="font-size:11px;color:#8b96a8;font-weight:400">v2026.12.30-r11</span></h1>' +
     '<span class="noprint">' + ['assy','medio','bundle'].map(function(k){ return '<label class="chk"><input type="checkbox" ' + (AREAS[k] ? 'checked' : '') + ' onchange="AREAS.' + k + '=this.checked;pintar()"> ' + (k === 'assy' ? 'ASSY' : k === 'medio' ? 'Medio proceso' : 'Bundle') + '</label>'; }).join('') + '</span>' +
     '<button class="btn" onclick="window.print()">' + esc(T.imprimir) + '</button><button class="btn w" id="btnWa" onclick="enviarWhatsApp()">' + esc(T.wa) + '</button><button class="btn x" id="btnXl" onclick="exportarExcel()">' + esc(T.excel) + '</button><button class="btn g" onclick="fijarPlan()">' + esc(T.fijar) + '</button><button class="btn g" onclick="verCambios()">' + esc(T.cambios) + '</button><button class="btn g" onclick="verVivo()">' + esc(T.act) + '</button><button class="btn g" onclick="setModo(MODO===\'cascada\'?\'actual\':\'cascada\')">' + esc(MODO === 'cascada' ? T.modoC : T.modoA) + '</button></div>' +
     '<div class="msg" id="msg"></div>' +
@@ -635,6 +635,7 @@ function verCambios(){
     h += '<div style="margin:10px 0 2px;font-weight:700;font-size:13px">' + esc(horaCorta(Date.parse(e.ts))) + ' · ' + esc((e.por || '').split('@')[0]) + ' · ' + esc(T.equipo) + ' ' + esc((e.fuente && e.fuente.equipo) || '—') + (e.fuente && e.fuente.auto ? ' · auto' : ' · manual') + '</div>';
     h += '<div style="font-size:12px;color:#555;margin-bottom:3px">' + esc(textoFuenteDe(e.fuente)) + '</div><table class="p"><tbody>';
     (e.cambios || []).forEach(function(c){
+      if (c.fuera || c.regreso) { h += '<tr><td class="m">' + esc(c.sm) + '</td><td class="s">' + esc(c.fuera ? '⏸ Sacado del plan · Taken out of plan · 계획 제외' + (c.por ? ' · ' + c.por : '') : '▶ Regresó al plan · Returned to plan · 계획 복귀') + '</td></tr>'; return; }
       if (c.nuevo) { h += '<tr><td class="m">' + esc(c.sm) + '</td><td class="s">' + esc(T.nuevoL) + '</td></tr>'; return; }
       var t = [];
       if (c.pendA !== c.pendN) t.push(T.pendL + ' ' + num(c.pendA) + ' → ' + num(c.pendN));

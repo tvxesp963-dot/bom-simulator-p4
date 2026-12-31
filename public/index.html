@@ -492,6 +492,7 @@ function tickPisoAuto() {
   escucharAjustesBundle();
   escucharLineaConf();
   escucharPrioridadAssy();
+  escucharPausados();
   window._pisoAutoTick2 = (window._pisoAutoTick2 || 0) + 1;
   if (window._pisoAutoTick2 % 5 !== 0) { latidoPisoAuto(); return; }
   const p = (typeof sincronizarProducidoDesdeMES === 'function') ? sincronizarProducidoDesdeMES(true) : null;
@@ -611,6 +612,143 @@ async function prioridadAssyAlPublicar() {
   try { aplicarPrioridadAssyLocal(); } catch (e) { console.warn('[prioridad_assy] aplicar', e); }
   const v = prioAssyVigente();
   return (v && !v.restaurar && Array.isArray(v.orden) && v.orden.length) ? v : null;
+}
+// ===== [2026-12-30] SACAR UN MODELO DEL PLAN SIN CAMBIAR EL EXCEL (botón "⏸ Sacar del plan" de la Matriz de envío) =====
+// Doc bom_simulator_p4/plan_pausados: { planCargadoEn, items:{ '<modelo>':{ target, fecha, prioridad, poBalance, code, ts, por } }, ts }
+// Al cargar un Excel nuevo: si el modelo VIENE en el Excel entra normal con la cantidad nueva; si NO viene, sigue en "Fuera del plan"
+// con lo que tenía guardado y se puede regresar con el botón (entra después de lo que pide el plan nuevo).
+// El modelo sale de multiModelosActivos (igual que la ✕), y su cantidad original queda en window.simPausados para regresarlo tal cual.
+window.simPausados = window.simPausados || {};
+window._pausaDoc = null; window._pausaLista = false;
+function pausaVigente() {
+  const d = window._pausaDoc;
+  return (d && d.planCargadoEn && d.planCargadoEn === (window.simPlanCargadoEn || '')) ? d : null;
+}
+function aplicarPausados() {
+  const d = pausaVigente(); if (!d) return false;
+  const items = d.items || {}; let cambio = false;
+  Object.keys(items).forEach(sm => {
+    if (!multiModelosActivos.includes(sm)) { if (!window.simPausados[sm]) { window.simPausados[sm] = items[sm]; delete window.simPOBalancePorModelo[sm]; cambio = true; } return; }
+    const orig = window.simEnvioOriginalPorModelo[sm];
+    const po = window.simPOBalancePorModelo[sm];
+    window.simPausados[sm] = Object.assign({}, items[sm], { target: orig != null ? orig : (simTargetsPorModelo[sm] || items[sm].target || 0), poBalance: po != null ? po : (items[sm].poBalance == null ? null : items[sm].poBalance) });
+    delete window.simPOBalancePorModelo[sm];   // la capa "PO Balance" del Consolidado tampoco debe pedirlo
+    multiModelosActivos = multiModelosActivos.filter(m => m !== sm);
+    simTargetsPorModelo[sm] = 0; delete window.simEnvioOriginalPorModelo[sm];
+    cambio = true;
+  });
+  Object.keys(window.simPausados).forEach(sm => {
+    if (items[sm]) return;
+    const p = Object.assign({}, window.simPausados[sm], (d.regresos || {})[sm] || {}); delete window.simPausados[sm]; cambio = true;
+    if ((d.olvidados || {})[sm]) return;   // quitado de la lista: no regresa al plan
+    if (p.poBalance != null && window.simPOBalancePorModelo[sm] == null) window.simPOBalancePorModelo[sm] = p.poBalance;
+    if (p.fecha) window.simFechaEntregaPorModelo[sm] = p.fecha;
+    if (window.simPrioridadPorModelo[sm] === undefined || p.ant) window.simPrioridadPorModelo[sm] = p.prioridad || 999;
+    if (!multiModelosActivos.includes(sm)) { multiModelosActivos.push(sm); simTargetsPorModelo[sm] = Number(p.target) || 0; }
+  });
+  if (cambio) {
+    try { localStorage.setItem('simTargets_p4', JSON.stringify(Object.assign({}, simTargetsPorModelo, window.simEnvioOriginalPorModelo))); } catch (e) {}
+    guardarPlanCompleto();
+    try { renderMultiModelos(); } catch (e) {}
+    try { if (typeof renderCons === 'function') renderCons(); } catch (e) {}
+  }
+  return cambio;
+}
+function escucharPausados() {
+  try {
+    if (window._escuchaPausa || typeof db === 'undefined' || !db) return;
+    window._escuchaPausa = true;
+    let primera = true, tmr = null;
+    db.collection('bom_simulator_p4').doc('plan_pausados').onSnapshot(snap => {
+      window._pausaDoc = snap.exists ? snap.data() : null; window._pausaLista = true;
+      if (primera) { primera = false; return; }
+      if (snap.metadata.hasPendingWrites || window._pausandoAqui) return;
+      if (!window._pisoAutoOn || !adminAuthed || modoSoloSimulador) return;
+      clearTimeout(tmr);
+      tmr = setTimeout(() => { publicarPlanPiso(true).catch(() => {}); }, 4000);
+    }, () => { window._escuchaPausa = false; });
+  } catch (e) { window._escuchaPausa = false; }
+}
+// Siempre antes de publicar. Si no se puede leer el documento NO se publica: así nunca regresa al piso un modelo que se sacó.
+async function pausadosAlPublicar() {
+  escucharPausados();
+  if (!window._pausaLista) { const d = await db.collection('bom_simulator_p4').doc('plan_pausados').get(); window._pausaDoc = d.exists ? d.data() : null; window._pausaLista = true; }
+  // Plan nuevo: los que siguen fuera se guardan ya ligados a este Excel
+  const doc = window._pausaDoc, plan = window.simPlanCargadoEn || '';
+  if (plan && Object.keys(window.simPausados || {}).length && (!doc || (doc.planCargadoEn || '') < plan)) {
+    const nuevo = { planCargadoEn: plan, items: JSON.parse(JSON.stringify(window.simPausados)), regresos: {}, olvidados: {}, ts: Date.now() };
+    window._pausandoAqui = true;
+    try { await db.collection('bom_simulator_p4').doc('plan_pausados').set(nuevo); window._pausaDoc = nuevo; } finally { setTimeout(() => { window._pausandoAqui = false; }, 3000); }
+  }
+  aplicarPausados();
+}
+// Al terminar de leer un Excel nuevo: 'antes' = los que estaban fuera. Los que vienen en el Excel ya entraron; los demás siguen fuera.
+function trasladarPausados(antes) {
+  let ult = 0; multiModelosActivos.forEach(m => { const x = window.simPrioridadPorModelo[m] || 0; if (x < 999 && x > ult) ult = x; });
+  window.simPausados = {};
+  Object.keys(antes || {}).filter(sm => !multiModelosActivos.includes(sm) && BOM.some(r => r.sm === sm)).sort((a, b) => (antes[a].prioridad || 999) - (antes[b].prioridad || 999))
+    .forEach(sm => { window.simPausados[sm] = Object.assign({}, antes[sm], { ant: 1, prioridad: ++ult }); });
+}
+function listaPausados() {
+  if (!pausaVigente()) return [];
+  const it = pausaVigente().items || {};
+  return Object.keys(it).map(sm => { const p = window.simPausados[sm] || it[sm]; return { sm: sm, code: it[sm].code || '', target: Number(p.target) || 0, fecha: it[sm].fecha || '', poBalance: it[sm].poBalance == null ? null : it[sm].poBalance, prioridad: it[sm].prioridad || 999, ant: it[sm].ant ? 1 : 0, producido: (window.simProducidoManualPorModelo || {})[sm] || 0, por: it[sm].por || '', ts: it[sm].ts || 0 }; }).sort((a, b) => a.prioridad - b.prioridad);
+}
+// ¿Esta PC puede sacar/regresar modelos? '' = sí; si no, el motivo ('LECTURA' | 'PLAN' | 'VERSION')
+function puedePausar(planCargadoEn) {
+  if (typeof adminAuthed === 'undefined' || !adminAuthed || modoSoloSimulador || !db) return 'LECTURA';
+  if (window._buildViejo) return 'VERSION';
+  if (!window.simPlanCargadoEn || window.simPlanCargadoEn !== planCargadoEn) return 'PLAN';
+  return '';
+}
+// Saca (fuera=true) o regresa (fuera=false) un modelo y republica el piso. Resuelve { ok, publicado }
+async function pausarModelo(sm, fuera, code, op) {   // op (al regresar): { target, fecha } elegidos, o { olvidar:true } para quitarlo de la lista
+  op = op || {};
+  const no = puedePausar(window.simPlanCargadoEn); if (no) throw new Error(no);
+  if (fuera && !multiModelosActivos.includes(sm)) throw new Error('NOPLAN');
+  if (!fuera && !op.olvidar && !BOM.some(r => r.sm === sm)) throw new Error('NOBOM');
+  if (fuera && multiModelosActivos.filter(m => (simTargetsPorModelo[m] || 0) > 0).length < 2) throw new Error('ULTIMO');
+  for (let i = 0; i < 120 && window._publicandoPiso; i++) await new Promise(r => setTimeout(r, 500));   // espera si se está publicando
+  if (window._publicandoPiso) throw new Error('OCUPADO');
+  window._pausandoAqui = true;
+  try {
+    escucharPausados();
+    const ref = db.collection('bom_simulator_p4').doc('plan_pausados'), plan = window.simPlanCargadoEn;
+    const u = (firebase.auth && firebase.auth().currentUser) ? firebase.auth().currentUser.email : 'admin';
+    const nuevo = await db.runTransaction(async tx => {
+      const s = await tx.get(ref), d = s.exists ? s.data() : {}, mismo = d.planCargadoEn === plan, items = mismo ? Object.assign({}, d.items || {}) : JSON.parse(JSON.stringify(window.simPausados || {})), regresos = mismo ? Object.assign({}, d.regresos || {}) : {}, olvidados = mismo ? Object.assign({}, d.olvidados || {}) : {};
+      if (fuera) {
+        const o = window.simEnvioOriginalPorModelo[sm], po = window.simPOBalancePorModelo[sm];
+        items[sm] = { target: o != null ? o : (simTargetsPorModelo[sm] || 0), fecha: (window.simFechaEntregaPorModelo || {})[sm] || '', prioridad: (window.simPrioridadPorModelo || {})[sm] || 999, poBalance: po == null ? null : po, code: code || '', ts: Date.now(), por: u };
+        delete regresos[sm]; delete olvidados[sm];
+      } else {
+        const it = window.simPausados[sm] || items[sm] || {}; delete items[sm];
+        if (op.olvidar) olvidados[sm] = 1;
+        else { delete olvidados[sm]; regresos[sm] = { target: op.target > 0 ? Math.round(op.target) : (Number(it.target) || 0), fecha: op.fecha || it.fecha || '', prioridad: it.prioridad || 999, poBalance: it.poBalance == null ? null : it.poBalance, ts: Date.now(), por: u }; }
+      }
+      const r = { planCargadoEn: plan, items: items, regresos: regresos, olvidados: olvidados, ts: Date.now(), por: u };
+      tx.set(ref, r); return r;
+    });
+    window._pausaDoc = nuevo; window._pausaLista = true;
+    aplicarPausados();
+    const antes = window._ultPubPiso || 0;
+    window._lecturaCompleta = true;
+    try { await publicarPlanPiso(true); } catch (e) { console.warn('[pausar modelo] publicar', e); } finally { window._lecturaCompleta = false; }
+    return { ok: true, publicado: (window._ultPubPiso || 0) > antes };
+  } finally { setTimeout(() => { window._pausandoAqui = false; }, 3000); }
+}
+window.puedePausar = puedePausar; window.pausarModelo = pausarModelo;
+window.regresarPausado = function (sm) {
+  if (!window.confirm('▶ ' + sm + '\n\n¿Regresarlo al plan con su cantidad original? · Return it to the plan? · 계획에 다시 넣을까요?')) return;
+  pausarModelo(sm, false).then(r => { if (!r.publicado) window.alert('Regresado al plan. Da "Publicar TV" para actualizar el piso. · Press Publish TV · 현장 화면 게시를 누르세요'); }).catch(e => window.alert('Error: ' + (e.message || e)));
+};
+// Aviso en "Analizar varios modelos": qué modelos están fuera del plan
+function pintarPausados() {
+  const w = document.getElementById('multiModelosWrap'); if (!w || !w.parentNode) return;
+  let d = document.getElementById('planPausados'); const l = Object.keys(window.simPausados || {});
+  if (!l.length) { if (d) d.remove(); return; }
+  if (!d) { d = document.createElement('div'); d.id = 'planPausados'; d.style.cssText = 'border:1px solid #ffba00;border-radius:8px;padding:8px 12px;margin:.5rem 0;font-size:12px;display:grid;gap:6px'; w.parentNode.insertBefore(d, w); }
+  d.innerHTML = '<b>⏸ Fuera del plan · Out of plan · 계획 제외</b>' + l.map(sm => '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>' + sm.replace(/[<>&"]/g, '') + '</b> · ' + (Number(window.simPausados[sm].target) || 0).toLocaleString('en-US') + '</span><button class="btn btn-secondary btn-sm" data-sm="' + sm.replace(/[<>&"]/g, '') + '" onclick="regresarPausado(this.dataset.sm)">▶ Regresar al plan · Return · 복귀</button></div>').join('');
 }
 async function modeloConfirmadoAsy1() {
   try {
@@ -1039,6 +1177,7 @@ try {
     const d = JSON.parse(savedPlan);
     if (Array.isArray(d.modelos)) multiModelosActivos = d.modelos;
     if (d.targets) simTargetsPorModelo = Object.assign(simTargetsPorModelo, d.targets);
+    window.simPausados = (d.pausados && typeof d.pausados === 'object') ? d.pausados : {};
     if (d.prioridades) window.simPrioridadPorModelo = Object.assign(window.simPrioridadPorModelo, d.prioridades);
     if (d.fechas) window.simFechaEntregaPorModelo = Object.assign(window.simFechaEntregaPorModelo, d.fechas);
     if (d.poBalance) window.simPOBalancePorModelo = Object.assign(window.simPOBalancePorModelo, d.poBalance);
@@ -1063,7 +1202,7 @@ try {
 function guardarPlanCompleto() {
   try {
     localStorage.setItem('planCompleto_p4', JSON.stringify({
-      modelos: multiModelosActivos,
+      modelos: multiModelosActivos, pausados: window.simPausados || {},
       targets: Object.assign({}, simTargetsPorModelo, window.simEnvioOriginalPorModelo || {}),   // [RESTO-PO] se guarda el envío original
       prioridades: window.simPrioridadPorModelo || {},
       fechas: window.simFechaEntregaPorModelo || {},
@@ -1521,6 +1660,7 @@ function agregarModeloMulti() {
   const sel = document.getElementById('multiModeloSel');
   const sm = (sel.value || '').trim();
   if (!sm) return;
+  if (window.simPausados && window.simPausados[sm] && pausaVigente()) { sel.value = ''; regresarPausado(sm); return; }   // está fuera del plan: se regresa con su cantidad
   if (!multiModelosActivos.includes(sm)) {
     multiModelosActivos.push(sm);
     // Si el modelo no tiene target guardado, usar el target del BOM como default
@@ -1584,6 +1724,8 @@ function cargarPlanMultiExcel(file) {
       // Limpiar el plan anterior: al subir un archivo nuevo, éste reemplaza
       // por completo al anterior (ya no se queda "pegado"/mezclado con la carga previa).
       // [NUEVO-PLAN] Borra TODOS los targets guardados (no solo los del plan anterior) para que no quede basura.
+      try { aplicarPausados(); } catch (eP0) { console.warn('[fuera del plan]', eP0); }
+      const _fueraAntes = Object.assign({}, window.simPausados || {});   // modelos fuera del plan antes de este Excel
       Object.keys(simTargetsPorModelo).forEach(k => { delete simTargetsPorModelo[k]; });
       try { localStorage.removeItem('simTargets_p4'); } catch (eL) {}
       multiModelosActivos = [];
@@ -1653,6 +1795,7 @@ function cargarPlanMultiExcel(file) {
         }
         agregados++;
       });
+      trasladarPausados(_fueraAntes);
 
       // [2026-12-21] El campo "Producir" del simulador toma el target del Excel si su modelo viene en el plan
       { const _s = document.getElementById('simModelo'), _t = document.getElementById('simTarget');
@@ -1663,6 +1806,7 @@ function cargarPlanMultiExcel(file) {
 
       let msg = `✅ ${agregados} modelo(s) cargado(s) desde Excel.`;
       { const _nPO = Object.keys(window.simPOBalancePorModelo || {}).length; msg += _nPO ? ` · PO Balance: ${_nPO} modelo(s)` : ' · ⚠️ sin columna PO Balance'; }
+      { const _f = Object.keys(window.simPausados), _v = Object.keys(_fueraAntes).filter(m => multiModelosActivos.includes(m)); if (_f.length) msg += ` · ⏸ Siguen fuera del plan: ${_f.join(', ')}`; if (_v.length) msg += ` · ▶ Estaban fuera y entraron con este Excel: ${_v.join(', ')}`; }
       if (porCode.length) msg += ` · 🔎 Encontrados por code: ${porCode.join(', ')}`;
       if (noEncontrados.length) msg += ` ⚠️ No encontrados en el BOM actual: ${noEncontrados.join(', ')}`;
       statusEl.textContent = msg;
@@ -1688,7 +1832,7 @@ function nuevoPlanDesdeCero() {
   multiModelosActivos = [];
   window.simPrioridadPorModelo = {};
   window.simFechaEntregaPorModelo = {};
-  window.simPOBalancePorModelo = {}; window.simEnvioOriginalPorModelo = {};
+  window.simPOBalancePorModelo = {}; window.simEnvioOriginalPorModelo = {}; /* los que están fuera del plan se conservan */
   window.simPlanCargadoEn = null;
   window.simProduccionDesde = null;
   window.simPlanArchivo = null;
@@ -1865,6 +2009,7 @@ function renderMultiModelos() {
   const wrap = document.getElementById('multiModelosWrap');
   const countEl = document.getElementById('multiCount');
   if (!wrap) return;
+  try { pintarPausados(); } catch (e) {}
   if (countEl) countEl.textContent = multiModelosActivos.length ? `${multiModelosActivos.length} modelo(s) activo(s)` : '';
 
   if (!multiModelosActivos.length) {
@@ -8494,7 +8639,7 @@ function abrirPantallasPiso() {
 }
 window.abrirPantallasPiso = abrirPantallasPiso;
 
-const BUILD_BOM='idx-20261222-0745';
+const BUILD_BOM='idx-20261230-1745';
 // Vigilante de versión: una pestaña que lleva días abierta con código viejo puede publicar un plan viejo al piso.
 // Cada 10 min compara su versión con la publicada; si hay una más nueva avisa y NO publica.
 (function vigilarVersion() {
@@ -8551,10 +8696,13 @@ async function publicarPlanPiso(auto) {
       const edad = Date.now() - Date.parse(window._prevPlanPiso.publicadoEn || 0);
       if (edad >= 0 && edad < 4 * 60000) { window._pisoAutoEstado = { estado: 'OK', alertas: 0 }; console.warn('[Auto-publicar piso] otro equipo publicó hace ' + Math.round(edad / 1000) + ' s; esta pestaña no publica'); regresar(); return; }
     }
-    await sincIMSFresco(auto);
+    await pausadosAlPublicar();   // [2026-12-30] modelos sacados del plan desde la Matriz (sin cambiar el Excel); antes de leer, para que el Producido incluya al que regresa
+    // Al sacar o regresar un modelo se lee TODO de nuevo (IMS P4, IMS P3 y ShipQR), sin reutilizar la lectura anterior
+    const leeAuto = auto && !window._lecturaCompleta;
+    await sincIMSFresco(leeAuto);
     if (!window._imsSyncOk) { await new Promise(r => setTimeout(r, 1500)); await sincIMSFresco(false); }   // un reintento antes de rendirse
     // Producido SIEMPRE fresco antes de calcular (antes, al dar "Publicar TV" a mano se usaba el producido guardado en esta PC, que podía estar viejo)
-    try { await sincronizarProducidoDesdeMES(auto); } catch (eP) { console.warn('producido', eP); }
+    try { await sincronizarProducidoDesdeMES(leeAuto); } catch (eP) { console.warn('producido', eP); }
     // Si el IMS no se pudo leer (cuota, permisos, red), NO se publica: el piso conserva el último plan bueno
     // en vez de mostrar "Falta todo" con inventario en cero.
     if (!window._imsSyncOk) {
@@ -8646,19 +8794,22 @@ async function publicarPlanPiso(auto) {
         if ((a.pendiente || 0) !== (m.pendiente || 0) || (a.cap == null ? -1 : a.cap) !== (m.cap == null ? -1 : m.cap) || (a.producido || 0) !== (m.producido || 0) || (a.prioridad || 0) !== (m.prioridad || 0)) {
           cambios.push({ sm: m.sm, pendA: a.pendiente || 0, pendN: m.pendiente || 0, capA: a.cap == null ? null : a.cap, capN: m.cap == null ? null : m.cap, prodA: a.producido || 0, prodN: m.producido || 0, prioA: a.prioridad || 0, prioN: m.prioridad || 0, mats: mats }); } });
     }
+    const fueraPlan = listaPausados();
+    { const ya = {}; ((prev && prev.pausados) || []).forEach(p => { ya[p.sm] = 1; }); fueraPlan.forEach(p => { if (!ya[p.sm]) cambios.push({ sm: p.sm, fuera: 1, por: p.por }); }); cambios.forEach(c => { if (c.nuevo && ya[c.sm]) c.regreso = 1; }); }
     const historial = ((prev && prev.historial) || []).slice(0, 19);
     if (cambios.length) historial.unshift({ ts: new Date().toISOString(), por: u, fuente: fuente, cambios: cambios.slice(0, 40) });
     if (!auto) pubEstado('⏳ Publicando... (3/4) escribiendo el plan de ASSY (' + salida.length + ' modelos).', 'run');
     const verPub = Date.now();
     await db.collection('bom_simulator_p4').doc('plan_piso').set({
       fuente: fuente, historial: historial,
-      publicadoEn: new Date().toISOString(), publicadoPor: u, ver: verPub, modelos: salida, auto: auto,
+      publicadoEn: new Date().toISOString(), publicadoPor: u, ver: verPub, modelos: salida, pausados: fueraPlan, auto: auto,
       secuenciaManual: prioMan ? { ts: prioMan.ts || 0, por: prioMan.por || '' } : null,
       planCargadoEn: window.simPlanCargadoEn || null, planArchivo: window.simPlanArchivo || null, produccionDesde: window.simProduccionDesde || null,
       capacidadDia: (typeof CAPACIDAD_DIARIA_ASSY1 !== 'undefined') ? CAPACIDAD_DIARIA_ASSY1 : 13000,
       capacidadSabado: Math.round(((typeof CAPACIDAD_DIARIA_ASSY1 !== 'undefined') ? CAPACIDAD_DIARIA_ASSY1 : 13000) * factorDiaCal(new Date(2026, 9, 10))),
       cal: calSnapshot()
     });
+    window._ultPubPiso = Date.now();
     // Verificación: se vuelve a leer del servidor para confirmar que el plan quedó escrito
     let verificado = true;
     try { const chk = await db.collection('bom_simulator_p4').doc('plan_piso').get({ source: 'server' }); verificado = chk.exists && chk.data().ver === verPub; } catch (ev) { verificado = null; }
@@ -10185,7 +10336,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.28-r6'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2026.12.30-r11'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

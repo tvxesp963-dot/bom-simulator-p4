@@ -217,7 +217,7 @@ tr.volver td{animation:volverBlink .9s ease-in-out 8!important}tr.volver td:firs
 <body>
 <div class="wrap">
   <div class="top">
-    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2026.12.29-r1</span>
+    <h1 id="tTitle"></h1><span id="verTag" style="font-size:11px;color:var(--text2);margin-left:6px">v2027.01.02-r2</span>
     <div class="derecha">
     <div class="acciones"><span class="vistasw" id="vistaSw"></span>
       <button id="btnZoomMenos" onclick="cambiarZoom(-0.1)">A−</button><button id="btnZoomPct" onclick="cambiarZoom(0)">100%</button><button id="btnZoomMas" onclick="cambiarZoom(0.1)">A+</button>
@@ -765,7 +765,8 @@ function pintar(){
     if (env > (m0.target || 0)) { m = Object.assign({}, m0); m.target = env; }
     // [2026-12-15 RESTO-PO] Envío cumplido pero el PO Balance es mayor: NO es completo, se produce todo el PO.
     // (El BOM Simulator ya lo publica así con 'envio' = cantidad original; esto cubre el rato entre publicaciones.)
-    if ((m.envio === null || m.envio === undefined) && m.poBalance !== null && m.poBalance !== undefined && Number(m.poBalance) > (m.target || 0) && (m.target || 0) > 0 && prod >= (m.target || 0)) { m = Object.assign({}, m); m.envio = m.target; m.target = Number(m.poBalance); }
+    // [2027-01-02 SHIP-FIJO] Ya no: el envío se queda en la cantidad del plan; solo Tavox la cambia. Si lo publicado aún trae la subida, se regresa.
+    if (m.envio !== null && m.envio !== undefined) { m = Object.assign({}, m); m.target = Math.max(Number(m.envio) || 0, env); m.envio = null; }
     var pend = Math.max(0, (m.target || 0) - prod);
     // PO Balance por producir (en vivo) = PO abierto publicado − producido sin embarcar.
     // PO final = lo que queda por producir del PO después de cubrir el envío (= PO por producir − pendiente del envío).

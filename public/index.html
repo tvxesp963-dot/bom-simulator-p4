@@ -1149,8 +1149,8 @@ function aplicarRestoPO(prod) {
   (multiModelosActivos || []).forEach(function (sm) {
     var p = Number(po[sm]);
     var envio = (orig[sm] != null) ? orig[sm] : (simTargetsPorModelo[sm] || 0);
-    if (p > 0 && envio > 0 && p > envio && (prod[sm] || 0) >= envio) { orig[sm] = envio; simTargetsPorModelo[sm] = p; }
-    else if (orig[sm] != null) { simTargetsPorModelo[sm] = orig[sm]; delete orig[sm]; }
+    // [2027-01-02 SHIP-FIJO] Pedido de Tavox: el sistema NUNCA sube el Ship al PO Balance por su cuenta; solo él cambia esa cantidad.
+    if (orig[sm] != null) { simTargetsPorModelo[sm] = orig[sm]; delete orig[sm]; }
   });
 }
 window.aplicarRestoPO = aplicarRestoPO;
@@ -1738,7 +1738,7 @@ function cargarPlanMultiExcel(file) {
       window._cacheShipqr = null;
 
       const modelosBOM = [...new Set(BOM.map(r => r.sm))];
-      let agregados = 0, noEncontrados = [], porCode = [];
+      let agregados = 0, noEncontrados = [], porCode = [], sinShip = [];
 
       filas.forEach((fila, idx) => {
         // Acepta encabezados en español o inglés, con o sin mayúsculas/acentos
@@ -1749,13 +1749,13 @@ function cargarPlanMultiExcel(file) {
         };
         let sm = String(buscar(['modelo', 'sm', 'model']) || '').trim();
         let target = parseInt(buscar(['target', 'cantidad', 'qty'])) || 0;
-        // [PO-BALANCE] target = lo que se debe enviar en su fecha (Ship); si el envío viene vacío o en 0
-        // (ej. modelos que se envían en una fecha posterior) se usa el PO Balance completo.
+        // [PO-BALANCE] target = lo que se debe enviar en su fecha (Ship); si el envío viene vacío o en 0,
+        // el modelo queda en 0 (el PO Balance es solo informativo; nunca se usa como cantidad a producir).
         let poBalance = null;
         if (fila.__po !== undefined) {
           const _p = parseInt(fila.__po), _e = parseInt(fila.__envio);
           poBalance = isNaN(_p) ? null : _p;
-          target = (_e > 0) ? _e : (poBalance || 0);
+          target = (_e > 0) ? _e : 0;   // [2027-01-02 SHIP-FIJO] sin Ship = 0: no se produce hasta que Tavox ponga la cantidad
         }
         const prioridad = parseInt(buscar(['prioridad', 'priority']));
         const fechaRaw = buscar(['fecha entrega', 'fecha_entrega', 'entrega', 'delivery date', 'fecha']);
@@ -1782,6 +1782,7 @@ function cargarPlanMultiExcel(file) {
         }
 
         if (!multiModelosActivos.includes(sm)) multiModelosActivos.push(sm);
+        if (!target) sinShip.push(sm);
         simTargetsPorModelo[sm] = target; delete window.simEnvioOriginalPorModelo[sm];
         if (poBalance !== null) window.simPOBalancePorModelo[sm] = poBalance; else delete window.simPOBalancePorModelo[sm];
         window.simPrioridadPorModelo[sm] = isNaN(prioridad) ? (idx + 1) : prioridad;
@@ -1808,6 +1809,7 @@ function cargarPlanMultiExcel(file) {
       { const _nPO = Object.keys(window.simPOBalancePorModelo || {}).length; msg += _nPO ? ` · PO Balance: ${_nPO} modelo(s)` : ' · ⚠️ sin columna PO Balance'; }
       { const _f = Object.keys(window.simPausados), _v = Object.keys(_fueraAntes).filter(m => multiModelosActivos.includes(m)); if (_f.length) msg += ` · ⏸ Siguen fuera del plan: ${_f.join(', ')}`; if (_v.length) msg += ` · ▶ Estaban fuera y entraron con este Excel: ${_v.join(', ')}`; }
       if (porCode.length) msg += ` · 🔎 Encontrados por code: ${porCode.join(', ')}`;
+      if (sinShip.length) msg += ` · ⚠️ Sin cantidad en Ship (no se producen hasta que la pongas): ${sinShip.join(', ')}`;
       if (noEncontrados.length) msg += ` ⚠️ No encontrados en el BOM actual: ${noEncontrados.join(', ')}`;
       statusEl.textContent = msg;
       try { pintarProduccionDesde(); } catch (eD) {}
@@ -10336,7 +10338,7 @@ function lgnReset(){
 <script src="pulp-tray.js"></script>
 <script src="forecast-plan.js"></script>
 <script src="matriz-tab.js"></script>
-<script>window.BOM_VERSION = 'v2026.12.30-r11'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
+<script>window.BOM_VERSION = 'v2027.01.02-r2'; /* versión de la app: subir en cada cambio */</script><script src="tema.js"></script>
 <script src="precios-ims.js"></script>
 </body>
 </html>

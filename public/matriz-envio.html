@@ -55,7 +55,7 @@ td.nt{background:#fffbe9;text-align:left;white-space:normal;min-width:120px;max-
 </head>
 <body><div class="w" id="root"></div>
 <script>
-var VERSION='v2026.12.31-r22';
+var VERSION='v2027.01.02-r2';
 // [2026-12-31 r22] Todos los componentes contra el TARGET COMPLETO del modelo: cubierto = ya hechas + dentro del Top/Bottom terminado + inventario. En la celda "🎯 8,168 / 11,286" (rojo si falta) y la cuenta completa al dar clic. No cambia la cascada ni los faltantes.
 // [2026-12-31 r21] El punto "·" no decía nada: ahora dice "No se necesita" con su stock, y si ya no hay stock el cuadro sale en ROJO "⛔ Sin stock" aunque este envío no lo ocupe (caso Pulp Tray F976). El cálculo no cambia.
 // [2026-12-30 r20] "Total pendiente" confundía bajo la columna Hecho: ahora son Subtotal sin terminar + Subtotal completados = TOTAL DEL PLAN (pantalla y Excel).
@@ -184,6 +184,8 @@ function cuantos(g){return(g.add||[]).length+Object.keys(g.en||{}).length}
 function idA(a){return a.sm+'|'+a.fecha}   // renglón simulado = modelo + día
 function busA(id){return SIM.add.filter(function(x){return idA(x)===id})[0]}
 function simNueva(){return{v:4,plan:PLAN&&PLAN.planCargadoEn||'',en:{},add:[]}}
+// [2027-01-02 SHIP-FIJO] Ship = la cantidad del plan; nunca se sube sola al PO Balance
+function shipFijo(p){if(p&&p.modelos)p.modelos=p.modelos.map(function(m){if(m.envio==null)return m;var q=Number(m.envio)||0;return Object.assign({},m,{target:q,envio:null,pendiente:Math.max(0,q-(m.producido||0))})});return p}
 function lisPlan(){var l=(PLAN&&PLAN.modelos)||[];if(!SIM)return l;
  var r=l.map(function(m){if(!(m.sm in SIM.en))return m;var q=SIM.en[m.sm];var fq=Math.max(0,q-(m.producido||0));return Object.assign({},m,{target:q,pendiente:fq,f0:Math.min(fq,Math.max(0,m.pendiente||0))})});
  return r.concat(SIM.add.map(function(a,i){return{sm:a.sm,id:idA(a),code:a.code,target:a.en,producido:0,pendiente:a.en,fecha:a.fecha,poBalance:null,prioridad:1e6+i,f0:0,sim:1}}))}
@@ -514,7 +516,7 @@ function leerInv(){var id=++LEY,ps=piezas(),j=[];LEYENDO=id;ERS='';for(var i=0;i
 function cargar(){
  ERR='';if(!LISTO)pintar();else msg(t('car'));UNSUB.forEach(function(f){f()});UNSUB=[];
  return db.collection('bom_simulator_p4').doc('bom_activo').get().then(function(d){BOM=d.exists&&d.data().bom?JSON.parse(d.data().bom):[];
-  UNSUB.push(db.collection('bom_simulator_p4').doc('plan_piso').onSnapshot(function(s){PLAN=s.exists?s.data():null;if(!PLAN){LISTO=true;pintar();return}MED=BUN=null;leerPisos(0);leerInv()},function(e){ERR=e.message;LISTO=false;pintar()}));
+  UNSUB.push(db.collection('bom_simulator_p4').doc('plan_piso').onSnapshot(function(s){PLAN=shipFijo(s.exists?s.data():null);if(!PLAN){LISTO=true;pintar();return}MED=BUN=null;leerPisos(0);leerInv()},function(e){ERR=e.message;LISTO=false;pintar()}));
   UNSUB.push(db.collection('bom_simulator_p4').doc('matriz_notas').onSnapshot(function(s){NOTAS=(s.exists&&s.data().notas)||{};if(LISTO)pintar()},function(e){console.warn('notas',e)}));
  }).catch(function(e){ERR=e&&e.message||String(e);LISTO=false;pintar()})}
 
